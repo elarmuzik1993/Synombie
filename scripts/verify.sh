@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# The one verification command for this repo. The same checks run locally, in cloud sessions
+# and (spread over jobs and platforms) in .github/workflows/ci.yml.
+#
+#   bash scripts/verify.sh           format check, configure, build, all tests, pluginval on
+#                                    the VST3
+#   bash scripts/verify.sh --quick   SessionStart subset: rebuild and run the pure DSP unit
+#                                    tests in an existing build/release/; no network, silent
+#                                    when clean
+#
+# Exit 0 when everything passes, non-zero otherwise. Uses the `release` preset (CMakePresets.json),
+# exactly as CI does: Ninja, build directory build/release/.
+set -u
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+build="$root/build/release"
+export CPM_SOURCE_CACHE="${CPM_SOURCE_CACHE:-$root/.cache/cpm}"
+
+if [ "${1:-}" = --quick ]; then
+    if [ ! -f "$build/CMakeCache.txt" ]; then
+        echo "verify --quick: no build/release/ yet, so nothing was checked; run: bash scripts/verify.sh"
+        exit 0
+    fi
+    out=$(cd "$root" && cmake --build --preset release --target dspws_unit_tests 2>&1) \
+        || { printf 'verify --quick: DSP unit tests failed to build:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
+    out=$(cd "$root" && ctest --preset release -R '^unit: ' 2>&1) \
+        || { printf 'verify --quick: DSP unit tests failed:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
+    exit 0
+fi
+
+failed=0
+step() {    # name, command...
+    local name=$1; shift
+    local log="$build/verify-$(echo "$name" | tr ' /' '--').log"
+    mkdir -p "$build"
+    if "$@" >"$log" 2>&1; then
+        echo "PASS  $name"
+    else
+        echo "FAIL  $name (last lines of $log)"
+        tail -n 30 "$log" | sed 's/^/      /'
+        failed=1
+    fi
+}
+
+# Presets resolve against the current directory, so run from the repo root.
+cd "$root" || exit 1
+
+# clang-format is pinned to one major version (scripts/format.sh); without it, say so and go on.
+# Unformatted code fails verify, but the build and tests still run.
+unformatted=0
+bash "$root/scripts/format.sh" --check >/dev/null 2>&1
+case $? in
+    0) echo "PASS  format" ;;
+    3) echo "SKIP  format (no clang-format $(sed -n 's/^MAJOR=//p' "$root/scripts/format.sh"); CI checks it)" ;;
+    *) echo "FAIL  format"; bash "$root/scripts/format.sh" --check | sed 's/^/      /'; unformatted=1 ;;
+esac
+step "configure" cmake --preset release
+[ "$failed" = 0 ] && step "build" cmake --build --preset release
+[ "$failed" = 0 ] && step "tests" ctest --preset release
+# The build writes the plugin's path to plugin-info.env (src/plugin/CMakeLists.txt).
+vst3=$(sed -n 's/^PLUGIN_VST3=//p' "$build/plugin-info.env" 2>/dev/null)
+[ "$failed" = 0 ] && step "pluginval VST3" bash "$root/scripts/pluginval.sh" "$vst3"
+
+[ "$unformatted" = 0 ] || failed=1
+[ "$failed" = 0 ] && echo "verify: all checks passed" || echo "verify: FAILED"
+exit "$failed"

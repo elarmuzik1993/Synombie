@@ -1,0 +1,38 @@
+# Every third-party dependency and its pinned version, in one place. pluginval is the only
+# exception: it is a CI tool, pinned with its checksums in scripts/pluginval.sh.
+#
+# Sources come from `git clone` of an exact tag (GIT_SHALLOW). Tarball downloads are avoided on
+# purpose: cloud sessions can clone public repos but are refused codeload archive URLs.
+# Clones are shared by every build directory (one per preset) through CPM_SOURCE_CACHE, which
+# defaults to .cache/cpm/ in the repo; an environment variable or -D value overrides it.
+#
+# Both are SYSTEM: their headers are included as system headers (-isystem, /external:I), so our
+# warnings, which are errors, never fire inside them (cmake/CompilerWarnings.cmake).
+#
+# Upgrading: change the tag here, run `bash scripts/verify.sh`, and record it in .agents/STATE.md.
+
+if(NOT DEFINED CPM_SOURCE_CACHE AND NOT DEFINED ENV{CPM_SOURCE_CACHE})
+    set(CPM_SOURCE_CACHE "${PROJECT_SOURCE_DIR}/.cache/cpm" CACHE PATH "Shared dependency clones")
+endif()
+include(CPM)
+
+# JUCE 9 (AGPLv3 or commercial JUCE licence). Production dependency of engine/ui/plugin only.
+CPMAddPackage(
+    NAME JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG 9.0.3              # be29c81492b6151c8ea8d14c840e1311963b3a83
+    GIT_SHALLOW TRUE
+    SYSTEM TRUE
+    OPTIONS "JUCE_BUILD_EXAMPLES OFF" "JUCE_BUILD_EXTRAS OFF")
+
+# Catch2 v3 (BSL-1.0). Test-only: linked by tests/ and nothing else.
+if(DSPWS_BUILD_TESTS)
+    CPMAddPackage(
+        NAME Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.16.0
+        GIT_SHALLOW TRUE
+        SYSTEM TRUE
+        OPTIONS "CATCH_INSTALL_DOCS OFF" "CATCH_INSTALL_EXTRAS OFF")
+    list(APPEND CMAKE_MODULE_PATH "${Catch2_SOURCE_DIR}/extras")
+endif()

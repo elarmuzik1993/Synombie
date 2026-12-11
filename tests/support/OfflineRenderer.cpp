@@ -1,0 +1,64 @@
+#include "support/OfflineRenderer.h"
+#include "support/AllocationTracker.h"
+
+#include <algorithm>
+
+namespace dspws::test
+{
+
+RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBuffer<float>& input,
+                            const RenderSettings& settings)
+{
+    jassert (! settings.blockSizes.empty());
+
+    const auto maxBlock = *std::max_element (settings.blockSizes.begin(), settings.blockSizes.end());
+    const auto numIn = processor.getTotalNumInputChannels();
+    const auto numOut = processor.getTotalNumOutputChannels();
+    const auto numChannels = std::max (numIn, numOut);
+    const auto numSamples = input.getNumSamples();
+
+    processor.setRateAndBufferSizeDetails (settings.sampleRate, maxBlock);
+    processor.prepareToPlay (settings.sampleRate, maxBlock);
+
+    RenderResult result;
+    result.output.setSize (numOut, numSamples);
+    result.output.clear();
+
+    juce::AudioBuffer<float> block (numChannels, maxBlock);
+    juce::MidiBuffer midi;
+    midi.ensureSize (256);
+
+    std::size_t blockIndex = 0;
+
+    for (int start = 0; start < numSamples;)
+    {
+        const auto size = std::min (settings.blockSizes[blockIndex++ % settings.blockSizes.size()], numSamples - start);
+
+        if (settings.beforeBlock)
+            settings.beforeBlock (start);
+
+        block.setSize (numChannels, size, false, false, true); // never reallocates
+        block.clear();
+
+        for (int ch = 0; ch < std::min (numIn, input.getNumChannels()); ++ch)
+            block.copyFrom (ch, 0, input, ch, start, size);
+
+        {
+            ScopedAllocationCounter allocations;
+            processor.processBlock (block, midi);
+            result.allocationsInProcessBlock += allocations.count();
+        }
+
+        midi.clear();
+
+        for (int ch = 0; ch < numOut; ++ch)
+            result.output.copyFrom (ch, start, block, ch, 0, size);
+
+        start += size;
+    }
+
+    processor.releaseResources();
+    return result;
+}
+
+} // namespace dspws::test

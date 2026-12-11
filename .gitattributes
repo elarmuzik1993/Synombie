@@ -1,0 +1,6 @@
+# Shell scripts, the SessionStart hook among them, run under Git Bash on Windows, which rejects
+# CRLF line endings. Keep them LF whatever the machine's core.autocrlf says.
+*.sh text eol=lf
+
+# Reference renders are compared sample by sample: never let git touch their bytes.
+*.wav binary

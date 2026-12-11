@@ -1,0 +1,241 @@
+# Build and test on Windows, Ubuntu and macOS, validate each platform's native plugin formats,
+# and run the sanitizer builds that Linux supports reliably.
+# Compiles go through sccache, kept in the GitHub Actions cache: a run reuses the objects of
+# earlier runs on its own branch and on the default branch, so run CI on main once after a merge
+# that changes the build or a pin, and later branches start warm.
+name: CI
+
+# Manual only (Actions -> CI -> Run workflow, on any branch): CI runs on rare, important
+# occasions, listed in AGENTS.md. Day to day, `bash scripts/verify.sh` is the check.
+on:
+  workflow_dispatch:
+
+# A second run started on the same branch cancels the first.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
+  SCCACHE_VERSION: v0.18.0          # scripts/update-pins.sh moves it
+  SCCACHE_GHA_ENABLED: "true"
+  CMAKE_C_COMPILER_LAUNCHER: sccache    # read by CMake on the first configure
+  CMAKE_CXX_COMPILER_LAUNCHER: sccache
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows (MSVC), os: windows-2025 }
+          - { name: Ubuntu (GCC),   os: ubuntu-24.04 }
+          - { name: macOS (AppleClang), os: macos-15 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: bash scripts/install-linux-deps.sh
+
+      # The presets use Ninja everywhere. On Windows, Ninja needs the MSVC environment (cl, link,
+      # the SDK) loaded first; CC/CXX make CMake pick cl over any other compiler on PATH.
+      - name: MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Ninja
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then printf 'CC=cl\nCXX=cl\n' >> "$GITHUB_ENV"; fi
+          if ! command -v ninja >/dev/null && [ "$RUNNER_OS" = macOS ]; then brew install ninja; fi
+          ninja --version
+
+      - name: Cache dependency sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: Compiler cache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+
+      # Configure writes the plugin's name, paths and AU codes (cmake/PluginIdentity.cmake) to
+      # plugin-info.env; later steps read them from the environment.
+      - name: Configure
+        run: |
+          cmake --preset release
+          cat build/release/plugin-info.env >> "$GITHUB_ENV"
+
+      - name: Build
+        run: cmake --build --preset release
+
+      # Guards CMAKE_OSX_DEPLOYMENT_TARGET: the binaries must load on the macOS it promises.
+      - name: macOS minimum version (11.0)
+        if: runner.os == 'macOS'
+        run: |
+          for bin in "$PLUGIN_VST3/Contents/MacOS/$PLUGIN_NAME" "$PLUGIN_AU/Contents/MacOS/$PLUGIN_NAME"; do
+            minos=$(otool -l "$bin" | awk '/LC_BUILD_VERSION/ { found = 1 } found && $1 == "minos" { print $2; exit }')
+            echo "$bin: minos ${minos:-none}"
+            [ "$minos" = 11.0 ] || exit 1
+          done
+
+      - name: Unit, integration and offline-render tests
+        run: ctest --preset release
+
+      - name: pluginval (VST3)
+        run: bash scripts/pluginval.sh "$PLUGIN_VST3"
+
+      # AU exists only on macOS: install it where the system looks, then validate it twice,
+      # with Apple's auval and with pluginval.
+      - name: Install AU
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "$PLUGIN_AU" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+
+      - name: auval (AU)
+        if: runner.os == 'macOS'
+        run: auval -strict -v "$AUVAL_TYPE" "$AUVAL_SUBTYPE" "$AUVAL_MANUFACTURER"
+
+      - name: pluginval (AU)
+        if: runner.os == 'macOS'
+        run: bash scripts/pluginval.sh ~/Library/Audio/Plug-Ins/Components/"$PLUGIN_NAME.component"
+
+      # The definition of done must run under macOS's own /bin/bash 3.2. build/release/ exists
+      # here, so this takes the reconfigure path; the rebuild is a no-op.
+      - name: verify.sh under /bin/bash (macOS)
+        if: runner.os == 'macOS'
+        run: /bin/bash --version | head -n 1 && /bin/bash scripts/verify.sh
+
+      # Bundles are directories with executable bits, which artifact zips drop: tar them first.
+      # Each artifact holds this OS's formats (.vst3, plus .component on macOS) to try in a DAW.
+      - name: Pack the plugins
+        run: |
+          out=$PWD/plugin-artifacts
+          mkdir -p "$out"
+          for bundle in "$PLUGIN_VST3" ${PLUGIN_AU:+"$PLUGIN_AU"}; do
+            name=$(basename "$bundle")
+            (cd "$(dirname "$bundle")" && tar -czf - "$name") > "$out/$name.tar.gz"
+          done
+          ls -l "$out"
+
+      - name: Upload the plugins
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PLUGIN_NAME }} (${{ runner.os }})
+          path: plugin-artifacts
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload pluginval logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pluginval-logs-${{ runner.os }}
+          path: .cache/pluginval/logs
+          if-no-files-found: ignore
+
+  # clang-format at the major version scripts/format.sh pins: every file in src/ and tests/.
+  format:
+    name: Format (clang-format)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install clang-format
+        run: |
+          major=$(sed -n 's/^MAJOR=//p' scripts/format.sh)
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "clang-format-$major"
+
+      - name: Check formatting
+        run: bash scripts/format.sh --check
+
+  sanitizers:
+    name: Ubuntu (Clang, ${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ASan + UBSan, preset: asan }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        run: bash scripts/install-linux-deps.sh
+
+      - name: Cache dependency sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: Compiler cache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+
+      # Tests only (the preset turns the plugin off); its test preset sets the sanitizer options.
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Tests
+        run: ctest --preset ${{ matrix.preset }}
+
+  # >>> template-only: scripts/new-plugin.sh removes this job from new plugins
+  # The template's promise: a copy with only the rename step applied builds, tests and validates.
+  template:
+    name: Template (new plugin from a copy)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux dependencies
+        run: bash scripts/install-linux-deps.sh
+
+      - name: Cache dependency sources
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: Compiler cache
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: ${{ env.SCCACHE_VERSION }}
+
+      - name: Make a plugin from a copy
+        run: |
+          git clone -q . "$RUNNER_TEMP/copy"
+          cd "$RUNNER_TEMP/copy"
+          bash scripts/new-plugin.sh --name "Template Check" --code Tchk \
+              --company "Example Co" --manufacturer-code Exmp
+
+      - name: Nothing of the example's identity is left
+        working-directory: ${{ runner.temp }}/copy
+        run: |
+          if git grep -nIi -e dspws -e dspworkspace -e 'dsp workspace' -e dwgn -e template-only; then
+            exit 1
+          fi
+
+      - name: verify.sh in the copy
+        working-directory: ${{ runner.temp }}/copy
+        run: bash scripts/verify.sh
+  # <<< template-only
