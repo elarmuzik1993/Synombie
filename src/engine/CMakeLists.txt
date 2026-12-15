@@ -7,8 +7,8 @@ add_library(synombie_engine INTERFACE)
 add_library(synombie::engine ALIAS synombie_engine)
 
 target_sources(synombie_engine INTERFACE
-    "${CMAKE_CURRENT_SOURCE_DIR}/GainProcessor.cpp")
-synombie_add_own_sources(GainProcessor.cpp)   # warnings as errors where it is compiled
+    "${CMAKE_CURRENT_SOURCE_DIR}/SynthProcessor.cpp")
+synombie_add_own_sources(SynthProcessor.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(synombie_engine INTERFACE
@@ -16,9 +16,9 @@ target_link_libraries(synombie_engine INTERFACE
     juce::juce_audio_processors
     juce::juce_audio_basics)
 
-# Features a headless engine never needs; also keeps Linux builds free of curl and WebKit.
+# Features the engine never needs; keeps Linux builds free of WebKit. HTTPS for the chat (RDD
+# PRV-02) comes from NEEDS_CURL on each binary that compiles the engine (libcurl on Linux).
 target_compile_definitions(synombie_engine INTERFACE
     JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     SYNOMBIE_PLUGIN_PRODUCT_NAME="${SYNOMBIE_PLUGIN_PRODUCT_NAME}")   # cmake/PluginIdentity.cmake

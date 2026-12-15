@@ -1,0 +1,14 @@
+SYNOMBIE
+Copyright (C) 2026 Monolit Beatz
+Licensed under the GNU Affero General Public License v3 (LICENSE.md).
+
+Third-party components
+----------------------
+JUCE (https://juce.com): used under AGPLv3. Fetched at configure time; not stored here.
+Catch2 (https://github.com/catchorg/Catch2): Boost Software License 1.0. Tests only.
+
+Borrowed code
+-------------
+None yet. When code from another project is reused (for example from Vital, Surge XT or
+Odin 2, all GPLv3), list it here in the same commit: project, licence, upstream files and
+where it lives in this repository.

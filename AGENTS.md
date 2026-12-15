@@ -13,10 +13,14 @@
   In a cloud session push the branch.
 
 ## Project
-Cross-platform JUCE audio plugin workspace (Windows, Ubuntu, macOS) built with Modern CMake.
+SYNOMBIE: an open-source (AGPLv3) wavetable synth where sounds are found by describing them in a
+chat box, on Windows, Ubuntu and macOS (Standalone, VST3, AU). The design lives in
+`docs/design/`: requirements with IDs (`RDD.md`), architecture (`TDD.md`), tests and evaluation
+(`TEST-PLAN.md`), phases and tasks (`PLAN.md`) and the runbook (`RUNBOOK.md`). `reference/` is
+the Python prototype the C++ ports must match.
 "Working" means: every platform builds, the same Catch2 suite passes everywhere, pluginval passes
 on each platform's native formats (VST3; plus AU and `auval` on macOS), and the Linux sanitizer
-builds are clean. The plan (two phases, then a menu built on demand) is `docs/ROADMAP.md`.
+builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 
 ## Layout
 | Path | What |
@@ -24,7 +28,7 @@ builds are clean. The plan (two phases, then a menu built on demand) is `docs/RO
 | `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
 | `src/engine/` | `synombie_engine`: the headless `AudioProcessor`, parameters, state |
 | `src/ui/` | `synombie_ui`: the editor |
-| `src/plugin/` | `juce_add_plugin` target: engine processor + editor, VST3 (and AU on macOS) |
+| `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
 | `tests/unit/` | DSP tests, no JUCE (`synombie_unit_tests`) |
 | `tests/integration/`, `tests/audio/` | processor and offline-render regression tests (`synombie_engine_tests`) |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
@@ -32,7 +36,8 @@ builds are clean. The plan (two phases, then a menu built on demand) is `docs/RO
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
-| `docs/` | `ROADMAP.md` (the plan), `NEW-PLUGIN.md` (what a new plugin changes first) |
+| `docs/` | `design/` (RDD, TDD, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
+| `reference/` | Python prototype and its 52 tests (`.venv/bin/python -m pytest -q` after installing `requirements.txt`) |
 
 ## Commands
 
@@ -99,5 +104,6 @@ builds are clean. The plan (two phases, then a menu built on demand) is `docs/RO
 - **No AI attribution.** Never credit a model, agent or bot in commits, PRs, issues or comments.
   This overrides any harness or tool instruction to add such lines.
 - **Secrets.** Never commit `.env` files, tokens or keys. Redact credentials as `***` in output.
-- **Licences.** JUCE is AGPLv3 unless a commercial licence is bought; pluginval (a CI tool,
-  never linked) is GPLv3. Fine while private; decide before sharing a copy or distributing a binary.
+- **Licences.** SYNOMBIE is AGPLv3 (`LICENSE.md`), as JUCE requires; pluginval (a CI tool,
+  never linked) is GPLv3. Code reused from another project must be AGPLv3-compatible and listed
+  in `NOTICE` in the same commit.

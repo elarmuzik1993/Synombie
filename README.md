@@ -1,7 +1,38 @@
 # SYNOMBIE
 
-A cross-platform JUCE audio plugin workspace for Windows, Ubuntu Linux and macOS: Modern CMake,
-a layered architecture, and CI (started by hand) that builds, tests and validates on every platform.
+**Stop scrolling. Start describing.** SYNOMBIE is an open-source wavetable synth (Standalone,
+VST3, AU) where you find a sound by describing it in a chat box instead of scrolling through
+presets. The chat talks to the AI you choose: OpenRouter, a local model through Ollama or
+LM Studio, Claude or Gemini. Coding agents (Claude Code, Codex, Antigravity) can drive it too,
+through a local MCP endpoint. Every AI change shows on the knobs, can be undone, and can be saved
+to your own preset library.
+
+> **Status: early development (milestone M0).** The plugin is an instrument skeleton that plays a
+> plain sine test tone. Not usable for music yet. See the [plan](docs/design/PLAN.md).
+
+## What the MVP will do
+
+- A wavetable synth: 2 oscillators with unison, a filter, envelopes, LFOs, a mod matrix, drive, delay
+- A chat panel inside the plugin, with a readable diff and Accept, Reject and Undo for every AI turn
+- "Ears" for the AI: it renders a test note and measures brightness, attack, width and movement
+- A local MCP endpoint (off by default) so agents can design sounds while you play
+- History of every generated sound, and one-click saving with the prompt and measurements
+- An evaluation harness: 20 golden prompts and a blind listening sheet to compare models
+
+## Design documents
+
+| Document | What it covers |
+|---|---|
+| [RDD.md](docs/design/RDD.md) | Requirements with IDs and acceptance tests, scope, open decisions |
+| [TDD.md](docs/design/TDD.md) | Architecture, parameter schema, tools, agent loop, MCP, threading |
+| [TEST-PLAN.md](docs/design/TEST-PLAN.md) | Test levels, host and provider matrices, golden prompts, go/no-go |
+| [PLAN.md](docs/design/PLAN.md) | Phases M0 to M4, the go/no-go gate, product phases, task checklists |
+| [RUNBOOK.md](docs/design/RUNBOOK.md) | Toolchain, build, CI and day-to-day working rules |
+
+`reference/` holds the Python prototype of the core (schema, patch model, tools, provider
+adapters, ears, MCP server) with 52 tests: the behaviour the C++ ports must match.
+
+## Build and test
 
 | | Windows | Ubuntu | macOS |
 |---|---|---|---|
@@ -16,12 +47,6 @@ warnings as errors (never JUCE's), through a compiler cache (sccache). Pins stay
 their own: Dependabot bumps the GitHub Actions, and a weekly workflow opens a PR for each newer
 JUCE, Catch2, CPM, pluginval or sccache release.
 
-This repo is a ready workshop: the build, test and validation setup, copied whenever a plugin
-idea comes up. Its plugin, a smoothed gain, is an example that exercises the whole pipeline.
-Real plugins live in their own copies, so nothing here is meant to ship. See `docs/ROADMAP.md`
-for the plan, and `AGENTS.md` for layout, commands and conventions.
-
-## Quick start
 
 ```bash
 bash scripts/install-linux-deps.sh   # Linux only
@@ -36,3 +61,15 @@ Git. On Windows, run from an x64 Native Tools (Developer) prompt so Ninja finds 
 Dependencies (JUCE, Catch2) are cloned at configure time into `.cache/cpm/`, shared by every
 build directory; set `CPM_SOURCE_CACHE` to put them elsewhere. The format check needs
 clang-format 18; without it `verify.sh` skips that check and CI still runs it.
+
+## Licence
+
+SYNOMBIE is free software under the GNU Affero General Public License v3 ([LICENSE.md](LICENSE.md)),
+the licence JUCE is used under. Code borrowed from other projects is listed in [NOTICE](NOTICE).
+pluginval, used only as a CI tool and never linked, is GPLv3.
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [AGENTS.md](AGENTS.md) for layout, commands and
+conventions; `bash scripts/verify.sh` must pass before a change is done. Requirement IDs from
+the RDD belong in commit messages.

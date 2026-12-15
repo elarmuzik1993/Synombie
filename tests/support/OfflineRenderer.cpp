@@ -43,6 +43,10 @@ RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBu
         for (int ch = 0; ch < std::min (numIn, input.getNumChannels()); ++ch)
             block.copyFrom (ch, 0, input, ch, start, size);
 
+        for (const auto& event : settings.midi)
+            if (event.sample >= start && event.sample < start + size)
+                midi.addEvent (event.message, event.sample - start);
+
         {
             ScopedAllocationCounter allocations;
             processor.processBlock (block, midi);
@@ -59,6 +63,13 @@ RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBu
 
     processor.releaseResources();
     return result;
+}
+
+juce::AudioBuffer<float> silence (int numSamples)
+{
+    juce::AudioBuffer<float> buffer (2, numSamples);
+    buffer.clear();
+    return buffer;
 }
 
 } // namespace synombie::test

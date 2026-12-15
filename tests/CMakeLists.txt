@@ -3,13 +3,14 @@ include(Catch)
 
 # Pure DSP unit tests: no JUCE, so they build and run in seconds (verify.sh --quick).
 add_executable(synombie_unit_tests
-    unit/GainTests.cpp)
+    unit/GainTests.cpp
+    unit/SineVoicesTests.cpp)
 target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp Catch2::Catch2WithMain)
 synombie_set_warnings(synombie_unit_tests)
 catch_discover_tests(synombie_unit_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "unit: ")
 
 # AudioProcessor, integration and offline-render tests, against the same engine the plugin ships.
-juce_add_console_app(synombie_engine_tests PRODUCT_NAME "synombie_engine_tests")
+juce_add_console_app(synombie_engine_tests PRODUCT_NAME "synombie_engine_tests" NEEDS_CURL TRUE)
 target_sources(synombie_engine_tests PRIVATE
     support/AllocationTracker.cpp
     support/JuceTestListener.cpp

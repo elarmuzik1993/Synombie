@@ -1,0 +1,237 @@
+# SYNOMBIE RDD: requirements
+
+_Design document, last exported 2026-12-15. Requirement IDs are defined in [RDD.md](RDD.md)._
+
+## Product
+
+SYNOMBIE is a wavetable synth plugin where you find a sound by describing it in a chat box instead of scrolling presets. The MVP exists to answer one question: do the AI-made sounds beat scrolling often enough to justify building the product?
+
+**Positioning:** "Stop scrolling. Start describing." The chat sits where the preset browser usually is, and every AI change shows on the knobs and can be undone.
+
+| User | Need | Phase |
+| --- | --- | --- |
+| Boris (tester and developer) | Compare OpenRouter, Ollama, Claude Code, Codex and Antigravity on the same prompts | MVP |
+| Beatmaker who only uses presets | Get a usable sound fast, without learning synthesis or setting up AI accounts | Product |
+| Beginner producer | See which knobs moved and why, to learn sound design | Product |
+
+**MVP goal:** on 20 golden prompts, the best model gives a sound Boris would keep (rated 4 or 5 out of 5) for at least 14. The full go/no-go rule is in the test and evaluation plan.
+
+Requirement IDs are stable. A requirement can change wording but never reuses an ID; a dropped one is marked Dropped.
+
+## Scope
+
+The MVP is a working plugin for one tester on his own machines; it is for judging sound quality, not for selling.
+
+| Area | MVP (M0 to M4) | Product (P1 to P3, only after go) |
+| --- | --- | --- |
+| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: more oscillators, filters, FX and mod sources |
+| Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
+| Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
+| AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |
+| Agents | Local MCP endpoint for Claude Code, Codex and Antigravity | Hidden or off by default |
+| Library | Automatic History, one-click save with prompt, model, measurements, tags and preview | Search by words and by sound, continue from a preset, share packs |
+| Evaluation | 20 golden prompts, blind listening sheet, cost and time logs | Usage analytics in the public beta |
+| Distribution | Local builds: standalone, VST3, AU | Signed installers, licence activation, updates, MONOLITHUB |
+
+Out of scope for both phases: generating whole songs or MIDI, audio-to-preset matching from a reference track, and mobile builds.
+
+## MVP functional requirements
+
+There are 55 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
+
+### Plugin and hosting (HST)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| HST-01 | Builds as standalone app, VST3 and AU from one JUCE 9 CMake project (the Synombie repo) | All three build on macOS; standalone and VST3 build on Windows and Linux |
+| HST-02 | Loads and plays in Logic, Ableton Live, Bitwig, Reaper and FL Studio | Host matrix in the test plan all Pass, or a logged workaround |
+| HST-03 | Plugin state (patch, chat history id) is saved and restored with the DAW project | Save project, reopen: patch identical, no audible difference |
+| HST-04 | Several instances run in one DAW process without conflict | 4 instances, each edited by chat and MCP, none affects another |
+
+### Synth engine (ENG)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| ENG-01 | 2 wavetable oscillators with level, coarse and fine tune, wavetable position and up to 16 unison voices with detune and spread | Unit tests per control; golden-file test against the Python reference |
+| ENG-02 | 1 filter with lp12, lp24, hp12 and bp12 modes, cutoff 20 Hz to 20 kHz and resonance | Measured −3 dB point within 5% of cutoff for each mode |
+| ENG-03 | 2 ADSR envelopes: env1 fixed to amplitude, env2 assignable | Attack and decay times within 10% of the knob value |
+| ENG-04 | 2 LFOs with sine, triangle, saw and square, 0.01 to 40 Hz | Measured rate within 1% |
+| ENG-05 | Mod matrix: sources env2, lfo1, lfo2, velocity and mod wheel to any modulatable parameter, amount −1 to 1 | Each source moves a target by the expected amount |
+| ENG-06 | Drive (amount, mix), delay (time, feedback, mix) and master volume | Unit tests per control |
+| ENG-07 | Knob changes are smooth with no zipper noise | Cutoff jump 100 to 10,000 Hz: largest step under 0.01 octave per sample |
+| ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
+
+### Parameter schema and presets (SCH)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| SCH-01 | One schema is the single source of truth for engine, UI, presets, tools and LLM | Removing a parameter from the schema removes it everywhere at build time |
+| SCH-02 | Parameter ids are dotted paths with the unit in the name, e.g. filter.cutoff\_hz | Lint rule: every float id with a unit ends in its unit suffix |
+| SCH-03 | Each parameter has type, default, range, unit, scale (lin or log), description and a modulatable flag | Schema validation test |
+| SCH-04 | Presets are sparse, versioned JSON storing only non-default values | Round-trip test; file has format and version fields |
+| SCH-05 | Presets from a newer version load, skipping unknown keys with a warning | Load a file with extra keys: loads, warning lists them |
+| SCH-06 | Knob page is generated from the schema | Adding a parameter shows a new knob with no UI code change |
+
+### Patch model, diff and undo (PAT)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| PAT-01 | Every edit is validated: unknown ids rejected with close-match suggestions, out-of-range values clamped and reported | Tool tests for unknown id, wrong type, out of range |
+| PAT-02 | A batch of edits applies all or nothing | Batch with one bad value changes nothing |
+| PAT-03 | One chat turn is one transaction and one undo step | Undo after a 5-change turn restores the whole previous patch |
+| PAT-04 | Each turn produces a readable diff (old → new, with units) | Diff text matches the changes, e.g. "filter.cutoff\_hz 8000 → 2100 Hz" |
+| PAT-05 | The user can Accept, Reject or Undo each AI turn; Reject restores the patch exactly | Reject test: patch bytes identical to before the turn |
+| PAT-06 | Manual knob moves during a pending AI turn are kept, not overwritten | Move a knob mid-turn, then Accept: manual value stands |
+
+### Built-in chat (CHT)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| CHT-01 | Chat panel inside the plugin with text input, the model's reply and the diff card | Manual check in every host |
+| CHT-02 | A turn has budgets: 8 model steps, 24 tool calls and 120 s, with a Cancel button | Scripted model that loops: stops at the budget and reports why |
+| CHT-03 | Network calls never run on the audio or message thread; the UI stays responsive | No UI stall over 50 ms during a turn |
+| CHT-04 | The chat keeps context within the session so "darker" refines the last sound | Follow-up prompt edits the current patch, not a new one |
+| CHT-05 | Errors (no network, bad key, rate limit, timeout) show a plain message and leave the patch unchanged | Fault-injection tests for each error |
+
+### AI providers (PRV)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| PRV-01 | Two adapters: OpenAI Chat Completions and Anthropic Messages | Fixture tests for both wire formats |
+| PRV-02 | Provider presets for OpenRouter, Ollama, LM Studio, Gemini and Claude, each with an editable base URL and model name | Each preset makes one successful tool-using turn |
+| PRV-03 | Tool steps are non-streaming; only final text may stream | Request log shows stream off on tool steps |
+| PRV-04 | A basic schema level without union types, coerced back by the tool layer | Same golden turn passes at full and basic levels |
+| PRV-05 | A tool call printed as text is recovered | Fixture with a text tool call: parsed and run |
+
+### MCP endpoint for agents (MCP)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| MCP-01 | Streamable HTTP endpoint at http://127.0.0.1:&#60;port>/mcp serving the same 7 tools | MCP client lists exactly the chat's tools |
+| MCP-02 | Server instructions carry the same schema and workflow as the chat's system prompt | Text equality test |
+| MCP-03 | One endpoint per process; list\_instances tool and an instance id on every call | Two instances addressed separately from Claude Code |
+| MCP-04 | MCP edits appear live in the plugin and can be undone | Edit from Codex, Undo in the plugin restores |
+| MCP-05 | Connect panel shows copy-ready setup lines for Claude Code, Codex and Antigravity | Each line, pasted as shown, connects |
+| MCP-06 | MCP can be switched off; it is off until the user turns it on | Fresh install: port closed |
+
+### AI ears (EAR)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| EAR-01 | render\_and\_analyze renders a test note offline and returns brightness, attack, release, width, movement rate, pitch and a one-line summary | Feature sweeps in the test plan |
+| EAR-02 | Timing is measured on a second render with LFO routes muted | 5 ms attack with filter LFO reads under 20 ms |
+| EAR-03 | Analysis of one note takes under 1 s on the reference machine | Timed test |
+| EAR-04 | Analysis never touches the live audio path | No allocation or lock on the audio thread during analysis |
+
+### Wavetables (WT)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| WT-01 | set\_wavetable accepts a one-line expression and renders a normalised table | 6 valid scripts render; peak at 1.0 |
+| WT-02 | Expressions run in a whitelist sandbox: no imports, attributes, loops or huge powers | 11 hostile scripts rejected |
+| WT-03 | The expression is stored in the preset and re-rendered on load | Round-trip test |
+
+### History and library (LIB)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| LIB-01 | Every AI result lands in the session History automatically | 10 turns give 10 History entries |
+| LIB-02 | One click loads any History entry back | Load entry 3 of 10: patch identical to that result |
+| LIB-03 | One click saves an entry as a preset with prompt, model, measurements, auto-tags, parent preset and a 4 s audio preview | Saved folder holds JSON plus preview file with all fields |
+| LIB-04 | The library is plain files in a user-owned folder | Copy folder to another machine: presets load |
+
+### Evaluation and logging (EVL)
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| EVL-01 | Every turn is logged: prompt, model, tool calls, tokens, time, result | Log entry per turn with all fields |
+| EVL-02 | Eval harness runs the 20 golden prompts on a chosen model and saves patch, audio and measurements | One command produces the full result set |
+| EVL-03 | Blind listening sheet hides which model made each result | Sheet shows only shuffled ids until scores are locked |
+| EVL-04 | Report of cost and time per turn for each model | Report generated from logs |
+
+## Non-functional requirements
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| NFR-01 | The audio callback never allocates, locks or waits on I/O | Allocation tripwire in debug builds; handoff stress test in CI |
+| NFR-02 | No data races or memory errors | ThreadSanitizer, AddressSanitizer and UBSan clean in CI |
+| NFR-03 | CPU: one instance with 8 voices and 7-voice unison under 10% of one core at 48 kHz, 128 frames | Profiled on the reference Apple M1 Mac |
+| NFR-04 | A typical chat turn finishes in under 30 s with a hosted model | Median from the eval logs |
+| NFR-05 | Input tokens per turn stay under 10k at the MVP parameter count | Token report from EVL-04 |
+| NFR-06 | API keys live in the OS keychain, never in presets, projects or logs | Grep presets, projects and logs for key patterns: none found |
+| NFR-07 | MCP binds to 127.0.0.1 only, checks the Origin header and requires a per-install token | Request from another host, a web origin or without token is refused |
+| NFR-08 | Nothing leaves the machine except calls to the provider the user picked | Network capture during a turn shows one destination |
+| NFR-09 | Platforms: macOS 13+ (Apple silicon and Intel), Windows 10+ x64 and Linux x64 (Ubuntu 22.04+ as the reference distribution) | Builds and host matrix on all three |
+| NFR-10 | All code and dependencies are AGPLv3-compatible, and borrowed code is credited | Licence review before each phase gate; every borrowed file named in the repository's NOTICE |
+| NFR-11 | Presets and logs are readable without SYNOMBIE (plain JSON) | Open in a text editor |
+
+## Product-phase requirements
+
+These are recorded now so the MVP design leaves room for them, but they are only committed after a go decision. Acceptance tests get written at that point.
+
+| ID | Requirement | Phase |
+| --- | --- | --- |
+| ACC-01 | Sign-in from the plugin through the browser (email, Google, Apple); no API keys for normal users | P1 |
+| ACC-02 | AI proxy on SYNOMBIE's own backend: plugin to server to provider | P1 |
+| ACC-03 | Usage metering, monthly credits and rate limits | P1 |
+| ACC-04 | Payments through a merchant of record that handles VAT | P1 |
+| ACC-05 | Own keys and local models stay available under Advanced | P1 |
+| UX-01 | Chat-first start screen: a single "Describe a sound…" box, no setup screens | P2 |
+| UX-02 | Example chips: darker, more movement, wider, punchier | P2 |
+| UX-03 | Three variations (A/B/C) per request to audition | P2 |
+| UX-04 | Plain-language replies, with parameter detail on tap, and a before/after switch | P2 |
+| UX-05 | Vital-style editor: oscillators, filter, envelopes, drag-and-drop modulation, live views | P2 |
+| LIB-05 | Library search by words and by sound ("darker than this", "similar to this") | P2 |
+| LIB-06 | Start a new chat from any saved preset | P2 |
+| LIB-07 | Export and share preset packs, including through MONOLITHUB | P2 |
+| ENG-09 | Larger engine; past about 150 parameters the LLM gets a group index and a describe\_params(group) tool | P2 |
+| REL-01 | Signed and notarised macOS installer, signed Windows installer | P3 |
+| REL-02 | Licence activation, crash reporting and update check | P3 |
+| REL-03 | Factory presets in the Monolit Beatz style, made with the AI | P3 |
+
+## Constraints and assumptions
+
+**Constraints**
+
+- C++20 with JUCE 9.0.3, on the dsp-workspace template; the Python prototype is the reference for behaviour, not shipped code.
+- Open source under AGPLv3 in the public Synombie repository. Own engine; GPLv3 code from Vital, Surge XT or Odin 2 may be reused where it helps, with credit (NFR-10).
+- JUCE used under AGPLv3, so no JUCE licence fee.
+- One experienced C++ audio developer; MVP estimate 9 to 14 weeks, not measured.
+
+**Assumptions to confirm in M0**
+
+- Boris has access to the five test DAWs on at least one Mac and one Windows machine, and to Bitwig and Reaper on one Linux machine.
+- Logic, Ableton, Bitwig, Reaper and FL Studio allow a plugin to make outbound HTTPS calls and open a localhost port.
+- A C++ MCP SDK (cxxmcp or cpp-mcp) can run inside a plugin, or a small hand-written Streamable HTTP server is enough for 8 tools.
+- At least one model on Ollama with tool support handles the 7 tools well enough to be worth testing.
+
+## Open decisions
+
+Six decisions are open and three are decided (PO-01, PO-02, PO-06); none blocks the start of M0. Each has a recommended default that stands unless Boris changes it by the deadline.
+
+| ID | Decision | Recommended default | Decide by |
+| --- | --- | --- | --- |
+| PO-01 | Platforms in the MVP | Decided: macOS, Windows and Linux. VST3 and standalone everywhere, plus AU on macOS | Start of M0 |
+| PO-02 | Reference machine for CPU and timing tests | Decided: Boris's Apple M1 Mac (macOS) | Start of M1 |
+| PO-03 | C++ MCP library | Pick in the M0 spike: cxxmcp, cpp-mcp or a small hand-written server | End of M0 |
+| PO-04 | Models to compare | 2 to 3 on OpenRouter, 1 to 2 on Ollama, plus Claude Code, Codex and Antigravity | Start of M4 |
+| PO-05 | Go/no-go thresholds | 14 of 20 kept, one affordable model passes, turn under 30 s, faster than scrolling on 12 of 20 | Start of M4 |
+| PO-06 | Licence | Decided: open source under AGPLv3, the licence JUCE requires; own engine, reusing GPLv3 code only with credit | Before P1 |
+| PO-07 | Business model: own backend with credits, or bring-your-own key only | Own backend with credits | Go/no-go |
+| PO-08 | Reuse Sledge Distortion clip types in the drive module | Yes, in P2 | Before P2 |
+| PO-09 | Product name: SYNOMBIE | Keep as working name; check trademark before beta | Before P3 |
+
+## Document set
+
+This RDD says what SYNOMBIE must do; the other four documents say how it is built, how it is checked, when, and how to work on it day to day. Each one refers to requirements by ID.
+
+| Document | Answers | Owns |
+| --- | --- | --- |
+| This RDD | What must it do, and how do we know? | Requirement IDs, scope, open decisions |
+| [TDD.md](TDD.md) | How is it built? | Components, interfaces, formats, threading |
+| [TEST-PLAN.md](TEST-PLAN.md) | How is it checked? | Test levels, host and provider matrices, golden prompts, go/no-go |
+| [PLAN.md](PLAN.md) | When, in what order? | Phases, gates, task checklists |
+| [RUNBOOK.md](RUNBOOK.md) | How do I build and work day to day? | Toolchain, repo layout, build commands, CI, test setups, working rules |
+| The original implementation plan (not in the repo) | Why these choices? | Background, sandbox results, sources (kept for reference) |
+
+A change to a requirement is made here first, then carried to the other documents.

@@ -1,13 +1,13 @@
-#include "synombie/ui/GainEditor.h"
+#include "synombie/ui/SynthEditor.h"
 
 namespace
 {
 
 // The shipped processor: the engine's, plus the editor. No audio code lives here.
-class PluginProcessor final : public synombie::engine::GainProcessor
+class PluginProcessor final : public synombie::engine::SynthProcessor
 {
 public:
-    juce::AudioProcessorEditor* createEditor() override { return new synombie::ui::GainEditor (*this); }
+    juce::AudioProcessorEditor* createEditor() override { return new synombie::ui::SynthEditor (*this); }
     bool hasEditor() const override { return true; }
 };
 

@@ -1,12 +1,32 @@
 # Roadmap: SYNOMBIE
 
-Started from the plugin workshop template. Work through `docs/NEW-PLUGIN.md` first, then plan
-the plugin's own milestones here.
+The full plan, with every task tagged by requirement ID, is [design/PLAN.md](design/PLAN.md).
+This file tracks where the repository stands against it, phase by phase. Record each gate
+result here as a dated line.
 
-## Milestones
+## MVP (about 9 to 14 weeks, estimate)
 
-- [ ] Template checklist (`docs/NEW-PLUGIN.md`) done; CI green with the identity of SYNOMBIE
-- [ ] First version of the sound, with unit tests and a reference render
+- [ ] **M0 · Shell and spikes** (in progress)
+  - [x] Repository from the workshop template, renamed to SYNOMBIE (code Synb, manufacturer Mnlt)
+  - [x] Instrument: MIDI in, no input bus, Standalone, VST3 and AU; M0 sine test tone
+  - [x] HTTPS on Linux through libcurl (`NEEDS_CURL`)
+  - [x] Python reference prototype in `reference/`, with a CI job
+  - [x] Design documents in `docs/design/`; AGPLv3 licence
+  - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
+  - [ ] Knob page generated from the parameter schema (SCH-06)
+  - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03)
+  - [ ] MCP spike: pick the library, serve set_params on 127.0.0.1 (MCP-01, PO-03)
+  - [ ] Claude Code turns one knob (MCP-05)
+  - [ ] Host matrix first pass (HST-02)
+- [ ] **M1 · Engine port**: schema, patch model, engine, real-time handoff, presets
+- [ ] **M2 · Built-in chat and ears**: chat panel, adapters, agent loop, diff card, History, library
+- [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
+- [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
+
+## Before any build leaves the M1 Mac
+
+- Universal macOS binary (`arm64;x86_64`, menu below): the RDD requires Intel Macs too (NFR-09)
+- Fix the `tsan` preset (menu below): the RDD requires ThreadSanitizer-clean builds (NFR-02)
 
 ## Menu: built when a plugin needs it
 

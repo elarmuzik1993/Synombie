@@ -1,6 +1,7 @@
 # The plugin: the engine's processor plus the editor, wrapped in each platform's native formats.
-# AU exists only on macOS; the other platforms build VST3 (validated in CI by pluginval).
-set(SYNOMBIE_PLUGIN_FORMATS VST3)
+# AU exists only on macOS; every platform builds VST3 (validated in CI by pluginval) and the
+# standalone app (RDD HST-01).
+set(SYNOMBIE_PLUGIN_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND SYNOMBIE_PLUGIN_FORMATS AU)
 endif()
@@ -13,20 +14,23 @@ juce_add_plugin(${SYNOMBIE_PLUGIN_TARGET}
     PLUGIN_MANUFACTURER_CODE ${SYNOMBIE_PLUGIN_MANUFACTURER_CODE}
     PLUGIN_CODE ${SYNOMBIE_PLUGIN_CODE}
     FORMATS ${SYNOMBIE_PLUGIN_FORMATS}
-    IS_SYNTH FALSE
-    NEEDS_MIDI_INPUT FALSE
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_CURL TRUE                   # HTTPS for the chat on Linux (RDD PRV-02)
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE     # CI installs the AU itself before auval
-    AU_MAIN_TYPE kAudioUnitType_Effect   # a synth: kAudioUnitType_MusicDevice, and AUVAL_TYPE aumu below
-    VST3_CATEGORIES Fx)
+    AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    VST3_CATEGORIES Instrument Synth)
 
 target_sources(${SYNOMBIE_PLUGIN_TARGET} PRIVATE PluginEntry.cpp)
 
 target_link_libraries(${SYNOMBIE_PLUGIN_TARGET}
     PRIVATE
         synombie::ui
+        juce::juce_audio_utils      # the standalone app's audio and MIDI device window
+        juce::juce_audio_devices
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
@@ -48,7 +52,7 @@ set(synombie_plugin_info
 if(APPLE)
     list(APPEND synombie_plugin_info
         "PLUGIN_AU=$<GENEX_EVAL:$<TARGET_PROPERTY:${SYNOMBIE_PLUGIN_TARGET}_AU,JUCE_PLUGIN_ARTEFACT_FILE>>"
-        "AUVAL_TYPE=aufx"
+        "AUVAL_TYPE=aumu"
         "AUVAL_SUBTYPE=${SYNOMBIE_PLUGIN_CODE}"
         "AUVAL_MANUFACTURER=${SYNOMBIE_PLUGIN_MANUFACTURER_CODE}")
 endif()

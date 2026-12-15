@@ -3,8 +3,8 @@
 add_library(synombie_ui INTERFACE)
 add_library(synombie::ui ALIAS synombie_ui)
 
-target_sources(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/GainEditor.cpp")
-synombie_add_own_sources(GainEditor.cpp)
+target_sources(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
+synombie_add_own_sources(SynthEditor.cpp)
 target_include_directories(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_ui INTERFACE
     synombie::engine

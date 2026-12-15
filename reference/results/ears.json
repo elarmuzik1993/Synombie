@@ -1,0 +1,133 @@
+{
+ "cutoff_vs_centroid": [
+  {
+   "cutoff_hz": 250,
+   "centroid_hz": 215
+  },
+  {
+   "cutoff_hz": 500,
+   "centroid_hz": 366
+  },
+  {
+   "cutoff_hz": 1000,
+   "centroid_hz": 651
+  },
+  {
+   "cutoff_hz": 2000,
+   "centroid_hz": 1156
+  },
+  {
+   "cutoff_hz": 4000,
+   "centroid_hz": 2050
+  },
+  {
+   "cutoff_hz": 8000,
+   "centroid_hz": 3492
+  }
+ ],
+ "attack_vs_measured": [
+  {
+   "attack_ms": 2,
+   "measured_attack_ms": 4
+  },
+  {
+   "attack_ms": 50,
+   "measured_attack_ms": 43
+  },
+  {
+   "attack_ms": 200,
+   "measured_attack_ms": 181
+  },
+  {
+   "attack_ms": 800,
+   "measured_attack_ms": 718
+  }
+ ],
+ "release_vs_measured_-40dB": [
+  {
+   "release_ms": 50,
+   "measured_ms": 33
+  },
+  {
+   "release_ms": 300,
+   "measured_ms": 172
+  },
+  {
+   "release_ms": 1500,
+   "measured_ms": 869
+  }
+ ],
+ "unison_vs_width": [
+  {
+   "voices": 1,
+   "width": 0.0
+  },
+  {
+   "voices": 3,
+   "width": 0.543
+  },
+  {
+   "voices": 7,
+   "width": 0.43
+  }
+ ],
+ "lfo_rate_vs_measured_movement": [
+  {
+   "lfo_hz": 0.5,
+   "measured_hz": 0.5,
+   "depth": 0.978
+  },
+  {
+   "lfo_hz": 2,
+   "measured_hz": 2.0,
+   "depth": 0.958
+  },
+  {
+   "lfo_hz": 6,
+   "measured_hz": 5.99,
+   "depth": 0.876
+  }
+ ],
+ "wt_pos_vs_centroid_unfiltered": [
+  {
+   "wt_pos": 0.0,
+   "centroid_hz": 131
+  },
+  {
+   "wt_pos": 0.33,
+   "centroid_hz": 335
+  },
+  {
+   "wt_pos": 0.66,
+   "centroid_hz": 3506
+  },
+  {
+   "wt_pos": 1.0,
+   "centroid_hz": 3137
+  }
+ ],
+ "drive_vs_centroid": [
+  {
+   "drive": 0.0,
+   "centroid_hz": 909
+  },
+  {
+   "drive": 0.5,
+   "centroid_hz": 3038
+  },
+  {
+   "drive": 1.0,
+   "centroid_hz": 3816
+  }
+ ],
+ "pitch_check": {
+  "note": 48,
+  "expected_hz": 130.8,
+  "measured_hz": 130.9
+ },
+ "example_summary": "warm (centroid 1069 Hz), fast attack (27 ms), wide (side/mid 0.462), strong brightness movement at ~2.0 Hz, release ~125 ms",
+ "render_analyze_ms_1s_note_16_voices": {
+  "median": 74.3,
+  "max": 79.0
+ }
+}

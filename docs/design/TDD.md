@@ -1,0 +1,237 @@
+# SYNOMBIE TDD: technical design
+
+_Design document, last exported 2026-12-15. Requirement IDs are defined in [RDD.md](RDD.md)._
+
+## Architecture
+
+The built-in chat and the agents reach the sound through the same tool registry, and the audio engine only reads what the patch model publishes. Requirement IDs refer to the RDD.
+
+![Every AI edit goes through the tool registry; the audio thread only reads](img/architecture.png)
+
+Manual knob moves on the knob page go straight to the patch model as their own undo steps; they do not pass through the tool registry.
+
+## Components
+
+Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the only way the chat or an agent can change the sound, and the audio engine only reads published state.
+
+| Component | Responsibility | Thread | Serves |
+| --- | --- | --- | --- |
+| Parameter schema | Defines every parameter once; generates the knob page, the LLM schema and preset keys | Build time and message | SCH-01 to SCH-06 |
+| Patch model | Holds the current patch; validates, applies batches, records transactions, diffs and undo | Message | PAT-01 to PAT-06 |
+| Tool registry | The 7 tools; same handlers for chat and MCP | Worker, marshalled to message | MCP-01, PRV-04 |
+| Agent loop | Runs one chat turn with budgets; leaves the transaction open for Accept or Reject | Worker | CHT-02, CHT-04 |
+| Provider adapters | Build and parse OpenAI Chat Completions and Anthropic Messages requests | Worker | PRV-01 to PRV-05 |
+| MCP server | Streamable HTTP on 127.0.0.1; routes calls to an instance's tool registry | Network worker | MCP-01 to MCP-06, NFR-07 |
+| Real-time handoff | Publishes knob targets and structure swaps to the audio thread without locks | Message to audio | NFR-01, ENG-07 |
+| Audio engine | Oscillators, filter, envelopes, LFOs, mod matrix, FX | Audio | ENG-01 to ENG-08 |
+| Ears (analyser) | Offline engine copy that renders a test note and measures it | Worker | EAR-01 to EAR-04 |
+| Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04 |
+| UI | Knob page, chat panel, diff card, History, Connect panel | Message | CHT-01, MCP-05 |
+
+The Python prototype in synth-prototypes.zip implements the same split; each C++ component is a port of its Python module and must pass the same tests.
+
+## Parameter schema and preset format
+
+The schema is a single C++ table compiled into the plugin. Everything else is generated from it (SCH-01).
+
+**Parameter record**
+
+| Field | Example | Notes |
+| --- | --- | --- |
+| id | filter.cutoff\_hz | Dotted path; unit suffix (\_hz, \_ms, \_db) when it has a unit (SCH-02) |
+| type | float | float, int, bool or enum |
+| default | 8000 |  |
+| min, max | 20, 20000 |  |
+| scale | log | lin or log; log for frequencies and times |
+| unit | Hz | Shown on the knob and in diffs |
+| options | lp12, lp24, hp12, bp12 | Enums only |
+| modulatable | true | Allowed as a mod matrix target |
+| desc | Cutoff frequency | One short phrase; goes into the LLM schema |
+
+Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod sources: env2, lfo1, lfo2, velocity, modwheel.
+
+**LLM schema.** A compact text form of the table, one line per parameter, about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
+
+**Preset file** (SCH-04, SCH-05). Sparse JSON with only non-default values:
+
+```json
+{
+  "format": "aisynth-preset",
+  "version": 1,
+  "meta": {"name": "Dark reese", "tags": ["bass", "reese", "dark"]},
+  "params": {"osc1.unison_voices": 7, "osc1.unison_detune": 32, "filter.cutoff_hz": 420},
+  "mod": [{"source": "lfo1", "target": "filter.cutoff_hz", "amount": 0.35}],
+  "wavetables": {"osc2": "sin(x*2*pi) + 0.3*sin(x*6*pi)"}
+}
+```
+
+On load, unknown keys are skipped and listed in a warning; a missing version is treated as 1. The format name stays aisynth-preset in the MVP so prototype presets keep loading; renaming it is a product-phase task.
+
+## Patch model
+
+The patch model lives on the message thread and is the only writer of patch state. Tools, the UI and preset loading all call it.
+
+**State:** parameter values, a list of mod routes (source, target, amount; at most one route per source and target pair), wavetable expressions per oscillator, and meta (name, tags).
+
+**Edits.** apply\_batch(changes) validates every change first, then applies all or none (PAT-02). Validation rules (PAT-01):
+
+- Unknown id: rejected, with up to 3 close matches by edit distance in the error.
+- Wrong type: rejected; strings like "2.1k" or "200ms" are parsed when unambiguous.
+- Out of range: clamped, and the clamp is reported in the result so the model learns the range.
+- Mod target not modulatable, or unknown source: rejected, with the valid list.
+
+**Transactions.** begin(label) opens a transaction; every apply inside it records the old value of each field it touches. commit() makes the transaction one undo step (PAT-03); reject() restores the recorded old values (PAT-05). A manual knob move during an open AI transaction is its own undo step and removes that field from the transaction's restore set, so Reject never overwrites it (PAT-06).
+
+**Diff.** diff(transaction) lists each change as id, old → new with unit, plus added and removed mod routes and changed wavetables (PAT-04). The UI shows it as the diff card; the agent sends a short version back to the model at the end of the turn.
+
+**Undo.** A linear stack of 100 steps. Loading a preset or a History entry is also one undo step.
+
+## Tool layer
+
+Seven tools, one registry, two front doors: the built-in chat and MCP. MCP adds an eighth, list\_instances, and an instance\_id argument on every tool (MCP-03).
+
+| Tool | Arguments | Returns | Changes the patch |
+| --- | --- | --- | --- |
+| get\_patch | none | Name, non-default values, mod routes, wavetable expressions | No |
+| set\_params | changes: list of {id, value} | Applied values, clamps, errors with suggestions | Yes, as one batch |
+| add\_modulation | source, target, amount (−1 to 1) | The route as stored | Yes |
+| remove\_modulation | source, target | Confirmation or error | Yes |
+| set\_wavetable | osc (osc1 or osc2), expression | Render status, peak, or the sandbox error | Yes |
+| render\_and\_analyze | note (MIDI 12 to 108, default 48), velocity (default 0.8), hold\_s (0.1 to 4, default 1.0) | Measurements and one-line summary | No |
+| save\_preset | name, tags (up to 8) | Saved path | No |
+
+**Contract rules**
+
+- Every handler returns JSON with either a result or an error and a hint. Errors are flagged is\_error so the model can retry; the prototype fixed a typo from the hint in one step.
+- Tool descriptions state units and quirks, for example that release is reported as time to −40 dB, about 60% of the knob value.
+- Two schema levels (PRV-04): full JSON Schema, and basic, which replaces union types with strings; the registry coerces basic arguments back before validation.
+- Tool calls from the worker thread are marshalled to the message thread and wait for the result there, so the patch model never sees two writers.
+
+**System prompt** (about 840 tokens at 40 parameters): role, workflow (read, edit, render, check measurements, adjust, stop), the compact schema, mod sources, and one reference patch that uses every module. MCP sends the same text as its server instructions (MCP-02).
+
+## Agent loop and provider adapters
+
+One chat turn runs on a worker thread and ends with an open transaction that the user accepts or rejects.
+
+1. Open a transaction labelled with the first 48 characters of the prompt.
+2. Build a request: system prompt, session history, the new prompt, tool definitions.
+3. Send it non-streaming (PRV-03) with a 60 s request timeout.
+4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
+5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Cancel stops at the next step boundary.
+6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). The result goes to History either way (LIB-01).
+
+Session history keeps prompts, final replies and diffs, but drops raw tool results older than the last turn, to keep tokens under NFR-05.
+
+**Adapters** are pure functions: build\_request(system, messages, tools) and parse\_response(json). No network code inside, so they are tested with recorded fixtures (PRV-01).
+
+| Adapter | Wire format | Presets |
+| --- | --- | --- |
+| OpenAI-compatible | Chat Completions: tools as functions, tool\_calls in the reply, results as role tool | OpenRouter, Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), Gemini OpenAI endpoint |
+| Anthropic | Messages: tool\_use and tool\_result content blocks | Claude API |
+
+**Fallbacks:** a tool call printed as JSON in plain text is parsed and run (PRV-05); malformed JSON arguments return an error with the expected shape.
+
+**HTTP:** juce::URL and WebInputStream on the worker thread, TLS from the OS, timeouts on connect and read. Errors map to one plain message each: no network, bad key (401 or 403), rate limit (429), model not found, timeout (CHT-05).
+
+## Local MCP endpoint
+
+Agents (Claude Code, Codex, Antigravity) connect to one Streamable HTTP endpoint inside the plugin process. It is off until the user turns it on (MCP-06).
+
+- **Address:** http://127.0.0.1:47800/mcp by default; if the port is taken (for example by a second DAW), the next free port up to 47809 is used and the Connect panel shows the real one.
+- **One server per process:** a process-wide singleton owned by the first instance that enables MCP; instances register and unregister with it. list\_instances returns id, track name if the host provides it, and patch name. Calls without instance\_id go to the most recently focused instance (MCP-03).
+- **Security (NFR-07):** bind to 127.0.0.1 only; reject any request whose Origin header is present and not localhost; require Authorization: Bearer \<token>, a random 32-byte token made at install and shown only in the Connect panel.
+- **Edits:** each MCP call that changes the patch is one undo step and appears in a live feed under the chat (MCP-04). The tool handlers are the same as the chat's.
+- **Connect panel (MCP-05):** shows the copy-ready line for each agent with port and token filled in, and a test button that calls list\_instances on itself.
+- **Library:** chosen in the M0 spike (PO-03). The fallback is a small hand-written server: the MVP needs only initialize, tools/list and tools/call, with JSON responses and no server push.
+
+## Threading and real-time handoff
+
+The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). This design passed 1.83M parameter writes and 13,454 structure swaps in the sandbox with zero allocations or deadline misses.
+
+| Thread | Does | Never does |
+| --- | --- | --- |
+| Audio | Renders; reads atomic targets; picks up swapped structures | Allocate, free, lock, I/O, logging |
+| Message (UI) | Owns the patch model; publishes changes; runs UI | Network calls, long renders |
+| Chat worker | Agent loop and HTTP | Touch patch state directly |
+| MCP worker | HTTP server; forwards tool calls | Touch patch state directly |
+| Analysis worker | Offline renders for render\_and\_analyze | Share buffers with the audio thread |
+| I/O worker | Library and log writes |  |
+
+**Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07).
+
+**Structures** (mod routes, wavetables, voice layout): the message thread builds a new immutable object and pushes its pointer through a single-producer single-consumer queue. The audio thread swaps it in at the start of a block and pushes the old pointer into a garbage queue, which the message thread frees.
+
+**Checks:** an allocation tripwire in debug builds aborts if the audio callback allocates. The handoff stress test and ThreadSanitizer, AddressSanitizer and UBSan run in CI (NFR-02).
+
+## AI ears
+
+The ears give the model numbers about the sound it just made, which is how it checks its work without hearing (EAR-01). They run on an offline copy of the engine on the analysis worker, never on the live audio path (EAR-04).
+
+**Render:** one note (default MIDI 48, velocity 0.8, 1.0 s hold) plus a release tail of 1.2 × env1 release, between 0.3 and 4 s. If any LFO route exists, a second render with LFO routes muted is used for timing (EAR-02).
+
+| Measurement | Field | Meaning |
+| --- | --- | --- |
+| Level | peak\_dbfs, rms\_db, clipping | Loudness and whether it clips |
+| Brightness | centroid\_hz | Spectral centroid over the sustain |
+| Noisiness | noisiness | Spectral flatness, 0 tonal to 1 noise |
+| Attack | attack\_ms | Time to reach the sustain level |
+| Release | release\_ms, release\_truncated | Time to −40 dB after note-off, about 60% of the knob value |
+| Width | stereo\_width | 0 mono to 1 wide; does not rise with unison voice count |
+| Movement | brightness\_movement, level\_movement, movement\_rate\_hz | Depth and rate of change over the sustain |
+| Pitch | pitch\_hz | Fundamental, if tonal |
+| Summary | summary | One line, for example "bright, fast attack, wide, slow wobble at 0.5 Hz" |
+
+A silent render returns silent: true and a hint (check oscillator level, cutoff, volume). Target: under 1 s per call on the reference machine (EAR-03).
+
+## Expression wavetables
+
+The model writes one formula instead of thousands of sample values (WT-01). Example: sin(tau\*x) + 0.5\*t\*sin(tau\*3\*x), a sine that grows a third harmonic across the table.
+
+- **Inputs:** x = phase within one cycle (0 to 1), t = position in the table (0 to 1).
+- **Allowed:** numbers, + − × ÷ % and power, comparisons and if-else, the constants pi, tau and e, and the functions sin, cos, tanh, abs, sign, exp, sqrt, clip, min, max, saw, square, tri, noise and fold.
+- **Rejected before evaluation (WT-02):** any other name, attributes, imports, lambdas, subscripts, loops; more than 400 characters or 120 syntax nodes; powers that could explode, such as 9**9**9.
+- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised. Band-limiting happens per note in the engine, so formulas can have hard edges.
+- **C++ port:** ExprTk with a restricted symbol table, or a small recursive-descent parser over the same grammar. Both run on a worker thread; the result reaches the audio thread as a structure swap.
+- **Storage:** the expression string goes in the preset and is re-rendered on load (WT-03).
+
+## History and library storage
+
+History is per session and in memory; the library is plain files in a folder the user owns (LIB-04). Default folder: \~/Music/SYNOMBIE/Library on macOS and Documents\\SYNOMBIE\\Library on Windows and \~/SYNOMBIE/Library on Linux, changeable in settings.
+
+**History entry (LIB-01, LIB-02):** patch snapshot, prompt, model, measurements, diff, accepted or rejected, timestamp. Up to 200 per session; the oldest unsaved entries drop first. History is also written to the session log so it survives a crash.
+
+**Saved preset (LIB-03):** one folder per preset.
+
+```
+Library/
+  Dark reese/
+    preset.json      sparse preset (format above)
+    info.json        prompt, model, provider, measurements, auto-tags, parent preset, created
+    preview.ogg      4 s render of MIDI 48, rendered on the analysis worker
+```
+
+**Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (pluck, pad), movement (static, wobble), width (mono, wide), plus nouns from the prompt such as bass, pad or lead. Up to 8 tags.
+
+The folder layout leaves room for the product phase: search by words and by sound reads info.json (LIB-05), and continuing from a preset uses the parent field (LIB-06).
+
+## Security, keys and logging
+
+**API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
+
+**Network (NFR-08):** the chat calls only the base URL of the chosen preset. No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
+
+**Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder.
+
+| Field | Example |
+| --- | --- |
+| turn\_id, session\_id, instance\_id | UUIDs |
+| front\_door | chat or mcp |
+| provider, model | openrouter, anthropic/claude-sonnet |
+| prompt | dark reese bass with slow movement |
+| steps, tool\_calls | 4, 5 |
+| input\_tokens, output\_tokens | 7,800, 600 (from the provider's usage field) |
+| duration\_ms | 18,400 |
+| tools | Name, arguments, error flag per call |
+| result | accepted, rejected, cancelled or error, plus the diff |
+
+The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.

@@ -1,9 +1,8 @@
-// The engine's AudioProcessor as a host drives it: parameters, state, bus layouts, lifecycle,
-// block sizes, sample rates and real-time safety.
+// The engine's AudioProcessor as a host drives it: parameters, state, bus layouts, MIDI,
+// lifecycle, block sizes, sample rates and real-time safety.
 #include "support/AllocationTracker.h"
 #include "support/OfflineRenderer.h"
-#include "support/Signals.h"
-#include "synombie/engine/GainProcessor.h"
+#include "synombie/engine/SynthProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -13,28 +12,44 @@
 #include <cstring>
 #include <vector>
 
-using synombie::engine::GainProcessor;
+using synombie::dsp::SineVoices;
+using synombie::engine::SynthProcessor;
 namespace params = synombie::engine::params;
 using namespace synombie::test;
 
 namespace
 {
-juce::RangedAudioParameter& gainParameter (GainProcessor& p)
+juce::RangedAudioParameter& volumeParameter (SynthProcessor& p)
 {
-    auto* param = p.getState().getParameter (params::gain.getParamID());
+    auto* param = p.getState().getParameter (params::masterVolume.getParamID());
     REQUIRE (param != nullptr);
     return *param;
 }
 
-void setGainDb (GainProcessor& p, float db)
+void setVolumeDb (SynthProcessor& p, float db)
 {
-    auto& param = gainParameter (p);
+    auto& param = volumeParameter (p);
     param.setValueNotifyingHost (param.convertTo0to1 (db));
 }
 
 float peak (const juce::AudioBuffer<float>& b, int channel, int start, int num)
 {
     return b.getMagnitude (channel, start, num);
+}
+
+float decibelsToGain (float db)
+{
+    return std::pow (10.0f, db / 20.0f);
+}
+
+RenderSettings::MidiEvent noteOn (int sample, int note, float velocity = 1.0f)
+{
+    return { sample, juce::MidiMessage::noteOn (1, note, velocity) };
+}
+
+RenderSettings::MidiEvent noteOff (int sample, int note)
+{
+    return { sample, juce::MidiMessage::noteOff (1, note) };
 }
 
 // Same machine, same build: renders must match to the bit.
@@ -60,74 +75,115 @@ bool allFinite (const juce::AudioBuffer<float>& b)
                 return false;
     return true;
 }
+
+int firstNonZeroSample (const juce::AudioBuffer<float>& b, int channel)
+{
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        if (std::abs (b.getSample (channel, i)) > 0.0f)
+            return i;
+    return -1;
+}
 } // namespace
 
-TEST_CASE ("gain parameter has the documented range and default", "[engine][parameters]")
+TEST_CASE ("it is an instrument", "[engine][midi]")
 {
-    GainProcessor p;
-    auto& param = gainParameter (p);
+    SynthProcessor p;
+    CHECK (p.acceptsMidi());
+    CHECK_FALSE (p.producesMidi());
+    CHECK (p.getTotalNumInputChannels() == 0);
+    CHECK (p.getTotalNumOutputChannels() == 2);
+    CHECK (p.getTailLengthSeconds() > 0.0);
+}
 
-    CHECK (param.getParameterID() == "gain");
+TEST_CASE ("master volume has the schema's id, range and default", "[engine][parameters]")
+{
+    SynthProcessor p;
+    auto& param = volumeParameter (p);
+
+    CHECK (param.getParameterID() == "master.volume_db");
     CHECK_THAT (param.convertFrom0to1 (param.getDefaultValue()),
-                Catch::Matchers::WithinAbs (params::gainDefaultDb, 1e-4));
-    CHECK_THAT (param.convertFrom0to1 (0.0f), Catch::Matchers::WithinAbs (params::gainMinDb, 1e-4));
-    CHECK_THAT (param.convertFrom0to1 (1.0f), Catch::Matchers::WithinAbs (params::gainMaxDb, 1e-4));
+                Catch::Matchers::WithinAbs (params::masterVolumeDefaultDb, 1e-4));
+    CHECK_THAT (param.convertFrom0to1 (0.0f), Catch::Matchers::WithinAbs (params::masterVolumeMinDb, 1e-4));
+    CHECK_THAT (param.convertFrom0to1 (1.0f), Catch::Matchers::WithinAbs (params::masterVolumeMaxDb, 1e-4));
 }
 
 TEST_CASE ("state round-trips through get/setStateInformation", "[engine][state]")
 {
-    GainProcessor source;
-    setGainDb (source, -18.0f);
+    SynthProcessor source;
+    setVolumeDb (source, -18.0f);
 
     juce::MemoryBlock saved;
     source.getStateInformation (saved);
     REQUIRE (saved.getSize() > 0);
 
-    GainProcessor restored;
+    SynthProcessor restored;
     restored.setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
-    CHECK_THAT (gainParameter (restored).convertFrom0to1 (gainParameter (restored).getValue()),
+    CHECK_THAT (volumeParameter (restored).convertFrom0to1 (volumeParameter (restored).getValue()),
                 Catch::Matchers::WithinAbs (-18.0, 0.01));
 
     SECTION ("garbage state is ignored")
     {
         const char junk[] = "not a plugin state";
         restored.setStateInformation (junk, static_cast<int> (sizeof (junk)));
-        CHECK_THAT (gainParameter (restored).convertFrom0to1 (gainParameter (restored).getValue()),
+        CHECK_THAT (volumeParameter (restored).convertFrom0to1 (volumeParameter (restored).getValue()),
                     Catch::Matchers::WithinAbs (-18.0, 0.01));
     }
 }
 
-TEST_CASE ("bus layouts: mono and stereo in = out only", "[engine][layout]")
+TEST_CASE ("bus layouts: mono or stereo out, no input", "[engine][layout]")
 {
-    GainProcessor p;
+    SynthProcessor p;
     using Set = juce::AudioChannelSet;
 
-    auto layout = [] (Set in, Set out)
+    auto layout = [] (Set out)
     {
         juce::AudioProcessor::BusesLayout l;
-        l.inputBuses.add (in);
         l.outputBuses.add (out);
         return l;
     };
 
-    CHECK (p.checkBusesLayoutSupported (layout (Set::mono(), Set::mono())));
-    CHECK (p.checkBusesLayoutSupported (layout (Set::stereo(), Set::stereo())));
-    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::mono(), Set::stereo())));
-    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::create5point1(), Set::create5point1())));
+    CHECK (p.checkBusesLayoutSupported (layout (Set::mono())));
+    CHECK (p.checkBusesLayoutSupported (layout (Set::stereo())));
+    CHECK_FALSE (p.checkBusesLayoutSupported (layout (Set::create5point1())));
 
-    SECTION ("mono processing works after a layout change")
+    SECTION ("mono rendering works after a layout change")
     {
-        REQUIRE (p.setBusesLayout (layout (Set::mono(), Set::mono())));
-        setGainDb (p, -6.0f);
+        REQUIRE (p.setBusesLayout (layout (Set::mono())));
+        setVolumeDb (p, 0.0f);
 
-        const auto input = makeTestSignal (4096, 48000.0);
-        juce::AudioBuffer<float> mono (1, input.getNumSamples());
-        mono.copyFrom (0, 0, input, 0, 0, input.getNumSamples());
+        RenderSettings settings;
+        settings.midi = { noteOn (0, 69) };
 
-        const auto result = renderOffline (p, mono);
+        const auto result = renderOffline (p, silence (4800), settings);
         REQUIRE (result.output.getNumChannels() == 1);
-        CHECK_THAT (peak (result.output, 0, 2048, 2048), Catch::Matchers::WithinRel (0.5 * 0.501187, 1e-3));
+        CHECK_THAT (peak (result.output, 0, 2400, 2400), Catch::Matchers::WithinRel (SineVoices::peakLevel, 2e-3f));
     }
+}
+
+TEST_CASE ("silence without notes", "[engine][midi]")
+{
+    SynthProcessor p;
+    const auto result = renderOffline (p, silence (4800));
+    CHECK (result.output.getMagnitude (0, result.output.getNumSamples()) <= 0.0f);
+}
+
+TEST_CASE ("notes start on their exact sample and stop after note-off", "[engine][midi]")
+{
+    SynthProcessor p;
+    setVolumeDb (p, 0.0f);
+
+    RenderSettings settings;
+    settings.blockSizes = { 256 };
+    settings.midi = { noteOn (1000, 60), noteOff (12000, 60) };
+
+    const auto result = renderOffline (p, silence (24000), settings);
+    // The note starts at sample 1000 with sine phase 0, so 1001 is its first non-zero sample.
+    CHECK (firstNonZeroSample (result.output, 0) == 1001);
+    CHECK (peak (result.output, 0, 2000, 8000) > 0.9f * SineVoices::peakLevel);
+    CHECK (peak (result.output, 0, 13000, 11000) <= 0.0f);
+    // Both channels carry the same signal.
+    CHECK (std::memcmp (result.output.getReadPointer (0), result.output.getReadPointer (1), sizeof (float) * 24000)
+           == 0);
 }
 
 TEST_CASE ("processBlock is real-time safe and correct for any block size", "[engine][realtime]")
@@ -135,85 +191,92 @@ TEST_CASE ("processBlock is real-time safe and correct for any block size", "[en
     const auto blockSize = GENERATE (1, 7, 64, 333, 512, 4096);
     CAPTURE (blockSize);
 
-    GainProcessor p;
-    setGainDb (p, -6.0f);
+    SynthProcessor p;
+    setVolumeDb (p, -6.0f);
 
     RenderSettings settings;
     settings.blockSizes = { blockSize };
+    settings.midi = { noteOn (0, 69), noteOn (10, 64, 0.5f), noteOff (6000, 64) };
 
-    const auto input = makeTestSignal (48000 / 4, 48000.0);
-    const auto result = renderOffline (p, input, settings);
+    const auto result = renderOffline (p, silence (48000 / 4), settings);
 
     CHECK (result.allocationsInProcessBlock == 0);
     CHECK (allFinite (result.output));
-    CHECK_THAT (peak (result.output, 0, 4800, 4800), Catch::Matchers::WithinRel (0.5 * 0.501187, 1e-3));
+    CHECK_THAT (peak (result.output, 0, 7200, 4800),
+                Catch::Matchers::WithinRel (SineVoices::peakLevel * decibelsToGain (-6.0f), 2e-3f));
 }
 
-TEST_CASE ("parameter automation does not allocate on the audio thread", "[engine][realtime]")
+TEST_CASE ("parameter automation and dense MIDI do not allocate on the audio thread", "[engine][realtime]")
 {
-    GainProcessor p;
+    SynthProcessor p;
 
     RenderSettings settings;
     settings.blockSizes = { 128 };
-    settings.beforeBlock = [&p] (int firstSample) { setGainDb (p, (firstSample / 128) % 2 == 0 ? -24.0f : 6.0f); };
+    settings.beforeBlock = [&p] (int firstSample) { setVolumeDb (p, (firstSample / 128) % 2 == 0 ? -24.0f : 6.0f); };
 
-    const auto result = renderOffline (p, makeTestSignal (48000 / 10, 48000.0), settings);
+    for (int i = 0; i < 200; ++i)
+        settings.midi.push_back (i % 2 == 0 ? noteOn (i * 20, 40 + i % 40) : noteOff (i * 20, 40 + (i - 1) % 40));
+
+    const auto result = renderOffline (p, silence (48000 / 10), settings);
     CHECK (result.allocationsInProcessBlock == 0);
     CHECK (allFinite (result.output));
 }
 
 TEST_CASE ("sample-rate changes re-prepare cleanly", "[engine][lifecycle]")
 {
-    GainProcessor p;
-    setGainDb (p, -6.0f);
+    SynthProcessor p;
+    setVolumeDb (p, -6.0f);
 
     for (const auto rate : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
     {
         CAPTURE (rate);
         RenderSettings settings;
         settings.sampleRate = rate;
+        settings.midi = { noteOn (0, 57) };
 
-        const auto result = renderOffline (p, makeTestSignal (static_cast<int> (rate / 10), rate), settings);
+        const auto length = static_cast<int> (rate / 10);
+        const auto result = renderOffline (p, silence (length), settings);
         CHECK (result.allocationsInProcessBlock == 0);
-        // A fresh prepare starts at the target: no ramp from a previous run's gain.
-        CHECK_THAT (peak (result.output, 0, 0, static_cast<int> (rate / 10)),
-                    Catch::Matchers::WithinRel (0.5 * 0.501187, 2e-3));
+        CHECK_THAT (peak (result.output, 0, length / 2, length / 2),
+                    Catch::Matchers::WithinRel (SineVoices::peakLevel * decibelsToGain (-6.0f), 3e-3f));
     }
 }
 
 TEST_CASE ("reset() and re-prepare give the same output as a fresh instance", "[engine][lifecycle]")
 {
-    const auto input = makeTestSignal (8192, 48000.0);
+    RenderSettings settings;
+    settings.midi = { noteOn (0, 60), noteOn (100, 67), noteOff (5000, 60) };
 
-    GainProcessor fresh;
-    setGainDb (fresh, -3.0f);
-    const auto expected = renderOffline (fresh, input).output;
+    SynthProcessor fresh;
+    setVolumeDb (fresh, -3.0f);
+    const auto expected = renderOffline (fresh, silence (8192), settings).output;
 
-    GainProcessor reused;
-    setGainDb (reused, 9.0f);
-    (void) renderOffline (reused, input);
-    setGainDb (reused, -3.0f);
+    SynthProcessor reused;
+    setVolumeDb (reused, 3.0f);
+    RenderSettings held;
+    held.midi = { noteOn (0, 48) }; // left sounding: reset must silence it
+    (void) renderOffline (reused, silence (8192), held);
+    setVolumeDb (reused, -3.0f);
     reused.reset();
-    const auto actual = renderOffline (reused, input).output;
+    const auto actual = renderOffline (reused, silence (8192), settings).output;
 
     REQUIRE (bitIdentical (actual, expected));
 }
 
 TEST_CASE ("rendering is deterministic", "[engine][determinism]")
 {
-    const auto input = makeTestSignal (16384, 48000.0);
-
-    auto render = [&input]
+    auto render = []
     {
-        GainProcessor p;
+        SynthProcessor p;
         RenderSettings settings;
         settings.blockSizes = { 256, 1, 97 };
+        settings.midi = { noteOn (0, 60), noteOn (3000, 64), noteOff (9000, 60) };
         settings.beforeBlock = [&p] (int firstSample)
         {
             if (firstSample >= 4000)
-                setGainDb (p, -9.0f);
+                setVolumeDb (p, -9.0f);
         };
-        return renderOffline (p, input, settings).output;
+        return renderOffline (p, silence (16384), settings).output;
     };
 
     REQUIRE (bitIdentical (render(), render()));

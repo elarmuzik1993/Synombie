@@ -1,6 +1,7 @@
 # Pure C++20 DSP: no JUCE, no allocation after prepare(). Tested without any framework code.
 add_library(synombie_dsp STATIC
-    Gain.cpp)
+    Gain.cpp
+    SineVoices.cpp)
 add_library(synombie::dsp ALIAS synombie_dsp)
 
 target_include_directories(synombie_dsp PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

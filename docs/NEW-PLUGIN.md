@@ -4,7 +4,7 @@ What a plugin made from the workshop template changes first, in order. Tick thes
 first commits; `.agents/STATE.md` records where you are.
 
 ## 1. Start green
-- [ ] `cmake/PluginIdentity.cmake` holds the right name, company, bundle ID and codes. The plugin
+- [x] `cmake/PluginIdentity.cmake` holds the right name, company, bundle ID and codes. The plugin
       code must differ from every other plugin of yours; the manufacturer code is the same for
       all of them. Never change either once the plugin is released.
 - [ ] `bash scripts/verify.sh` passes, the copy is committed and pushed, and one CI run, started
@@ -16,24 +16,24 @@ first commits; `.agents/STATE.md` records where you are.
       already behind.
 
 ## 2. Replace the example
-- [ ] DSP: replace `Gain` in `src/dsp/` with the plugin's own processing, pure C++ with no JUCE,
+- [x] DSP: replace `Gain` in `src/dsp/` with the plugin's own processing, pure C++ with no JUCE,
       and its unit tests in `tests/unit/`. Keep `prepare()` the only place that allocates.
-- [ ] Parameters: replace the IDs in `src/engine/include/synombie/engine/Parameters.h`. From the
+- [x] Parameters: replace the IDs in `src/engine/include/synombie/engine/Parameters.h`. From the
       first release on, an ID is saved state and host automation: never rename or renumber one.
-- [ ] Processor: rename `GainProcessor` and wire the new DSP and parameters into it; keep the
+- [x] Processor: rename `GainProcessor` and wire the new DSP and parameters into it; keep the
       integration tests in `tests/integration/` passing, with `allocationsInProcessBlock == 0`.
-- [ ] Editor: replace `GainEditor` in `src/ui/`.
-- [ ] Reference render: once the sound is what you intend, replace `gain_automation_48k.wav`
+- [x] Editor: replace `GainEditor` in `src/ui/`.
+- [x] Reference render: once the sound is what you intend, replace `gain_automation_48k.wav`
       (`SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression`), listen to it, commit it.
 
 ## 3. If it is an instrument
-- [ ] In `src/plugin/CMakeLists.txt`: `IS_SYNTH TRUE`, `NEEDS_MIDI_INPUT TRUE`,
+- [x] In `src/plugin/CMakeLists.txt`: `IS_SYNTH TRUE`, `NEEDS_MIDI_INPUT TRUE`,
       `AU_MAIN_TYPE kAudioUnitType_MusicDevice`, `AUVAL_TYPE=aumu`, `VST3_CATEGORIES Instrument`.
-- [ ] Processor: no input bus, `acceptsMidi()` true, a real `getTailLengthSeconds()`, and voices
+- [x] Processor: no input bus, `acceptsMidi()` true, a real `getTailLengthSeconds()`, and voices
       allocated in `prepareToPlay()`, never in `processBlock()`.
 
 ## 4. Before it leaves your machines
-- [ ] Licence: the copy is AGPLv3 through JUCE unless you buy a commercial JUCE licence. Decide
+- [x] Licence: the copy is AGPLv3 through JUCE unless you buy a commercial JUCE licence. Decide
       before sharing the source or any binary.
 - [ ] Link-time optimisation: configure the builds you ship with `-DSYNOMBIE_LTO=ON`, and run
       pluginval on those builds too (CI and `verify.sh` build without it, for speed).
