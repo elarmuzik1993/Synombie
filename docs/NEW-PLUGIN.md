@@ -18,13 +18,13 @@ first commits; `.agents/STATE.md` records where you are.
 ## 2. Replace the example
 - [ ] DSP: replace `Gain` in `src/dsp/` with the plugin's own processing, pure C++ with no JUCE,
       and its unit tests in `tests/unit/`. Keep `prepare()` the only place that allocates.
-- [ ] Parameters: replace the IDs in `src/engine/include/dspws/engine/Parameters.h`. From the
+- [ ] Parameters: replace the IDs in `src/engine/include/synombie/engine/Parameters.h`. From the
       first release on, an ID is saved state and host automation: never rename or renumber one.
 - [ ] Processor: rename `GainProcessor` and wire the new DSP and parameters into it; keep the
       integration tests in `tests/integration/` passing, with `allocationsInProcessBlock == 0`.
 - [ ] Editor: replace `GainEditor` in `src/ui/`.
 - [ ] Reference render: once the sound is what you intend, replace `gain_automation_48k.wav`
-      (`DSPWS_UPDATE_FIXTURES=1 ctest --preset release -R regression`), listen to it, commit it.
+      (`SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression`), listen to it, commit it.
 
 ## 3. If it is an instrument
 - [ ] In `src/plugin/CMakeLists.txt`: `IS_SYNTH TRUE`, `NEEDS_MIDI_INPUT TRUE`,
@@ -35,7 +35,7 @@ first commits; `.agents/STATE.md` records where you are.
 ## 4. Before it leaves your machines
 - [ ] Licence: the copy is AGPLv3 through JUCE unless you buy a commercial JUCE licence. Decide
       before sharing the source or any binary.
-- [ ] Link-time optimisation: configure the builds you ship with `-DDSPWS_LTO=ON`, and run
+- [ ] Link-time optimisation: configure the builds you ship with `-DSYNOMBIE_LTO=ON`, and run
       pluginval on those builds too (CI and `verify.sh` build without it, for speed).
 - [ ] macOS: build universal (`arm64;x86_64`, the roadmap's menu). Today's builds are Apple
       Silicon only, which Intel and Rosetta hosts cannot load.

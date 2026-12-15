@@ -2,7 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace dspws::engine::params
+namespace synombie::engine::params
 {
 
 // Parameter IDs are part of saved state and host automation: never rename or renumber one.
@@ -14,4 +14,4 @@ inline constexpr float gainDefaultDb = 0.0f;
 
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
-} // namespace dspws::engine::params
+} // namespace synombie::engine::params

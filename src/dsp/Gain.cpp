@@ -1,9 +1,9 @@
-#include "dspws/dsp/Gain.h"
+#include "synombie/dsp/Gain.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace dspws::dsp
+namespace synombie::dsp
 {
 
 void Gain::prepare (double sampleRate, double rampSeconds) noexcept
@@ -95,4 +95,4 @@ float Gain::decibelsToGain (float decibels) noexcept
     return decibels <= minimumDecibels ? 0.0f : std::pow (10.0f, decibels * 0.05f);
 }
 
-} // namespace dspws::dsp
+} // namespace synombie::dsp

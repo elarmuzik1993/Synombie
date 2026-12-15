@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace dspws::test
+namespace synombie::test
 {
 
 /** Deterministic stereo test signal: a 440 Hz sine on the left, seeded white noise on the right.
@@ -28,4 +28,4 @@ inline juce::AudioBuffer<float> makeTestSignal (int numSamples, double sampleRat
     return buffer;
 }
 
-} // namespace dspws::test
+} // namespace synombie::test

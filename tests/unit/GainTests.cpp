@@ -1,4 +1,4 @@
-#include "dspws/dsp/Gain.h"
+#include "synombie/dsp/Gain.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -8,7 +8,7 @@
 #include <cmath>
 #include <vector>
 
-using dspws::dsp::Gain;
+using synombie::dsp::Gain;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 

@@ -26,7 +26,7 @@ CPMAddPackage(
     OPTIONS "JUCE_BUILD_EXAMPLES OFF" "JUCE_BUILD_EXTRAS OFF")
 
 # Catch2 v3 (BSL-1.0). Test-only: linked by tests/ and nothing else.
-if(DSPWS_BUILD_TESTS)
+if(SYNOMBIE_BUILD_TESTS)
     CPMAddPackage(
         NAME Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git

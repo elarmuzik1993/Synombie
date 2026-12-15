@@ -21,7 +21,7 @@ if [ "${1:-}" = --quick ]; then
         echo "verify --quick: no build/release/ yet, so nothing was checked; run: bash scripts/verify.sh"
         exit 0
     fi
-    out=$(cd "$root" && cmake --build --preset release --target dspws_unit_tests 2>&1) \
+    out=$(cd "$root" && cmake --build --preset release --target synombie_unit_tests 2>&1) \
         || { printf 'verify --quick: DSP unit tests failed to build:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
     out=$(cd "$root" && ctest --preset release -R '^unit: ' 2>&1) \
         || { printf 'verify --quick: DSP unit tests failed:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }

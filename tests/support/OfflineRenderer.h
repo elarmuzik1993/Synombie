@@ -6,7 +6,7 @@
 #include <functional>
 #include <vector>
 
-namespace dspws::test
+namespace synombie::test
 {
 
 struct RenderSettings
@@ -35,4 +35,4 @@ struct RenderResult
 RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBuffer<float>& input,
                             const RenderSettings& settings = {});
 
-} // namespace dspws::test
+} // namespace synombie::test

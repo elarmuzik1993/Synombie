@@ -1,9 +1,9 @@
 // The engine's AudioProcessor as a host drives it: parameters, state, bus layouts, lifecycle,
 // block sizes, sample rates and real-time safety.
-#include "dspws/engine/GainProcessor.h"
 #include "support/AllocationTracker.h"
 #include "support/OfflineRenderer.h"
 #include "support/Signals.h"
+#include "synombie/engine/GainProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -13,9 +13,9 @@
 #include <cstring>
 #include <vector>
 
-using dspws::engine::GainProcessor;
-namespace params = dspws::engine::params;
-using namespace dspws::test;
+using synombie::engine::GainProcessor;
+namespace params = synombie::engine::params;
+using namespace synombie::test;
 
 namespace
 {

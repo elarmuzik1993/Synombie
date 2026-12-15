@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace dspws::test
+namespace synombie::test
 {
 
 RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBuffer<float>& input,
@@ -61,4 +61,4 @@ RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBu
     return result;
 }
 
-} // namespace dspws::test
+} // namespace synombie::test

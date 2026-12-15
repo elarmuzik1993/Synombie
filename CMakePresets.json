@@ -20,7 +20,7 @@
                 "CMAKE_BUILD_TYPE": "Debug",
                 "CMAKE_C_COMPILER": "clang",
                 "CMAKE_CXX_COMPILER": "clang++",
-                "DSPWS_BUILD_PLUGIN": "OFF"
+                "SYNOMBIE_BUILD_PLUGIN": "OFF"
             },
             "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
         },
@@ -41,14 +41,14 @@
             "name": "asan",
             "displayName": "ASan + UBSan (Clang, Debug)",
             "inherits": "sanitizer-base",
-            "cacheVariables": { "DSPWS_SANITIZERS": "address;undefined" }
+            "cacheVariables": { "SYNOMBIE_SANITIZERS": "address;undefined" }
         },
         {
             "name": "tsan",
             "displayName": "TSan (Clang, Debug)",
             "description": "Ubuntu 24.04 needs: sudo sysctl vm.mmap_rnd_bits=28",
             "inherits": "sanitizer-base",
-            "cacheVariables": { "DSPWS_SANITIZERS": "thread" }
+            "cacheVariables": { "SYNOMBIE_SANITIZERS": "thread" }
         }
     ],
     "buildPresets": [

@@ -1,6 +1,6 @@
-#include "dspws/engine/GainProcessor.h"
+#include "synombie/engine/GainProcessor.h"
 
-namespace dspws::engine
+namespace synombie::engine
 {
 
 juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
@@ -87,4 +87,4 @@ void GainProcessor::setStateInformation (const void* data, int sizeInBytes)
             state.replaceState (juce::ValueTree::fromXml (*xml));
 }
 
-} // namespace dspws::engine
+} // namespace synombie::engine

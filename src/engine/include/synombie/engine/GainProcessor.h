@@ -1,13 +1,13 @@
 #pragma once
 
-#include "dspws/dsp/Gain.h"
-#include "dspws/engine/Parameters.h"
+#include "synombie/dsp/Gain.h"
+#include "synombie/engine/Parameters.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
 
-namespace dspws::engine
+namespace synombie::engine
 {
 
 /** The headless processor. The plugin target subclasses it only to add an editor, so tests
@@ -30,7 +30,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }
     bool hasEditor() const override { return false; }
 
-    const juce::String getName() const override { return DSPWS_PLUGIN_PRODUCT_NAME; }
+    const juce::String getName() const override { return SYNOMBIE_PLUGIN_PRODUCT_NAME; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -55,4 +55,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GainProcessor)
 };
 
-} // namespace dspws::engine
+} // namespace synombie::engine

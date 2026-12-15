@@ -20,7 +20,7 @@ void* allocate (std::size_t size)
 }
 } // namespace
 
-namespace dspws::test
+namespace synombie::test
 {
 ScopedAllocationCounter::ScopedAllocationCounter() noexcept
     : previous (activeCounter)
@@ -32,7 +32,7 @@ ScopedAllocationCounter::~ScopedAllocationCounter()
 {
     activeCounter = previous;
 }
-} // namespace dspws::test
+} // namespace synombie::test
 
 // Replacements for the global allocation functions. The library's array and nothrow forms
 // forward to these, so they are covered too.

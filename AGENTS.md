@@ -1,4 +1,4 @@
-# AGENTS.md: dsp-workspace
+# AGENTS.md: synombie
 
 ## Current state
 
@@ -21,12 +21,12 @@ builds are clean. The plan (two phases, then a menu built on demand) is `docs/RO
 ## Layout
 | Path | What |
 |---|---|
-| `src/dsp/` | `dspws_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
-| `src/engine/` | `dspws_engine`: the headless `AudioProcessor`, parameters, state |
-| `src/ui/` | `dspws_ui`: the editor |
+| `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
+| `src/engine/` | `synombie_engine`: the headless `AudioProcessor`, parameters, state |
+| `src/ui/` | `synombie_ui`: the editor |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, VST3 (and AU on macOS) |
-| `tests/unit/` | DSP tests, no JUCE (`dspws_unit_tests`) |
-| `tests/integration/`, `tests/audio/` | processor and offline-render regression tests (`dspws_engine_tests`) |
+| `tests/unit/` | DSP tests, no JUCE (`synombie_unit_tests`) |
+| `tests/integration/`, `tests/audio/` | processor and offline-render regression tests (`synombie_engine_tests`) |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
@@ -35,10 +35,6 @@ builds are clean. The plan (two phases, then a menu built on demand) is `docs/RO
 | `docs/` | `ROADMAP.md` (the plan), `NEW-PLUGIN.md` (what a new plugin changes first) |
 
 ## Commands
-<!-- >>> template-only -->
-This repo is the template. A new plugin starts with `bash scripts/new-plugin.sh` in a fresh
-copy (README, "Start a new plugin"); the template CI job proves a copy builds and passes.
-<!-- <<< template-only -->
 
 | Task | Command |
 |---|---|
@@ -49,7 +45,7 @@ copy (README, "Start a new plugin"); the template CI job proves a copy builds an
 | Step by step | `cmake --preset release` · `cmake --build --preset release` · `ctest --preset release` |
 | One test group | `ctest --preset release -R '^unit: '` |
 | Sanitizers (Clang, not Windows) | `cmake --workflow --preset asan` (ASan + UBSan) · `tsan` (Ubuntu 24.04 first: `sudo sysctl vm.mmap_rnd_bits=28`) |
-| Regenerate reference renders | `DSPWS_UPDATE_FIXTURES=1 ctest --preset release -R regression`, then listen and commit |
+| Regenerate reference renders | `SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression`, then listen and commit |
 | Validate a plugin | `bash scripts/pluginval.sh "<path to .vst3 or .component>"` |
 | Format (clang-format 18) | `bash scripts/format.sh` (`--check` changes nothing) |
 | Pins with newer releases | `bash scripts/update-pins.sh --outdated` · move one: `--apply <pin>` |
@@ -84,9 +80,9 @@ copy (README, "Start a new plugin"); the template CI job proves a copy builds an
 - **Reference renders** change only with an intended change to the sound, in the same commit.
 - JUCE-dependent libraries are CMake `INTERFACE` targets: JUCE compiles once per binary.
 - **Warnings are errors** in our own files (`cmake/CompilerWarnings.cmake`), never in JUCE's.
-  New targets call `dspws_set_warnings` (no JUCE) or `dspws_set_juce_warnings`; new
-  JUCE-dependent layers register their sources with `dspws_add_own_sources`.
-- **LTO** is off (`DSPWS_LTO`): fast links, better caching. A plugin turns it on for the builds
+  New targets call `synombie_set_warnings` (no JUCE) or `synombie_set_juce_warnings`; new
+  JUCE-dependent layers register their sources with `synombie_add_own_sources`.
+- **LTO** is off (`SYNOMBIE_LTO`): fast links, better caching. A plugin turns it on for the builds
   it ships and runs pluginval on them.
 - Style is JUCE's, enforced by `.clang-format`: run `bash scripts/format.sh` before committing.
 

@@ -2,21 +2,21 @@
 // reference render committed under tests/fixtures/.
 //
 // Regenerate the reference after an intended change to the sound:
-//   DSPWS_UPDATE_FIXTURES=1 ctest --preset release -R regression
+//   SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression
 // then listen to it, and commit it with the change that caused it.
-#include "dspws/engine/GainProcessor.h"
 #include "support/OfflineRenderer.h"
 #include "support/Signals.h"
 #include "support/WavFile.h"
+#include "synombie/engine/GainProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
 #include <cstdlib>
 
-using dspws::engine::GainProcessor;
-namespace params = dspws::engine::params;
-using namespace dspws::test;
+using synombie::engine::GainProcessor;
+namespace params = synombie::engine::params;
+using namespace synombie::test;
 
 namespace
 {
@@ -47,10 +47,10 @@ juce::AudioBuffer<float> renderReferenceScenario()
 
 TEST_CASE ("regression: gain automation render matches the reference", "[audio][regression]")
 {
-    const auto reference = juce::File (DSPWS_FIXTURE_DIR).getChildFile ("gain_automation_48k.wav");
+    const auto reference = juce::File (SYNOMBIE_FIXTURE_DIR).getChildFile ("gain_automation_48k.wav");
     const auto rendered = renderReferenceScenario();
 
-    if (std::getenv ("DSPWS_UPDATE_FIXTURES") != nullptr)
+    if (std::getenv ("SYNOMBIE_UPDATE_FIXTURES") != nullptr)
     {
         REQUIRE (writeWav (reference, rendered, sampleRate));
         WARN ("Reference rewritten: " << reference.getFullPathName());

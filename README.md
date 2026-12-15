@@ -1,21 +1,7 @@
-# dsp-workspace
+# SYNOMBIE
 
 A cross-platform JUCE audio plugin workspace for Windows, Ubuntu Linux and macOS: Modern CMake,
 a layered architecture, and CI (started by hand) that builds, tests and validates on every platform.
-<!-- >>> template-only: scripts/new-plugin.sh removes this section from new plugins -->
-
-## Start a new plugin
-
-1. On GitHub, **Use this template** → **Create a new repository**, then clone the new repo.
-2. Run `bash scripts/new-plugin.sh` in it. It asks for the plugin's name, a 4-character plugin
-   code, your company and manufacturer code, then sets the identity, renames the code prefix
-   and starts fresh project notes. It changes files only.
-3. Run `bash scripts/verify.sh`, then commit and push. Run CI once by hand (Actions → CI → Run
-   workflow): the first run proves the copy on Windows and macOS too.
-4. Work through `docs/NEW-PLUGIN.md`: replace the example gain with your plugin.
-
-Improvements any plugin would want go back into this template, so the next copy starts with them.
-<!-- <<< template-only -->
 
 | | Windows | Ubuntu | macOS |
 |---|---|---|---|

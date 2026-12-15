@@ -1,10 +1,10 @@
 #pragma once
 
-#include "dspws/engine/GainProcessor.h"
+#include "synombie/engine/GainProcessor.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace dspws::ui
+namespace synombie::ui
 {
 
 class GainEditor : public juce::AudioProcessorEditor
@@ -24,4 +24,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GainEditor)
 };
 
-} // namespace dspws::ui
+} // namespace synombie::ui

@@ -2,7 +2,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
-namespace dspws::test
+namespace synombie::test
 {
 
 bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buffer, double sampleRate)
@@ -39,4 +39,4 @@ std::optional<juce::AudioBuffer<float>> readWav (const juce::File& file)
     return buffer;
 }
 
-} // namespace dspws::test
+} // namespace synombie::test

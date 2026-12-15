@@ -1,6 +1,6 @@
-#include "dspws/ui/GainEditor.h"
+#include "synombie/ui/GainEditor.h"
 
-namespace dspws::ui
+namespace synombie::ui
 {
 
 GainEditor::GainEditor (engine::GainProcessor& p)
@@ -25,4 +25,4 @@ void GainEditor::resized()
     gainSlider.setBounds (area);
 }
 
-} // namespace dspws::ui
+} // namespace synombie::ui
