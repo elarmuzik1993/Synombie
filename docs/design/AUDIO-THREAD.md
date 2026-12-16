@@ -22,7 +22,7 @@ matrix, and offline renders for the AI's ears._
 
 "The audio thread" means everything `processBlock` reaches, including voice start and stop and
 the pick-up of structures. A function that may run there is `noexcept` and, once R91 exists,
-`[[clang::nonblocking]]`. The constructor, `prepareToPlay`, `releaseResources` and
+`[[clang::nonblocking]]` (`SynthProcessor::processBlock` is `noexcept` today). The constructor, `prepareToPlay`, `releaseResources` and
 `setStateInformation` are not the audio thread; `reset()` can be called from either side, so it
 keeps the never list.
 
@@ -49,15 +49,19 @@ keeps the never list.
   `set_params` from the chat or MCP, Accept, Reject, Undo, a History or preset load: each sets
   the APVTS value on the message thread, so the host sees the change and can record it, and
   nothing else. The chat and MCP workers never touch a parameter (TDD: "never touch patch state
-  directly").
+  directly"). A chat or MCP edit wraps each parameter it sets in `beginChangeGesture` and
+  `endChangeGesture`, as a knob drag does, so a host recording automation in touch or latch mode
+  records it as one move.
 - **R12. Host automation may arrive on the audio thread.** Some hosts set parameters from their
   audio thread, so a parameter listener only stores the value and never calls the patch model.
   The patch model notices host changes by comparing the atomics on its own timer and records
   them as manual moves (PAT-06: kept through Accept and Reject).
 - **R13. Every continuous value is smoothed in `dsp`.** The engine hands each stage its targets
-  once per block and the stage moves to them itself: in the log domain for log parameters
-  (`filter.cutoff_hz`, `fx.delay_ms`, envelope and LFO times), linearly otherwise, over 20 ms
-  (ENG-07: a 100 Hz to 10 kHz cutoff jump steps under 0.01 octave per sample).
+  once per block and the stage moves to them itself, per sample: in the log domain for log
+  parameters (`filter.cutoff_hz`, `fx.delay_ms`, envelope and LFO times), linearly otherwise,
+  over 20 ms (ENG-07: a 100 Hz to 10 kHz cutoff jump steps under 0.01 octave per sample). The
+  glide's length is in samples, never in blocks, so its shape does not depend on the block size;
+  only the moment a new target is seen does (at most one block late).
 - **R14. Whole-patch jumps must not click.** Reject (PAT-05), Undo, loading History entry 3 of 10
   (LIB-02) or a preset can move every knob at once. They take the same smoothed path as one
   knob, so a whole-patch change is a 20 ms glide.
@@ -95,16 +99,29 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R23. Stale results are dropped.** A table rendered for an expression that has since been
   replaced, or for a sample rate the session has left, is never published; a newer request
   supersedes one still being built.
+- **R23a. Wavetables do not depend on the sample rate.** Band-limited copies are made by
+  harmonic count (one per octave of fundamental, each keeping the harmonics that stay under
+  Nyquist for the highest note it serves, as a fraction of the sample rate), and a voice picks
+  its copy from its phase increment, which already includes the sample rate. So a sample-rate
+  change in `prepareToPlay` keeps every table valid and nothing has to be rebuilt before the
+  next block. Only the delay line and scratch buffers are sized for the rate (R30).
 - **R24. No work per note.** A note picks the band-limited copy for its pitch from the current
   `Wavetable`; it never filters, resamples or allocates. (This replaces the TDD's "band-limiting
   happens per note in the engine".)
 - **R25. A new wavetable fades in.** Swapping an oscillator's table while notes play crossfades
-  the old and new tables over 5 ms per voice; the old one is returned only after the fade.
+  the old and new tables over 5 ms per voice; the old one is returned only after the fade. The
+  audio thread holds at most two tables per oscillator: the current one and the one fading out.
+  A table that arrives while a fade is running stays in the forward ring until the fade ends
+  (at most 5 ms later); if a newer one arrives meanwhile, the waiting one is skipped and returned
+  unused (R21). So three tables never sound at once, and no fade is cut short.
 - **R26. Route amounts glide.** When `ModRoutes` changes, each route's amount moves from its old
   value to the new one over 20 ms (R13); an added route starts at 0, a removed one fades to 0.
   So `add_modulation`, `remove_modulation` and a Reject that removes routes never click.
 - **R27. A full hand-over waits on the producer side.** When the forward ring is full, the patch
   model keeps the structure and retries on its next tick; the audio thread never waits for room.
+  The return ring holds the forward ring's capacity plus the two the audio thread can hold
+  (R25), so the audio thread can always return what it takes; the stress test (R92) asserts it
+  never finds the return ring full.
 - **R28. State load is just another writer.** `setStateInformation` (a DAW project, HST-03) runs
   off the audio thread, hands the patch to the patch model, and the result arrives through R11
   and R21. It never waits for the audio thread and never swaps anything in itself.
@@ -119,30 +136,43 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R31. Any block size.** From 1 sample to more than the host declared: a longer block is
   rendered in prepared-size chunks, never by growing a buffer (tested from 1 to 4,096).
 - **R32. Sample-accurate MIDI.** The block is split at every event: note on and off, velocity,
-  mod wheel (CC 1, a mod source, ENG-05), all notes off and all sound off.
+  mod wheel (CC 1, a mod source, ENG-05), pitch bend (ENG-10), the sustain pedal (CC 64,
+  ENG-11), all notes off and all sound off. Pitch bend is a target smoothed like a knob (R13)
+  and applied per voice in `dsp`; a note-off under the pedal sets a flag in its voice, never an
+  entry in a list, and the pedal lifting releases every flagged voice. All notes off and
+  `reset()` clear the pedal too.
 - **R33. Fixed voice pool.** A note with every voice busy steals one (oldest released first, then
-  oldest held) with a 5 ms fade, as `SineVoices` does today.
+  oldest held). The stolen voice fades out over 5 ms on its own slot while the new note fades in
+  on a spare one, so the pool has twice `maxVoices` slots and a steal never cuts a voice
+  (`SineVoices` does this, tested in `tests/unit/dsp/SineVoicesTests.cpp`). CPU is budgeted for
+  the full pool (R35).
 - **R34. Per block across layers.** A virtual call or a parameter read per block is fine, per
   sample is not. `engine` to `dsp` contracts take whole blocks; the mod matrix runs inside `dsp`
   over the fixed route array.
 - **R35. Bounded worst case.** A block's cost is bounded by voices × unison × samples, whatever
   the AI set. Budget: NFR-03 (8 voices, 7-voice unison, under 10% of one core at 48 kHz, 128
   frames, on the M1 Mac). The worst-case patch (8 voices, 16-voice unison on both oscillators,
-  every route, delay at full feedback) must still finish inside the block deadline.
+  every route, delay at full feedback) must still finish inside the block deadline, with the
+  spare slots of R33 all fading.
 - **R36. Finite output, whatever the AI writes.** `ScopedNoDenormals` covers the block. The
   filter clamps its state at full resonance, the delay clamps at `fx.delay_feedback` 0.95, the
   drive clamps its input; a voice whose output turns NaN or infinite is reset to silence, and
   the master stage never passes a non-finite sample to the host.
 - **R37. Deterministic.** Unison start phases, the wavescript `noise()` table and anything else
   random use a per-instance generator seeded in `prepareToPlay` and `reset()`, never a global
-  one. The same patch and MIDI give the same samples, which the regression renders, the ears
-  and ENG-08's comparison with the Python reference depend on.
+  one. The same patch, MIDI and block size give the same samples, which the regression renders,
+  the ears and ENG-08's comparison with the Python reference depend on. Every offline render
+  (tests, ears, History previews, evals) uses one fixed block size, 128 frames, unless a test is
+  about block sizes; with a static patch the output does not depend on the block size at all
+  (R13), and R31's test checks that.
 - **R38. Zero latency.** SYNOMBIE reports zero latency. If a stage ever adds some (oversampled
   drive with Sledge Distortion's clip types, PO-08), the value is set only in `prepareToPlay`
   and never changes with a parameter, a structure or a preset.
 - **R39. Thin `processBlock`.** It picks up structures, reads targets, splits at MIDI, calls the
   `dsp` stages and writes meters; signal maths lives in `dsp` classes with their own unit tests.
-  A `processBlock` body over 60 lines needs a reason recorded here.
+  A `processBlock` body over 60 lines needs a reason recorded here. Moving the body into one
+  helper to get under the limit does not count: the limit is on what the block does in one place,
+  and review reads it that way.
 
 ## 6. Out of the audio thread (R50, R51)
 
@@ -177,11 +207,11 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R71.** Every atomic the audio thread uses is lock-free on all three platforms
   (`static_assert (std::atomic<T>::is_always_lock_free)` next to its declaration).
 
-## 9. How each rule is checked (R90 to R99)
+## 9. How each rule is checked (R90 to R100)
 
 | ID | Check | Rules | Status |
 | --- | --- | --- | --- |
-| R90 | Allocation counter in every offline render: `allocationsInProcessBlock == 0` | R01, R30, R33 | Built (`tests/support/AllocationTracker`) |
+| R90 | Allocation counter in every offline render: `allocationsInProcessBlock == 0`, counting allocations and frees through operator new and delete, plain and aligned (malloc only under `tsan`) | R01, R08, R30, R33 | Built (`tests/support/AllocationTracker`) |
 | R91 | RealtimeSanitizer job (Clang 20+, `-fsanitize=realtime`), the audio path marked `[[clang::nonblocking]]` | R01 to R06, including `malloc`, aligned `new` and locks the counter misses | M1, with the engine port (menu item in ROADMAP) |
 | R92 | Hand-over stress test: knob writes and structure swaps from another thread while rendering; zero allocations, no missed deadline, order kept | R10, R20 to R27 | Built for the prototype (`reference/rt/rt_handoff.cpp`, ctest `stress:`); C++ engine version in M1 |
 | R93 | `tsan` and `asan` presets and the CI sanitizer job | R02, R62, R70 | Built |
@@ -190,7 +220,8 @@ A third is added here first, with its reason, if the engine ever needs one.
 | R96 | Patch fuzz: random patches inside the schema's ranges, with every route, rendered; no NaN or infinite sample, block time inside the deadline | R35, R36 | M1 |
 | R97 | Ears-while-playing test: `render_and_analyze` on the analysis worker while the live engine renders; the live thread counts zero allocations and its output matches a render without the ears | R51, R60, R62 | M2, with the ears port |
 | R98 | Four instances on four threads, each edited through its own registry; each output matches its solo render | R62, R63 (HST-04) | M3, with MCP |
-| R99 | A never-list check script in `verify.sh`: refuses `DBG`, `Logger`, `std::mutex`, `CriticalSection`, `callAsync`, `triggerAsyncUpdate`, `juce::String`, `std::string`, `throw` and non-const statics in `src/dsp` and in `processBlock`, and a `processBlock` over 60 lines | R01 to R06, R39, R62 | Partly built: `scripts/check-boundaries.sh` refuses JUCE, locks, I/O and `throw` in `src/dsp` and a `processBlock` over 60 lines; the rest in M1 |
+| R99 | A never-list check in `verify.sh` (`scripts/check-boundaries.sh`): in `src/dsp`, raw `new`, `delete` and `malloc`, string, node and `std::function` containers, `shared_ptr`, locks and spin flags, I/O and `printf`, `throw` and `try`, global randomness, JUCE; in every module but `net`, mutable statics and `thread_local`; in `processBlock`, logging, `juce::String`, `std::vector`, `new`, locks, message-thread calls, `setValueNotifyingHost`, `ValueTree`, parameter lookups by id, and a body over 60 lines. Comments and string literals are ignored. `scripts/test-checks.sh` plants each violation and fails if the check misses it | R01 to R08, R10, R37, R39, R62 | Built. Not followed: what `processBlock` calls (R91), a vector resized in `dsp` `process()` (R90, R91) |
+| R100 | `static_assert (std::atomic<T>::is_always_lock_free)` next to every atomic the audio thread reads | R71 | Built for `master.volume_db`; each new atomic adds its own |
 
 **Review.** Every change under `src/dsp` or `src/engine` is read against sections 2 to 5 before
 merge (RUNBOOK, "Real-time code review"). A new rule, or an exception to one, is written here
@@ -199,7 +230,7 @@ first, with its reason, in the same commit.
 ## 10. Changes this asks of the TDD
 
 - Wavetables: band-limited copies are built with the table on the build worker (R24), not per
-  note in the engine.
+  note in the engine, by harmonic count so they survive a sample-rate change (R23a).
 - Mod routes: amounts glide when the route set changes (R26).
 - Threads table: add the build worker (R22), and note that host automation can arrive on the
   audio thread (R12).

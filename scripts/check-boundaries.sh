@@ -41,6 +41,38 @@ grep_in() {    # dir, extended regex
     printf '%s\n' "$files" | xargs grep -nE -e "$2" 2>/dev/null
 }
 
+# code_in dir, extended regex: like grep_in, but on code only: comments and string and character
+# literals are blanked first (line numbers kept), so prose and messages never match.
+code_in() {
+    local files
+    files=$(sources "$1" | grep -vE '(CMakeLists\.txt|\.cmake)$')
+    [ -n "$files" ] || return 0
+    printf '%s\n' "$files" | while IFS= read -r f; do
+        awk -v f="$f" '
+            FNR == 1 { inComment = 0 }
+            {
+                line = $0; out = ""
+                gsub(/\\./, "", line)
+                while (length(line) > 0) {
+                    if (inComment) {
+                        i = index(line, "*/")
+                        if (i == 0) { line = ""; break }
+                        line = substr(line, i + 2); inComment = 0; continue
+                    }
+                    if (match(line, /\/\*|\/\/|"|\047/) == 0) { out = out line; break }
+                    out = out substr(line, 1, RSTART - 1)
+                    tok = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
+                    if (tok == "//") break
+                    if (tok == "/*") { inComment = 1; out = out " "; continue }
+                    i = index(line, tok)
+                    if (i == 0) { line = ""; break }
+                    out = out tok tok; line = substr(line, i + 1)
+                }
+                print f ":" FNR ":" out
+            }' "$f"
+    done | grep -E -e "$2"
+}
+
 # Every module folder has a row; a row's kind is pure or juce.
 for dir in src/*/; do
     m=$(basename "$dir")
@@ -59,14 +91,16 @@ allowed() {
     return 1
 }
 
-# check_uses <module> <dir>: every synombie/<x>/ include and synombie::<x> link in <dir> is allowed.
+# check_uses <module> <dir>: every synombie/<x>/ include, synombie::<x> link and synombie_<x>
+# target named in <dir> is allowed. Names that are not modules (synombie::test,
+# synombie_set_warnings, synombie_unit_tests) are skipped.
 check_uses() {
     local m=$1 dir=$2 hits bad="" line used
-    hits=$(grep_in "$dir" '(include *[<"]synombie/[a-z0-9_]+/|synombie::[a-z0-9_]+)')
+    hits=$(grep_in "$dir" '(include *[<"]synombie/[a-z0-9_]+/|synombie(::|_)[a-z0-9]+)')
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        for used in $(printf '%s\n' "$line" | grep -oE '(synombie/[a-z0-9_]+/|synombie::[a-z0-9_]+)' |
-                      sed -E 's#synombie(/|::)##; s#/$##' | sort -u); do
+        for used in $(printf '%s\n' "$line" | grep -oE '(synombie/[a-z0-9_]+/|synombie(::|_)[a-z0-9]+)' |
+                      sed -E 's#synombie(/|::|_)##; s#/$##' | sort -u); do
             [ -n "$(row "$used")" ] || continue    # a namespace, not a module (synombie::test)
             allowed "$m" "$used" || bad="$bad$line   [$m may not use $used]"$'\n'
         done
@@ -74,15 +108,33 @@ check_uses() {
     [ -z "$bad" ] || fail "$dir: uses a module outside its May use list ($doc)" "${bad%$'\n'}"
 }
 
+# Includes name a module's public header, never a path: no ../, no src/ (ARCHITECTURE.md, Names).
+hits=$(grep_in src '^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]([^>"]*/)?(\.\.|src)/')
+[ -z "$hits" ] || fail "include through a path; use #include \"synombie/<module>/X.h\"" "$hits"
+
+# What a pure module may not reach (ARCHITECTURE.md, "What no module may contain").
+pureJuce='(include[[:space:]]*[<"][^>"]*[Jj][Uu][Cc][Ee]|juce::|JUCE_)'
+pureSystem='include[[:space:]]*<(thread|fstream|filesystem|future|cstdio|stdio\.h|windows\.h|unistd\.h|dlfcn\.h|sys/|netinet/|arpa/|curl/|CoreFoundation/|AudioToolbox/)'
+pureCalls='(std::(thread|jthread|async|this_thread|ifstream|ofstream|fstream)|[^a-z_](fopen|popen|getenv|system)[[:space:]]*\(|(system_clock|steady_clock|high_resolution_clock)::now)'
 for dir in src/*/; do
     m=$(basename "$dir")
     [ -n "$(row "$m")" ] || continue
     check_uses "$m" "src/$m"
     if [ "$(kind_of "$m")" = pure ]; then
-        hits=$(grep_in "src/$m" '(include *[<"]juce_|juce::|JUCE_)')
+        hits=$(grep_in "src/$m" "$pureJuce")
         [ -z "$hits" ] || fail "src/$m is a pure module: no JUCE" "$hits"
-        hits=$(grep_in "src/$m" 'include *<(thread|fstream|filesystem|future)>')
-        [ -z "$hits" ] || fail "src/$m is a pure module: no threads or files of its own (contracts instead)" "$hits"
+        hits=$(grep_in "src/$m" "$pureSystem")
+        [ -z "$hits" ] || fail "src/$m is a pure module: no threads, files, sockets or OS headers of its own (contracts instead)" "$hits"
+        hits=$(code_in "src/$m" "$pureCalls")
+        [ -z "$hits" ] || fail "src/$m is a pure module: no threads, files, environment or clock of its own (IClock and other contracts instead)" "$hits"
+    fi
+    # No mutable statics or thread_locals (ARCHITECTURE.md rule 4, AUDIO-THREAD.md R62). A static
+    # member function or constant is fine; net's MCP server is the one exception, by design.
+    if [ "$m" != net ]; then
+        hits=$(code_in "src/$m" '^[^:]+:[0-9]+:[[:space:]]*((inline|static|thread_local)[[:space:]]+)*(static|thread_local)[[:space:]]' |
+               grep -vE '^[^:]+:[0-9]+:[[:space:]]*(inline[[:space:]]+)?static[[:space:]]+(inline[[:space:]]+)?(constexpr|const[[:space:]])' |
+               grep -vE '^[^:]+:[0-9]+:[^=]*\(' )
+        [ -z "$hits" ] || fail "src/$m: no mutable statics or thread_locals; several instances share one process (R62)" "$hits"
     fi
 done
 
@@ -101,29 +153,49 @@ done
 loose=$(find tests/unit -maxdepth 1 -type f -name '*.cpp' 2>/dev/null)
 [ -z "$loose" ] || fail "unit tests live in tests/unit/<module>/" "$loose"
 
-# dsp: the audio thread's never list, as far as includes show it (AUDIO-THREAD.md R01 to R06).
+# dsp: the audio thread's never list, as far as the text shows it (AUDIO-THREAD.md R01 to R08,
+# R37). dsp memory lives in containers sized in prepare(); raw new and malloc, node-based and
+# string containers, std::function and shared ownership are refused outright. A vector resized
+# in process() is not caught here: the allocation counter (R90) and RealtimeSanitizer (R91) do.
+dspNever='(include[[:space:]]*<(mutex|shared_mutex|condition_variable|semaphore|latch|barrier|iostream|cstdio|stdio\.h|random|string|sstream|functional|map|unordered_map|set|unordered_set|list|deque|regex|memory_resource)>'
+dspNever="$dspNever"'|std::(mutex|recursive_mutex|lock_guard|unique_lock|scoped_lock|cout|cerr|clog|random_device|string|function|shared_ptr|make_shared|map|unordered_map|list|deque|atomic_flag)'
+dspNever="$dspNever"'|[^a-z_.>](malloc|calloc|realloc|free|printf|fprintf|puts|rand|srand|abort|exit)[[:space:]]*\('
+dspNever="$dspNever"'|[^a-z_]new[[:space:]]+[A-Za-z_:(]|[^a-z_]delete[[:space:]]*(\[|[A-Za-z_(*])|[^_]throw[ ;(]|[^a-z_]try[[:space:]]*\{)'
 if [ -d src/dsp ]; then
-    hits=$(grep_in src/dsp '(include *<(mutex|shared_mutex|condition_variable|iostream|cstdio|random)>|std::(mutex|cout|cerr|random_device)|[^_]throw[ ;(])')
-    [ -z "$hits" ] || fail "src/dsp: nothing that locks, does I/O or throws (AUDIO-THREAD.md R01 to R06)" "$hits"
+    hits=$(code_in src/dsp "$dspNever")
+    [ -z "$hits" ] || fail "src/dsp: nothing that allocates by hand, locks, does I/O, throws or uses global randomness (AUDIO-THREAD.md R01 to R08, R37)" "$hits"
 fi
 
-# Thin processBlock (AUDIO-THREAD.md R39): at most 60 lines; stage code moves to dsp.
+# processBlock (AUDIO-THREAD.md R39, R99): its body at most 60 lines, and none of the never list
+# in it. String and character literals and comments are blanked before braces are counted.
+# What processBlock calls is not followed here: RealtimeSanitizer (R91) covers that.
 maxProcessBlockLines=60
+blockNever='(DBG[[:space:]]*\(|juce::Logger|Logger::|juce::String|std::string|std::vector|std::function|make_unique|make_shared|[^a-z_]new[[:space:]]+[A-Za-z_:(]|[^a-z_]delete[[:space:]]|[^_]throw[ ;(]|callAsync|triggerAsyncUpdate|sendChangeMessage|setValueNotifyingHost|beginChangeGesture|MessageManager|ScopedLock|CriticalSection|SpinLock|std::mutex|lock_guard|unique_lock|scoped_lock|ValueTree|juce::var|juce::File|juce::URL|Thread::sleep|sleep_for|getParameter[[:space:]]*\(|getRawParameterValue|getParameterAsValue)'
 while IFS= read -r -d '' file; do
-    long=$(awk -v max="$maxProcessBlockLines" -v f="$file" '
-        /::processBlock[[:space:]]*\(/ && !/;[[:space:]]*$/ { start = FNR; depth = 0; open = 0 }
+    out=$(awk -v max="$maxProcessBlockLines" -v f="$file" -v never="$blockNever" '
+        function strip(s) {
+            gsub(/\\./, "", s)                     # escapes, so a \" does not end a literal
+            gsub(/"[^"]*"/, "\"\"", s)             # string literals
+            gsub(/\047[^\047]*\047/, "0", s)          # character literals
+            sub(/\/\/.*$/, "", s)                  # line comments
+            return s
+        }
+        /::processBlock[[:space:]]*\(|[^:a-zA-Z_]processBlock[[:space:]]*\(.*\)[^;]*$/ && !/;[[:space:]]*$/ && !start { start = FNR; depth = 0; open = 0 }
         start {
-            line = $0
-            gsub(/\/\/.*$/, "", line)
+            line = strip($0)
+            if (open && line ~ never) printf "NEVER %s:%d: %s\n", f, FNR, $0
             n = gsub(/[{]/, "{", line); depth += n; if (n) open = 1
             depth -= gsub(/[}]/, "}", line)
             if (open && depth <= 0) {
-                if (FNR - start + 1 > max) printf "%s:%d: processBlock is %d lines (max %d)\n", f, start, FNR - start + 1, max
+                if (FNR - start + 1 > max) printf "LONG %s:%d: processBlock is %d lines (max %d)\n", f, start, FNR - start + 1, max
                 start = 0
             }
         }' "$file")
+    long=$(printf '%s\n' "$out" | sed -n 's/^LONG //p')
+    never=$(printf '%s\n' "$out" | sed -n 's/^NEVER //p')
     [ -z "$long" ] || fail "processBlock: keep it a thin orchestrator (AUDIO-THREAD.md R39)" "$long"
-done < <(find src -name '*.cpp' -print0)
+    [ -z "$never" ] || fail "processBlock: nothing from the never list (AUDIO-THREAD.md R01 to R06, R10)" "$never"
+done < <(find src \( -name '*.cpp' -o -name '*.h' \) -print0)
 
 # Test tools stay in tests/.
 hits=$(grep_in src '(Catch2|include *[<"]catch2/|include *[<"](support|fakes)/|synombie_[a-z0-9_]*tests)')

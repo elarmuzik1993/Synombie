@@ -171,6 +171,9 @@ jobs:
       - name: Target-based CMake
         run: bash scripts/check-cmake.sh
 
+      - name: Rule checks catch planted violations
+        run: bash scripts/test-checks.sh
+
   # The Python reference prototype (reference/): the behaviour the C++ ports must match.
   reference:
     name: Reference prototype (Python)

@@ -35,9 +35,26 @@ void SineVoices::noteOn (int midiNote, float velocity) noexcept
 
     Voice* chosen = nullptr;
 
+    // A note already sounding restarts on its own voice, from where its fade is.
     for (auto& v : voices)
-        if (v.isActive() && v.note == midiNote)
+        if (counts (v) && v.note == midiNote)
             chosen = &v;
+
+    if (chosen == nullptr && getNumActiveVoices() >= maxVoices)
+    {
+        // Steal: the oldest released note, else the oldest held one. It fades out on its slot.
+        Voice* victim = nullptr;
+        for (const bool released : { true, false })
+        {
+            for (auto& v : voices)
+                if (counts (v) && (v.target == 0.0f) == released && (victim == nullptr || v.age < victim->age))
+                    victim = &v;
+            if (victim != nullptr)
+                break;
+        }
+        victim->target = 0.0f;
+        victim->stolen = true;
+    }
 
     if (chosen == nullptr)
         for (auto& v : voices)
@@ -47,16 +64,20 @@ void SineVoices::noteOn (int midiNote, float velocity) noexcept
                 break;
             }
 
+    // Every spare slot is still fading after a burst of steals (at least maxVoices of them, since
+    // at most maxVoices count): cut the quietest stolen fade short.
     if (chosen == nullptr)
-        chosen = &*std::min_element (voices.begin(), voices.end(),
-                                     [] (const Voice& a, const Voice& b) { return a.age < b.age; });
+        for (auto& v : voices)
+            if (v.stolen && (chosen == nullptr || v.level < chosen->level))
+                chosen = &v;
 
-    if (! chosen->isActive() || chosen->note != midiNote)
+    if (! chosen->isActive() || chosen->note != midiNote || chosen->stolen)
     {
         chosen->phase = 0.0;
         chosen->level = 0.0f;
     }
 
+    chosen->stolen = false;
     chosen->note = midiNote;
     chosen->increment = noteToHertz (midiNote) / sampleRate;
     chosen->amplitude = peakLevel * std::min (velocity, 1.0f);
@@ -67,7 +88,7 @@ void SineVoices::noteOn (int midiNote, float velocity) noexcept
 void SineVoices::noteOff (int midiNote) noexcept
 {
     for (auto& v : voices)
-        if (v.isActive() && v.note == midiNote)
+        if (counts (v) && v.note == midiNote)
             v.target = 0.0f;
 }
 
@@ -80,7 +101,7 @@ void SineVoices::allNotesOff() noexcept
 int SineVoices::getNumActiveVoices() const noexcept
 {
     return static_cast<int> (
-        std::count_if (voices.begin(), voices.end(), [] (const Voice& v) { return v.isActive(); }));
+        std::count_if (voices.begin(), voices.end(), [this] (const Voice& v) { return counts (v); }));
 }
 
 void SineVoices::process (float* const* channels, int numChannels, int numSamples) noexcept
@@ -114,7 +135,10 @@ void SineVoices::process (float* const* channels, int numChannels, int numSample
         }
 
         if (! v.isActive())
+        {
             v.note = -1;
+            v.stolen = false;
+        }
     }
 }
 
