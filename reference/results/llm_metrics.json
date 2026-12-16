@@ -1,0 +1,30 @@
+{
+ "params": 40,
+ "tools": 7,
+ "system_prompt_tokens": 842,
+ "tool_defs_tokens": 727,
+ "anthropic": {
+  "steps": 4,
+  "tool_calls": 5,
+  "request_tokens_per_step": [
+   1638,
+   1838,
+   2086,
+   2274
+  ],
+  "total_input_tokens": 7838,
+  "diff": "filter.cutoff_hz 8000 -> 900; lfo1.rate_hz 1 -> 0.5; lfo1->filter.cutoff_hz none -> 0.3"
+ },
+ "openai": {
+  "steps": 4,
+  "tool_calls": 5,
+  "request_tokens_per_step": [
+   1697,
+   1897,
+   2144,
+   2329
+  ],
+  "total_input_tokens": 8068,
+  "diff": "filter.cutoff_hz 8000 -> 900; lfo1.rate_hz 1 -> 0.5; lfo1->filter.cutoff_hz none -> 0.3"
+ }
+}

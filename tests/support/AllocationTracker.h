@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace dspws::test
+namespace synombie::test
 {
 
 /** Counts heap allocations made by the current thread while it is alive.
@@ -27,4 +27,4 @@ private:
     std::size_t* previous = nullptr;
 };
 
-} // namespace dspws::test
+} // namespace synombie::test

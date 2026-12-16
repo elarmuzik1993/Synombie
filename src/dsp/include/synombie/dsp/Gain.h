@@ -1,6 +1,6 @@
 #pragma once
 
-namespace dspws::dsp
+namespace synombie::dsp
 {
 
 /** Gain with a linear ramp between targets, so parameter changes never click.
@@ -42,4 +42,4 @@ private:
     int rampLengthSamples = 0;
 };
 
-} // namespace dspws::dsp
+} // namespace synombie::dsp

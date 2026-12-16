@@ -1,11 +1,11 @@
 # The editor. Depends on the engine's parameters; the engine never depends on the UI.
-# INTERFACE for the same reason as dspws_engine.
-add_library(dspws_ui INTERFACE)
-add_library(dspws::ui ALIAS dspws_ui)
+# INTERFACE for the same reason as synombie_engine.
+add_library(synombie_ui INTERFACE)
+add_library(synombie::ui ALIAS synombie_ui)
 
-target_sources(dspws_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/GainEditor.cpp")
-dspws_add_own_sources(GainEditor.cpp)
-target_include_directories(dspws_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(dspws_ui INTERFACE
-    dspws::engine
+target_sources(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
+synombie_add_own_sources(SynthEditor.cpp)
+target_include_directories(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(synombie_ui INTERFACE
+    synombie::engine
     juce::juce_gui_basics)
