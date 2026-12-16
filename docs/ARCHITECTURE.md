@@ -28,6 +28,7 @@ only where the plugin meets the host, the OS or the screen.
          ▲                                             engine ──► ui ──► plugin
  schema ─┴──► patch ──► tools ──► agent ◄── providers    ▲
                                                           └── every pure module, net, storage
+                                                 (ui also reads schema and patch value types)
 ```
 
 An arrow means "may be used by". The table is the rule; `check-boundaries.sh` parses it, so
@@ -49,7 +50,7 @@ comma-separated list of modules in backticks, or `-` for none.
 | `net` | juce | `tools`, `agent` | Everything on a socket: the HTTPS client behind `IHttpClient` (`juce::URL`), the local MCP server (MCP-01 to MCP-06, NFR-07) and its process-wide instance list | chat worker, MCP worker | `mcp_server.py` |
 | `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, the turn and session logs behind `ITurnLog`, API keys (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker | - |
 | `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
-| `ui` | juce | `engine`, `schema` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
+| `ui` | juce | `engine`, `schema`, `patch` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
 | `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor | - | - |
 <!-- modules:end -->
 
@@ -73,7 +74,9 @@ code goes. A module is created with its first class and test, never empty ahead 
 - **`engine`**: signal maths (that is `dsp`), the patch-to-sound mapping (that is `render`),
   GUI modules, painting.
 - **`ui`**: DSP calls, parameter definitions, patch edits of its own (it calls the patch model
-  or the tool registry through `engine`), audio buffers, network or disk.
+  or the tool registry through `engine`), audio buffers, network or disk. It may include
+  `patch` for its value types only (the diff the diff card shows, a History entry), never to
+  change a patch.
 - **`plugin`**: any DSP, parameter, patch or drawing logic.
 - **`tests/` tools** (Catch2, `tests/support`, fakes): never linked or included by `src/`.
 
@@ -131,7 +134,8 @@ code goes. A module is created with its first class and test, never empty ahead 
 | Module fixtures | `tests/fixtures/<module>/` | `tests/fixtures/providers/anthropic_tool_use.json` |
 
 Whole-instrument reference renders stay in `tests/fixtures/` (`synth_notes_48k.wav`).
-Includes are always `#include "synombie/<module>/X.h"`; never `../` across modules.
+Includes are always `#include "synombie/<module>/X.h"`; never `../` or `src/` paths
+(`check-boundaries.sh` refuses both).
 
 ### A new module
 
@@ -218,7 +222,9 @@ value never changes representation between modules.
 - Warnings per target: `synombie_set_warnings` (pure) or `synombie_set_juce_warnings`, and
   `synombie_add_own_sources` for JUCE modules' files.
 
-`scripts/check-cmake.sh` (in `verify.sh`) enforces the first two points.
+`scripts/check-cmake.sh` (in `verify.sh`) enforces the first two points;
+`scripts/check-boundaries.sh` the third, for module links (`synombie::<module>` and
+`synombie_<module>` alike).
 
 ## Housekeeping
 
@@ -228,7 +234,11 @@ value never changes representation between modules.
 - **Moving code between modules** says so in the commit message and updates this file and the
   `Layout` table in `AGENTS.md` in the same commit.
 - **Checks grow with the rules.** A new module or rule extends `scripts/check-boundaries.sh` in
-  the same commit, with a violation it catches. Never weaken a check to get green: fix the
+  the same commit, with a violation it catches: a `plant` case in `scripts/test-checks.sh`
+  (run by `verify.sh` and CI), which copies the repo, plants each violation and fails when a
+  check lets one through. The checks read text, so they are a floor, not a proof: they skip
+  comments and string literals, do not follow calls, and cannot tell `prepare()` from
+  `process()`; the allocation counter (R90), RealtimeSanitizer (R91) and review cover the rest. Never weaken a check to get green: fix the
   dependency, or change the rule here first, with its reason.
 - **Requirement IDs** go in commit messages and in the test names or comments that cover them,
   so `git grep PAT-05` finds the code and its test.

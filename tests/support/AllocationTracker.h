@@ -5,14 +5,21 @@
 namespace synombie::test
 {
 
-/** Counts heap allocations made by the current thread while it is alive.
+struct HeapCounts
+{
+    std::size_t allocations = 0;
+    std::size_t frees = 0;
+};
 
-    The test executable replaces the global operator new to do the counting, so this sees
-    every allocation made through operator new, including the standard library's.
-    Not counted: aligned operator new (std::align_val_t) and plain malloc, which JUCE's own
-    containers (HeapBlock, Array, String) use. RealtimeSanitizer covers those (roadmap menu).
+/** Counts heap allocations and frees made by the current thread while it is alive
+    (AUDIO-THREAD.md R01: the audio thread neither allocates nor frees).
+
+    The test executable replaces the global operator new and delete, plain and aligned
+    (std::align_val_t), to do the counting, so this sees everything that goes through them,
+    including the standard library's. Not counted: plain malloc and free, which JUCE's own
+    containers (HeapBlock, Array, String) use; RealtimeSanitizer covers those (R91, M1).
     Under ThreadSanitizer, whose runtime owns operator new, it counts through the sanitizer
-    allocator's hook instead, which sees malloc too. */
+    allocator's hooks instead, which see malloc and free too. */
 class ScopedAllocationCounter
 {
 public:
@@ -22,11 +29,12 @@ public:
     ScopedAllocationCounter (const ScopedAllocationCounter&) = delete;
     ScopedAllocationCounter& operator= (const ScopedAllocationCounter&) = delete;
 
-    [[nodiscard]] std::size_t count() const noexcept { return allocations; }
+    [[nodiscard]] std::size_t count() const noexcept { return counts.allocations; }
+    [[nodiscard]] std::size_t frees() const noexcept { return counts.frees; }
 
 private:
-    std::size_t allocations = 0;
-    std::size_t* previous = nullptr;
+    HeapCounts counts;
+    HeapCounts* previous = nullptr;
 };
 
 } // namespace synombie::test

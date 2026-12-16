@@ -34,6 +34,7 @@ Gate: reference test passes on 10 presets, real-time suite and sanitizers are cl
 - [ ] Port the schema and patch model: validation, batches, transactions, diff, undo (SCH-01 to SCH-05, PAT-01 to PAT-06)
 - [ ] Engine: oscillators with unison, filter, envelopes, LFOs, mod matrix, drive, delay (ENG-01 to ENG-06)
 - [ ] Log-domain smoothing on knob targets (ENG-07)
+- [ ] Pitch bend and sustain pedal (ENG-10, ENG-11), also in the Python prototype so ENG-08 covers them
 - [ ] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
 - [ ] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
 - [ ] Reference test against the Python prototype (ENG-08)

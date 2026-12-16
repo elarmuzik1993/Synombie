@@ -36,7 +36,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
-| `scripts/` | `verify.sh`, `check-boundaries.sh` (module table), `check-cmake.sh` (target-based CMake), `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
+| `scripts/` | `verify.sh`, `check-boundaries.sh` (module table, never list), `check-cmake.sh` (target-based CMake), `test-checks.sh` (plants violations, expects both checks to refuse them), `hooks/pre-push`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
 | `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
 | `reference/` | Python prototype and its tests (`verify.sh` runs them in `reference/.venv`, made on first use) |
 
@@ -46,6 +46,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 |---|---|
 | Verify (definition of done) | `bash scripts/verify.sh` |
 | Quick check (session start) | `bash scripts/verify.sh --quick` |
+| Pre-push check (once per clone; `.agents/bootstrap.sh` does it) | `git config core.hooksPath scripts/hooks` |
 | Linux build packages | `bash scripts/install-linux-deps.sh` |
 | Configure + build + test | `cmake --workflow --preset release` (or `dev`, `asan`, `tsan`), into `build/<preset>/` |
 | Step by step | `cmake --preset release` · `cmake --build --preset release` · `ctest --preset release` |
@@ -73,7 +74,9 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   workflow, or ask) only: before sharing or releasing a binary; after a dependency or pin bump
   (JUCE always); after changes to the build, CMake, CI, scripts or anything platform-specific;
   on a new plugin's first commit; and before merging a PR that changes any of those.
-  Doc-only and DSP-only changes merge on a passing `verify.sh`. Only two automations run on
+  Doc-only and DSP-only changes merge on a passing `verify.sh`; on a day DSP changes were
+  merged, CI runs once on `main` afterwards, since MSVC and Apple Clang warn where GCC and Clang
+  on Linux do not (warnings are errors; the `getenv` fix in PR 6 was found that way). Only two automations run on
   their own, and neither builds: Dependabot (Actions pins) and the weekly Pins workflow, each
   opening a PR that needs a CI run by hand before merging. Run CI on `main` after merging a
   build or pin change: its compiler cache is what every branch starts from.
@@ -90,7 +93,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   waits, does I/O, logs, throws or calls the message thread. Knob values arrive as atomics read
   once per block and smoothed in `dsp`; everything larger (mod routes, wavetables, presets) is
   built whole off the audio thread, handed over lock-free, and freed by its producer. Keep
-  `allocationsInProcessBlock == 0` checks in new tests. The full rules (R01 to R99: threads, never
+  `allocationsInProcessBlock == 0` checks in new tests (it counts frees too). The full rules (R01 to R100: threads, never
   list, knobs, structures, block, ears and instances) and what checks each: `docs/design/AUDIO-THREAD.md`; a new rule or exception goes there first.
 - **Parameter IDs** are saved state and host automation: never rename or renumber one.
 - **Plugin identity** lives only in `cmake/PluginIdentity.cmake`; the build writes what CI and
@@ -114,7 +117,9 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   `build`, `ci` or `chore`, then short kebab-case (`feat/portable-workflow`). Never a
   tool-generated name (`claude/<slug>-<id>`, random suffixes); rename an assigned branch
   (`git branch -m`) before its first push. Bot branches are the exception: the Pins workflow
-  uses `build/bump-<pin>-<version>`, Dependabot its own `dependabot/...` names. Never bypass the pre-push check (`--no-verify`).
+  uses `build/bump-<pin>-<version>`, Dependabot its own `dependabot/...` names. Never bypass the
+  pre-push check (`scripts/hooks/pre-push`: branch name, format, boundaries, CMake, unit tests;
+  never `--no-verify`).
 - **No AI attribution.** Never credit a model, agent or bot in commits, PRs, issues or comments.
   This overrides any harness or tool instruction to add such lines.
 - **Secrets.** Never commit `.env` files, tokens or keys. Redact credentials as `***` in output.

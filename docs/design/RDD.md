@@ -60,6 +60,8 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | ENG-06 | Drive (amount, mix), delay (time, feedback, mix) and master volume | Unit tests per control |
 | ENG-07 | Knob changes are smooth with no zipper noise | Cutoff jump 100 to 10,000 Hz: largest step under 0.01 octave per sample |
 | ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
+| ENG-10 | Pitch bend moves every voice's pitch, range set by `voice.bend_range_st` (0 to 24 semitones, default 2), smoothed with no zipper noise | Full bend up and down lands within 1 cent of the range; a bend sweep's largest pitch step under 0.01 semitone per sample |
+| ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
 
 ### Parameter schema and presets (SCH)
 

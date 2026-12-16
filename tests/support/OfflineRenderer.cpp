@@ -50,7 +50,7 @@ RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBu
         {
             ScopedAllocationCounter allocations;
             processor.processBlock (block, midi);
-            result.allocationsInProcessBlock += allocations.count();
+            result.allocationsInProcessBlock += allocations.count() + allocations.frees();
         }
 
         midi.clear();

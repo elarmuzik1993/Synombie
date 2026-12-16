@@ -165,3 +165,68 @@ TEST_CASE ("reset silences at once", "[dsp][voices]")
     CHECK (voices.getNumActiveVoices() == 0);
     CHECK (peak (render (voices, 256)) == 0.0f);
 }
+
+TEST_CASE ("stealing a voice fades it out instead of cutting it (R33)", "[dsp][voices]")
+{
+    // The same full chord twice; one copy gets a ninth note, which steals note 60. The difference
+    // between the two is the steal alone: the new note fading in, the stolen one fading out.
+    SineVoices plain, stolen;
+    for (auto* v : { &plain, &stolen })
+    {
+        v->prepare (sampleRate);
+        for (int n = 0; n < SineVoices::maxVoices; ++n)
+            v->noteOn (60 + n, 1.0f);
+        (void) render (*v, 4800); // note 60 is mid-cycle here, near 0.84 of its peak
+    }
+
+    stolen.noteOn (40, 1.0f);
+    CHECK (stolen.getNumActiveVoices() == SineVoices::maxVoices);
+
+    const auto a = render (plain, 480);
+    const auto b = render (stolen, 480);
+
+    // A cut would make the first sample differ by the stolen voice's whole value (about 0.17);
+    // a fade starts the difference at one fade step and grows it by at most a step a sample.
+    const auto fadeStep =
+        SineVoices::peakLevel * static_cast<float> (1.0 / (sampleRate * SineVoices::defaultFadeSeconds));
+    const auto slope = SineVoices::peakLevel
+        * static_cast<float> (6.283185307 * (SineVoices::noteToHertz (60) + SineVoices::noteToHertz (40)) / sampleRate);
+
+    CHECK (std::abs (b[0] - a[0]) <= 2.0f * fadeStep);
+    for (size_t i = 1; i < a.size(); ++i)
+        REQUIRE (std::abs ((b[i] - a[i]) - (b[i - 1] - a[i - 1])) <= 2.0f * fadeStep + slope);
+}
+
+TEST_CASE ("a released note is stolen before a held one (R33)", "[dsp][voices]")
+{
+    SineVoices voices;
+    voices.prepare (sampleRate);
+
+    for (int n = 0; n < SineVoices::maxVoices; ++n)
+        voices.noteOn (60 + n, 1.0f);
+    (void) render (voices, 48);
+
+    // 63 is released but still fading; 60 is the oldest held note.
+    voices.noteOff (63);
+    voices.noteOn (90, 1.0f);
+
+    // Had 60 been stolen, 63 would finish its release and leave 7 voices; stealing 63 leaves 8.
+    (void) render (voices, 4800);
+    CHECK (voices.getNumActiveVoices() == SineVoices::maxVoices);
+}
+
+TEST_CASE ("a burst of steals stays inside the voice pool", "[dsp][voices]")
+{
+    SineVoices voices;
+    voices.prepare (sampleRate);
+
+    for (int n = 0; n < 4 * SineVoices::maxVoices; ++n)
+    {
+        voices.noteOn (30 + n, 1.0f);
+        CHECK (voices.getNumActiveVoices() <= SineVoices::maxVoices);
+    }
+
+    const auto out = render (voices, 4800);
+    CHECK (voices.getNumActiveVoices() == SineVoices::maxVoices);
+    CHECK (std::all_of (out.begin(), out.end(), [] (float v) { return std::isfinite (v); }));
+}

@@ -293,6 +293,7 @@ TEST_CASE ("the allocation counter sees allocations", "[engine][realtime]")
         void* volatile p = ::operator new (64);
         ::operator delete (p);
         CHECK (allocations.count() == 1);
+        CHECK (allocations.frees() == 1);
     }
 
     SECTION ("a new-expression")
@@ -309,5 +310,29 @@ TEST_CASE ("the allocation counter sees allocations", "[engine][realtime]")
         std::vector<float>* volatile v = new std::vector<float> (128);
         delete v;
         CHECK (allocations.count() == 2); // the vector object, then its storage
+        CHECK (allocations.frees() == 2);
+    }
+
+    SECTION ("an over-aligned new-expression")
+    {
+        struct alignas (64) Block
+        {
+            float samples[16];
+        };
+        ScopedAllocationCounter allocations;
+        Block* volatile p = new Block {};
+        delete p;
+        CHECK (allocations.count() == 1);
+        CHECK (allocations.frees() == 1);
+    }
+
+    SECTION ("a free on its own, as when the last shared_ptr to a structure goes away (R01, R08)")
+    {
+        auto* p = new int (7);
+        int* volatile q = p;
+        ScopedAllocationCounter allocations;
+        delete q;
+        CHECK (allocations.count() == 0);
+        CHECK (allocations.frees() == 1);
     }
 }
