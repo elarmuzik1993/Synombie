@@ -13,6 +13,8 @@ result here as a dated line.
   - [x] Python reference prototype in `reference/`, with a CI job
   - [x] Design documents in `docs/design/`; AGPLv3 licence
   - [x] Audio thread rules (`docs/design/AUDIO-THREAD.md`), adapted from Model 51 X
+  - [x] Module boundaries and scaffolding (`docs/ARCHITECTURE.md`), checked by
+        `scripts/check-boundaries.sh` and `scripts/check-cmake.sh` in `verify.sh` and CI
   - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
   - [ ] Knob page generated from the parameter schema (SCH-06)
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03)

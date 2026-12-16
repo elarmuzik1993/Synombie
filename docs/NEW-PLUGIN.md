@@ -17,7 +17,7 @@ first commits; `.agents/STATE.md` records where you are.
 
 ## 2. Replace the example
 - [x] DSP: replace `Gain` in `src/dsp/` with the plugin's own processing, pure C++ with no JUCE,
-      and its unit tests in `tests/unit/`. Keep `prepare()` the only place that allocates.
+      and its unit tests in `tests/unit/dsp/`. Keep `prepare()` the only place that allocates.
 - [x] Parameters: replace the IDs in `src/engine/include/synombie/engine/Parameters.h`. From the
       first release on, an ID is saved state and host automation: never rename or renumber one.
 - [x] Processor: rename `GainProcessor` and wire the new DSP and parameters into it; keep the

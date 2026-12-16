@@ -149,8 +149,9 @@ jobs:
           if-no-files-found: ignore
 
   # clang-format at the major version scripts/format.sh pins: every file in src/ and tests/.
+  # Also the module boundary and target-based CMake checks (docs/ARCHITECTURE.md): no build.
   format:
-    name: Format (clang-format)
+    name: Format and boundaries
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,6 +164,12 @@ jobs:
 
       - name: Check formatting
         run: bash scripts/format.sh --check
+
+      - name: Module boundaries
+        run: bash scripts/check-boundaries.sh
+
+      - name: Target-based CMake
+        run: bash scripts/check-cmake.sh
 
   # The Python reference prototype (reference/): the behaviour the C++ ports must match.
   reference:

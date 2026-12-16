@@ -22,14 +22,7 @@ The same CMake project builds on all three platforms. The Apple M1 Mac is the ma
 
 The code lives in [elarmuzik1993/Synombie](https://github.com/elarmuzik1993/Synombie), a copy of the dsp-workspace template. Checked on 2026-12-15 on Linux: bash scripts/verify.sh passed format, configure, build, tests and pluginval VST3 in about 4 minutes from cold.
 
-The template's layout, commands and rules (AGENTS.md) win over anything in this runbook. SYNOMBIE's components map onto its four layers like this:
-
-| Template layer | SYNOMBIE components (TDD) |
-| --- | --- |
-| dsp (pure C++20, no JUCE) | Engine DSP, wavetable expression sandbox, ears analysis maths |
-| engine (headless AudioProcessor) | Schema, patch model, real-time handoff, tool registry, agent loop and adapters, MCP server, library |
-| ui (editor) | Knob page, chat panel, diff card, History, Connect panel |
-| plugin (juce\_add\_plugin) | Standalone, VST3 and AU wrappers |
+The template's layout, commands and rules (AGENTS.md) win over anything in this runbook. Which module each SYNOMBIE component lives in (dsp, schema, patch, render, ears, tools, providers, agent, wavescript, net, storage, engine, ui, plugin), which may use which, and how a new module is scaffolded: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 **What M0 changes in the template copy**
 

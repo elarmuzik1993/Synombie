@@ -15,6 +15,12 @@ _Updated 2026-12-16_
   structures (`ModRoutes`, `Wavetable`) handed over lock-free and freed by the patch model,
   click-free Reject and stepped parameters, ears on their own engine, no statics across
   instances, and the check for each. R91, R92 (C++), R94 to R96 and R99 are for M1.
+- Modules: `docs/ARCHITECTURE.md` splits SYNOMBIE into 14 modules (9 pure C++, no JUCE: dsp,
+  schema, wavescript, patch, render, ears, tools, providers, agent; 5 JUCE: net, storage,
+  engine, ui, plugin), each with what it owns, its thread, its prototype file and a *May use*
+  list that `scripts/check-boundaries.sh` enforces (in `verify.sh` and CI's format job), plus
+  the scaffolding steps and CMake skeletons for a new module. Only dsp, engine, ui and plugin
+  exist; the others are created with their first class. Unit tests live in `tests/unit/<module>/`.
 - `NEEDS_CURL` on the plugin and engine tests, so JUCE's URL classes work over HTTPS on Linux.
 - `reference/`: the Python prototype (81 tests, pinned in `requirements.txt`); `verify.sh` runs them
   in `reference/.venv`, CI job `reference` too. Its `rt/rt_handoff.cpp` is ctest `stress:` (10 s).
@@ -31,7 +37,10 @@ _Updated 2026-12-16_
    (`tests/fixtures/synth_notes_48k.wav`).
 3. M1 engine port follows AUDIO-THREAD.md: port Model 51 X's `LockFreeHandOver.h` (GPL-3.0,
    list in `NOTICE`), build band-limited copies with each wavetable (R24, TDD updated).
-4. Rest of M0 (`docs/ROADMAP.md`): knob page from the schema, OpenRouter and Ollama calls,
+4. First M1 module (`schema`, then `patch`): scaffold it by ARCHITECTURE.md's steps, and pick and
+   pin the one JSON library every module shares (`cmake/Dependencies.cmake`; nlohmann/json is
+   the candidate). Then move `master.volume_db` from `engine/Parameters.h` into `schema`.
+5. Rest of M0 (`docs/ROADMAP.md`): knob page from the schema, OpenRouter and Ollama calls,
    MCP spike with Claude Code, host matrix.
 
 ## Decisions
@@ -47,5 +56,7 @@ _Updated 2026-12-16_
 - The prototype renders at 44.1 kHz; the plugin and the C++ tests run at 48 kHz, so the ears
   accuracy tests cover both rates.
 - Not yet tested: CHT-03 and NFR-08 (no chat or network code yet), Intel Macs and Ubuntu 22.04.
+- `src/engine/include/synombie/engine/Parameters.h` holds the one parameter id until `schema`
+  exists (ARCHITECTURE.md: ids live only in `schema`).
 - `docs/design/` is exported from the working documents; edit there and re-export, or edit
   here and say so in the commit.
