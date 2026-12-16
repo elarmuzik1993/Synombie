@@ -154,12 +154,15 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 | Message (UI) | Owns the patch model; publishes changes; runs UI | Network calls, long renders |
 | Chat worker | Agent loop and HTTP | Touch patch state directly |
 | MCP worker | HTTP server; forwards tool calls | Touch patch state directly |
+| Build worker | Wavescript sandbox, wavetable and band-limited copies | Publish to the audio thread itself; it hands results to the message thread |
 | Analysis worker | Offline renders for render\_and\_analyze | Share buffers with the audio thread |
 | I/O worker | Library and log writes |  |
 
-**Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07).
+**Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07). Host automation may set these from the audio thread, so parameter listeners only store values (R12).
 
-**Structures** (mod routes, wavetables, voice layout): the message thread builds a new immutable object and pushes its pointer through a single-producer single-consumer queue. The audio thread swaps it in at the start of a block and pushes the old pointer into a garbage queue, which the message thread frees.
+**Structures** (mod routes, wavetables, voice layout): the message thread builds a new immutable object and pushes its pointer through a single-producer single-consumer queue. The audio thread swaps it in at the start of a block and pushes the old pointer into a garbage queue, which the message thread frees. Route amounts glide to their new values and a new wavetable crossfades in (R25, R26).
+
+**Rules:** the full audio thread rulebook, with an ID and a check for each rule, is [AUDIO-THREAD.md](AUDIO-THREAD.md).
 
 **Checks:** an allocation tripwire in debug builds aborts if the audio callback allocates. The handoff stress test and ThreadSanitizer, AddressSanitizer and UBSan run in CI (NFR-02).
 
@@ -190,7 +193,7 @@ The model writes one formula instead of thousands of sample values (WT-01). Exam
 - **Inputs:** x = phase within one cycle (0 to 1), t = position in the table (0 to 1).
 - **Allowed:** numbers, + − × ÷ % and power, comparisons and if-else, the constants pi, tau and e, and the functions sin, cos, tanh, abs, sign, exp, sqrt, clip, min, max, saw, square, tri, noise and fold.
 - **Rejected before evaluation (WT-02):** any other name, attributes, imports, lambdas, subscripts, loops; more than 400 characters or 120 syntax nodes; powers that could explode, such as 9**9**9.
-- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised. Band-limiting happens per note in the engine, so formulas can have hard edges.
+- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised, plus one band-limited copy per octave built with it on the build worker, so formulas can have hard edges and a note only picks its copy ([AUDIO-THREAD.md](AUDIO-THREAD.md) R24).
 - **C++ port:** ExprTk with a restricted symbol table, or a small recursive-descent parser over the same grammar. Both run on a worker thread; the result reaches the audio thread as a structure swap.
 - **Storage:** the expression string goes in the preset and is re-rendered on load (WT-03).
 

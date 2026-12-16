@@ -105,7 +105,7 @@ codex mcp add synombie --url http://127.0.0.1:47800/mcp \
 
 **Commits and branches:** one branch per roadmap task, named as AGENTS.md requires (feat/m1-filter, feat/m2-diff-card). Put the requirement IDs in the commit message.
 
-**Real-time code review:** any change under src/rt or src/engine gets checked against the never-list in the TDD (no allocation, lock, I/O or logging on the audio thread) before merge.
+**Real-time code review:** any change under src/dsp or src/engine gets checked against the never list in AUDIO-THREAD.md (no allocation, lock, I/O or logging on the audio thread) before merge.
 
 **Borrowed code:** GPLv3 or AGPLv3 code from other synths may be reused; name the source, licence and files in NOTICE in the same commit (NFR-10).
 
