@@ -35,6 +35,8 @@ _Updated 2026-12-16_
 - Pre-push hook in `scripts/hooks/` (branch name, format, checks, unit tests), switched on by
   `.agents/bootstrap.sh` (`core.hooksPath`).
   CI's sanitizer job runs `asan` and `tsan`.
+- Editor wireframes in `docs/wireframes/` (PNG per screen, README, canvas source): chat on,
+  chat off, History and save, Connect. A first look for SCH-06 and the M2/M3 panels, not a spec.
 - Verified locally (Linux, GCC 13 and Clang 18): `verify.sh` passes (format, build, 32 tests,
   reference 81/81, pluginval VST3); `asan` and `tsan` 32/32. CI has not run on this branch yet.
 

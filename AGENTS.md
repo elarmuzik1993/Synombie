@@ -37,7 +37,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `check-boundaries.sh` (module table, never list), `check-cmake.sh` (target-based CMake), `test-checks.sh` (plants violations, expects both checks to refuse them), `hooks/pre-push`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
-| `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
+| `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `wireframes/` (editor UI wireframes), `NEW-PLUGIN.md` (template checklist) |
 | `reference/` | Python prototype and its tests (`verify.sh` runs them in `reference/.venv`, made on first use) |
 
 ## Commands

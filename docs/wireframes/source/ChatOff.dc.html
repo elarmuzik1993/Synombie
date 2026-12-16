@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor with chat off</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1200px; height: 760px; box-sizing: border-box; display: flex; flex-direction: column; background: #F4F4F2; color: #1E1E1C; font-family: Inter, system-ui, sans-serif; font-size: 12px">
+
+<!-- Top bar -->
+<header style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #FFFFFF; border-bottom: 1px solid #C9C9C4">
+  <div style="font-weight: 700; font-size: 15px; letter-spacing: 0.12em">SYNOMBIE</div>
+  <div style="display: flex; align-items: center; gap: 6px; margin-left: 12px; height: 32px; padding: 0 10px; border: 1px solid #C9C9C4; border-radius: 6px; min-width: 240px">
+    <span style="color: #5E5E58">Patch</span>
+    <span style="font-weight: 600">Warm evolving pad</span>
+    <span style="color: #5E5E58">· saved</span>
+  </div>
+  <button style="height: 32px; padding: 0 12px; border: 1px solid #C9C9C4; border-radius: 6px; background: #fff; font-size: 12px">Undo</button>
+  <button style="height: 32px; padding: 0 12px; border: 1px solid #C9C9C4; border-radius: 6px; background: #fff; font-size: 12px">Redo</button>
+  <a href="History.dc.html" style="height: 32px; display: flex; align-items: center; padding: 0 12px; border: 1px solid #C9C9C4; border-radius: 6px; background: #fff">History (10)</a>
+  <button style="height: 32px; padding: 0 12px; border: 1px solid #C9C9C4; border-radius: 6px; background: #fff; font-size: 12px">Save preset</button>
+  <div style="flex-grow: 1"></div>
+  <a href="Connect.dc.html" style="height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid #C9C9C4; border-radius: 6px; background: #fff">Connect <span style="font-size: 11px; color: #5E5E58">MCP off</span></a>
+  <a href="Main.dc.html" aria-label="Chat is off. Turn chat on" style="height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #1E1E1C; border-radius: 6px; background: #fff; font-weight: 600">
+    Chat
+    <span style="width: 34px; height: 18px; border-radius: 9px; background: #C9C9C4; position: relative; display: block"><span style="position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; display: block"></span></span>
+    <span style="font-size: 11px">Off</span>
+  </a>
+</header>
+
+<div style="flex-grow: 1; display: flex; min-height: 0">
+
+<!-- Knob page, generated from the schema -->
+<main style="flex-grow: 1; min-width: 0; padding: 14px 16px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-content: start">
+  <sc-for list="{{sections}}" as="s" hint-placeholder-count="10">
+    <section style="grid-column: span {{s.span}}; background: #FFFFFF; border: 1px solid #C9C9C4; border-radius: 8px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <span style="font-weight: 600; font-size: 11px; letter-spacing: 0.08em">{{s.name}}</span>
+        <sc-if value="{{s.toggle}}" hint-placeholder-val="{{true}}">
+          <span style="font-size: 10px; padding: 1px 6px; border: 1px solid #1E1E1C; border-radius: 9px">ON</span>
+        </sc-if>
+        <sc-if value="{{s.select}}" hint-placeholder-val="{{true}}">
+          <span style="margin-left: auto; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid #C9C9C4; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 10px">{{s.selectValue}} <span style="color: #5E5E58">▾</span></span>
+        </sc-if>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 4px 2px">
+        <sc-for list="{{s.knobs}}" as="k" hint-placeholder-count="4">
+          <div style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px">
+            <div style="position: relative; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{k.ring}}; background: {{k.fill}}">
+              <div style="position: absolute; left: 14px; top: 3px; width: 2px; height: 11px; background: #1E1E1C; transform-origin: 1px 12px; transform: rotate({{k.deg}}deg)"></div>
+            </div>
+            <div style="font-size: 10px; color: #5E5E58; white-space: nowrap">{{k.label}}</div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 500; color: {{k.vcolor}}; white-space: nowrap">{{k.value}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+
+  <!-- Mod matrix -->
+  <section style="grid-column: span 12; background: #FFFFFF; border: 1px solid #C9C9C4; border-radius: 8px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-weight: 600; font-size: 11px; letter-spacing: 0.08em">MOD MATRIX</span>
+      <span style="font-size: 10px; color: #5E5E58">sources: env2, lfo1, lfo2, velocity, modwheel</span>
+      <button style="margin-left: auto; height: 24px; padding: 0 10px; border: 1px dashed #8A8A84; border-radius: 4px; background: #fff; font-size: 11px">+ Add route</button>
+    </div>
+    <sc-for list="{{routes}}" as="r" hint-placeholder-count="2">
+      <div style="display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+        <span style="width: 90px; height: 24px; display: flex; align-items: center; padding: 0 8px; border: 1px solid #C9C9C4; border-radius: 4px">{{r.src}} ▾</span>
+        <span style="color: #5E5E58">→</span>
+        <span style="width: 180px; height: 24px; display: flex; align-items: center; padding: 0 8px; border: 1px solid #C9C9C4; border-radius: 4px">{{r.dst}} ▾</span>
+        <span style="flex-grow: 1; height: 6px; border-radius: 3px; background: #E4E4E0; position: relative; display: block"><span style="position: absolute; left: 50%; top: 0; height: 6px; width: {{r.width}}; background: {{r.color}}; border-radius: 3px; display: block"></span></span>
+        <span style="width: 44px; text-align: right; color: {{r.color}}">{{r.amount}}</span>
+        <button aria-label="Remove route" style="width: 24px; height: 24px; border: 1px solid #C9C9C4; border-radius: 4px; background: #fff">×</button>
+      </div>
+    </sc-for>
+  </section>
+  <!-- Keyboard -->
+  <section style="grid-column: span 12; background: #FFFFFF; border: 1px solid #C9C9C4; border-radius: 8px; padding: 8px 10px 10px; display: flex; gap: 10px; align-items: stretch">
+    <div style="width: 70px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px">
+      <span style="font-weight: 600; font-size: 11px; letter-spacing: 0.08em">KEYS</span>
+      <div style="display: flex; gap: 6px; flex-grow: 1">
+        <span aria-label="Pitch wheel" style="flex: 1; border: 1px solid #8A8A84; border-radius: 4px; display: block"></span>
+        <span aria-label="Mod wheel" style="flex: 1; border: 1px solid #8A8A84; border-radius: 4px; display: block"></span>
+      </div>
+    </div>
+    <div style="flex-grow: 1; min-width: 0; display: flex; height: 76px">
+      <sc-for list="{{keys}}" as="w" hint-placeholder-count="35">
+        <div style="flex: 1; position: relative; border: 1px solid #8A8A84; margin-left: -1px; background: #FFFFFF">
+          <sc-if value="{{w.black}}" hint-placeholder-val="{{false}}">
+            <div style="position: absolute; right: -30%; top: -1px; width: 60%; height: 46px; background: #3A3A36; z-index: 1"></div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</main>
+
+
+</div>
+
+<footer style="height: 26px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #FFFFFF; border-top: 1px solid #C9C9C4; font-size: 10.5px; color: #5E5E58">
+  <span>Chat off: no AI provider is called. Knobs, presets, History and MCP work as before.</span>
+  <span style="margin-left: auto">Instance #1</span>
+  <span>MCP off</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const changedSet = ['osc1.unison_voices','osc1.unison_detune','filter.cutoff_hz','filter.resonance','env1.attack_ms','env1.release_ms','lfo1.rate_hz'];
+    const showChanges = false;
+    const k = (id, label, value, n) => {
+      const ch = showChanges && changedSet.indexOf(id) >= 0;
+      return { label, value, deg: Math.round(-135 + 270 * n), ring: ch ? '#2459D6' : '#8A8A84', fill: ch ? '#E8EEFB' : '#FFFFFF', vcolor: ch ? '#2459D6' : '#1E1E1C' };
+    };
+    const osc = (p, name, wt, semi, voices, det, ch2) => ({ name, span: 6, toggle: true, select: true, selectValue: 'wavetable: ' + wt, knobs: [
+      k(p + '.wt_pos', 'WT pos', p === 'osc1' ? '0.00' : '0.35', p === 'osc1' ? 0 : 0.35),
+      k(p + '.level', 'Level', p === 'osc1' ? '0.70' : '0.45', p === 'osc1' ? 0.7 : 0.45),
+      k(p + '.semitones', 'Semi', semi, p === 'osc1' ? 0.5 : 0.33),
+      k(p + '.fine', 'Fine', p === 'osc1' ? '0 ct' : '+7 ct', p === 'osc1' ? 0.5 : 0.54),
+      k(p + '.unison_voices', 'Voices', voices, p === 'osc1' ? 0.4 : 0),
+      k(p + '.unison_detune', 'Detune', det, p === 'osc1' ? 0.32 : 0.2),
+      k(p + '.stereo_spread', 'Spread', '0.80', 0.8)
+    ] });
+    const sections = [
+      osc('osc1', 'OSC 1', 'saw', '0 st', '7', '32 ct'),
+      osc('osc2', 'OSC 2', 'basic_shapes', '−12 st', '1', '20 ct'),
+      { name: 'FILTER', span: 4, toggle: true, select: true, selectValue: 'lp24', knobs: [k('filter.cutoff_hz', 'Cutoff', '1.2 kHz', 0.62), k('filter.resonance', 'Res', '0.30', 0.3)] },
+      { name: 'ENV 1 · AMP', span: 4, knobs: [k('env1.attack_ms', 'Attack', '420 ms', 0.58), k('env1.decay_ms', 'Decay', '600 ms', 0.5), k('env1.sustain', 'Sustain', '0.80', 0.8), k('env1.release_ms', 'Release', '1.8 s', 0.6)] },
+      { name: 'ENV 2 · MOD', span: 4, knobs: [k('env2.attack_ms', 'Attack', '5 ms', 0.2), k('env2.decay_ms', 'Decay', '400 ms', 0.45), k('env2.sustain', 'Sustain', '0.00', 0), k('env2.release_ms', 'Release', '300 ms', 0.4)] },
+      { name: 'LFO 1', span: 2, select: true, selectValue: 'sine', knobs: [k('lfo1.rate_hz', 'Rate', '0.30 Hz', 0.38)] },
+      { name: 'LFO 2', span: 2, select: true, selectValue: 'tri', knobs: [k('lfo2.rate_hz', 'Rate', '1.00 Hz', 0.5)] },
+      { name: 'FX', span: 6, knobs: [k('fx.drive', 'Drive', '0.00', 0), k('fx.drive_mix', 'Drv mix', '1.00', 1), k('fx.delay_ms', 'Delay', '375 ms', 0.75), k('fx.delay_feedback', 'Feedback', '0.35', 0.37), k('fx.delay_mix', 'Dly mix', '0.20', 0.2)] },
+      { name: 'MASTER', span: 2, knobs: [k('master.volume_db', 'Volume', '−6 dB', 0.82)] }
+    ];
+    const routes = [
+      { src: 'lfo1', dst: 'filter.cutoff_hz', amount: '+0.35', width: '17.5%', color: showChanges ? '#2459D6' : '#1E1E1C' },
+      { src: 'env2', dst: 'osc2.wt_pos', amount: '+0.50', width: '25%', color: '#1E1E1C' }
+    ];
+    const diff = [
+      { id: 'osc1.wavetable', from: 'basic_shapes', to: 'saw' },
+      { id: 'osc1.unison_voices', from: '1', to: '7' },
+      { id: 'osc1.unison_detune', from: '20 ct', to: '32 ct' },
+      { id: 'filter.cutoff_hz', from: '8000', to: '1200' },
+      { id: 'filter.resonance', from: '0.20', to: '0.30' },
+      { id: 'env1.attack_ms', from: '5', to: '420' },
+      { id: 'env1.release_ms', from: '200', to: '1800' },
+      { id: 'lfo1.rate_hz', from: '1.00', to: '0.30' },
+      { id: 'route lfo1 → filter.cutoff_hz', from: 'none', to: '+0.35' }
+    ];
+    const keys = []; for (let i = 0; i < 35; i++) { const m = i % 7; keys.push({ black: (m !== 2 && m !== 6) && i !== 34 }); }
+    return { sections, routes, diff, keys };
+  }
+}
+</script>
+</body>
+</html>
