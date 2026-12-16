@@ -66,16 +66,12 @@ def test_centroid_of_a_pure_tone(freq):
     assert analyze(stereo(tone(freq)), hold_s=HOLD, sr=SR)["centroid_hz"] == pytest.approx(freq, rel=0.03)
 
 
-# Known bug, kept visible: for pure low tones the biased autocorrelation is still highest at its
-# shortest lag (2 kHz), so pitch reads 2000 Hz. It hits sub basses and sine leads (golden
-# prompts 5 and 13). Fix it when the ears are ported (EAR-01), then drop the xfail marks.
-LOW_PITCH_BUG = pytest.mark.xfail(strict=True, reason="pure low tones read 2000 Hz (autocorrelation edge)")
-
-
-@pytest.mark.parametrize("freq", [pytest.param(55, marks=LOW_PITCH_BUG), pytest.param(130.8, marks=LOW_PITCH_BUG),
-                                  220, 880])
-def test_pitch_of_a_pure_tone(freq):
-    assert analyze(stereo(tone(freq)), hold_s=HOLD, sr=SR)["pitch_hz"] == pytest.approx(freq, rel=0.01)
+@pytest.mark.parametrize("sr", [44100, 48000])
+@pytest.mark.parametrize("freq", [41.2, 55, 65.4, 130.8, 220, 880, 1760])
+def test_pitch_of_a_pure_tone(freq, sr):
+    t = np.arange(2 * sr) / sr
+    s = np.sin(2 * np.pi * freq * t)
+    assert analyze(np.stack([s, s]), hold_s=HOLD, sr=sr)["pitch_hz"] == pytest.approx(freq, rel=0.01)
 
 
 @pytest.mark.parametrize("rate", [0.5, 2.0, 6.0])

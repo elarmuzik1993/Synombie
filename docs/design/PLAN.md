@@ -49,7 +49,7 @@ Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo wo
 - [ ] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
 - [ ] Plain error messages for each failure (CHT-05)
 - [ ] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
-- [ ] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases and fixing low-tone pitch (EAR-01 to EAR-04)
+- [ ] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
 - [ ] Keys in the OS keychain (NFR-06)
 - [ ] History of every result; load any entry (LIB-01, LIB-02)
 - [ ] Save to library with prompt, model, measurements, auto-tags and preview (LIB-03, LIB-04)

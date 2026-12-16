@@ -123,7 +123,7 @@
  "pitch_check": {
   "note": 48,
   "expected_hz": 130.8,
-  "measured_hz": 130.9
+  "measured_hz": 130.8
  },
  "example_summary": "warm (centroid 1069 Hz), fast attack (27 ms), wide (side/mid 0.462), strong brightness movement at ~2.0 Hz, release ~125 ms",
  "render_analyze_ms_1s_note_16_voices": {
