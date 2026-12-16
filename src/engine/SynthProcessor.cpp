@@ -82,7 +82,7 @@ void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, int start, 
     voices.process (channels.data(), numChannels, numSamples);
 }
 
-void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
 {
     juce::ScopedNoDenormals noDenormals;
 

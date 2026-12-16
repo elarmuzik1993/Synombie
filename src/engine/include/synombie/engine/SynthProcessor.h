@@ -28,7 +28,8 @@ public:
 
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
-    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override;
+    /** The audio thread (AUDIO-THREAD.md): never allocates, locks, waits or throws. */
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept override;
     using juce::AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }
@@ -57,6 +58,7 @@ private:
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
+    static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
     dsp::SineVoices voices;
     dsp::Gain volume;
 

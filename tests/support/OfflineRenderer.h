@@ -35,7 +35,8 @@ struct RenderResult
 {
     juce::AudioBuffer<float> output;
 
-    /** Heap allocations made inside processBlock(); a real-time-safe processor makes none. */
+    /** Heap allocations and frees made inside processBlock(); a real-time-safe processor makes
+        none (AUDIO-THREAD.md R01, R90). */
     std::size_t allocationsInProcessBlock = 0;
 };
 

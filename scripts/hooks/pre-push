@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The pre-push check (AGENTS.md, "Never bypass the pre-push check"). Installed by
+# .agents/bootstrap.sh, or by hand: git config core.hooksPath scripts/hooks
+# Fast on purpose (seconds): branch name, format, module boundaries, target-based CMake and the
+# pure modules' unit tests. bash scripts/verify.sh stays the definition of done.
+set -u
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+failed=0
+
+# Branch names (AGENTS.md, "Branches"): <type>/<work>, or a bot's own branch. Pushes to main
+# carry only a hand-off of .agents/STATE.md, which the rules allow.
+while read -r _ _ remote_ref _; do
+    branch=${remote_ref#refs/heads/}
+    case $remote_ref in refs/heads/*) ;; *) continue ;; esac
+    if ! printf '%s\n' "$branch" | grep -qE '^(main|(feat|fix|refactor|perf|docs|test|build|ci|chore)/[a-z0-9][a-z0-9.-]*|dependabot/.+)$'; then
+        echo "pre-push: branch '$branch' is not <type>/<work> (AGENTS.md, Branches); rename it: git branch -m <type>/<work>"
+        failed=1
+    fi
+done
+
+bash "$root/scripts/format.sh" --check >/dev/null 2>&1
+case $? in
+    0 | 3) ;;
+    *) echo "pre-push: unformatted code; run bash scripts/format.sh"; failed=1 ;;
+esac
+bash "$root/scripts/check-boundaries.sh" || failed=1
+bash "$root/scripts/check-cmake.sh" >/dev/null || { bash "$root/scripts/check-cmake.sh"; failed=1; }
+bash "$root/scripts/verify.sh" --quick || failed=1
+
+[ "$failed" = 0 ] || echo "pre-push: refused. Fix the above; never push with --no-verify."
+exit "$failed"

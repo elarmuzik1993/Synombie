@@ -2,7 +2,8 @@
 # The one verification command for this repo. The same checks run locally, in cloud sessions
 # and (spread over jobs and platforms) in .github/workflows/ci.yml.
 #
-#   bash scripts/verify.sh           format check, module boundary and CMake checks, configure,
+#   bash scripts/verify.sh           format check, module boundary and CMake checks (and their
+#                                    self-test of planted violations), configure,
 #                                    build, all tests (C++ and the Python reference), pluginval
 #                                    on the VST3
 #   bash scripts/verify.sh --quick   SessionStart subset: rebuild and run the pure modules' unit
@@ -59,6 +60,7 @@ esac
 # Like the format check, a failure here fails verify but still lets the build and tests run.
 step "boundaries" bash "$root/scripts/check-boundaries.sh"
 step "cmake targets" bash "$root/scripts/check-cmake.sh"
+step "rule checks self-test" bash "$root/scripts/test-checks.sh"
 misplaced=$failed
 failed=0
 step "configure" cmake --preset release
