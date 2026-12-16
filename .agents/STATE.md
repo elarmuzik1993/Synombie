@@ -44,10 +44,12 @@ _Updated 2026-12-16_
    (`tests/fixtures/synth_notes_48k.wav`).
 3. M1 engine port follows AUDIO-THREAD.md: port Model 51 X's `LockFreeHandOver.h` (GPL-3.0,
    list in `NOTICE`), build band-limited copies with each wavetable (R24, TDD updated).
-4. First M1 module (`schema`, then `patch`): scaffold it by ARCHITECTURE.md's steps, and pick and
+4. M1 includes pitch bend and the sustain pedal (RDD ENG-10, ENG-11; AUDIO-THREAD.md R32),
+   added to the Python prototype too, so ENG-08 covers them.
+5. First M1 module (`schema`, then `patch`): scaffold it by ARCHITECTURE.md's steps, and pick and
    pin the one JSON library every module shares (`cmake/Dependencies.cmake`; nlohmann/json is
    the candidate). Then move `master.volume_db` from `engine/Parameters.h` into `schema`.
-5. Rest of M0 (`docs/ROADMAP.md`): knob page from the schema, OpenRouter and Ollama calls,
+6. Rest of M0 (`docs/ROADMAP.md`): knob page from the schema, OpenRouter and Ollama calls,
    MCP spike with Claude Code, host matrix.
 
 ## Decisions
@@ -63,8 +65,6 @@ _Updated 2026-12-16_
 - The prototype renders at 44.1 kHz; the plugin and the C++ tests run at 48 kHz, so the ears
   accuracy tests cover both rates.
 - Not yet tested: CHT-03 and NFR-08 (no chat or network code yet), Intel Macs and Ubuntu 22.04.
-- Pitch bend and the sustain pedal (CC 64) have no requirement in the RDD; AUDIO-THREAD.md R32
-  says how they would work. Decide whether M1 needs them.
 - The rule checks read text: they do not follow calls out of `processBlock` or tell `prepare()`
   from `process()` in `dsp`. RealtimeSanitizer (R91, M1) closes that.
 - `src/engine/include/synombie/engine/Parameters.h` holds the one parameter id until `schema`

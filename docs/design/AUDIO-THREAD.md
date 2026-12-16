@@ -136,9 +136,11 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R31. Any block size.** From 1 sample to more than the host declared: a longer block is
   rendered in prepared-size chunks, never by growing a buffer (tested from 1 to 4,096).
 - **R32. Sample-accurate MIDI.** The block is split at every event: note on and off, velocity,
-  mod wheel (CC 1, a mod source, ENG-05), all notes off and all sound off. Pitch bend and the
-  sustain pedal (CC 64) are not in the RDD yet; when they are, they take the same path (pitch
-  bend smoothed like a knob, R13; a sustained note-off held in the voice, never in a list).
+  mod wheel (CC 1, a mod source, ENG-05), pitch bend (ENG-10), the sustain pedal (CC 64,
+  ENG-11), all notes off and all sound off. Pitch bend is a target smoothed like a knob (R13)
+  and applied per voice in `dsp`; a note-off under the pedal sets a flag in its voice, never an
+  entry in a list, and the pedal lifting releases every flagged voice. All notes off and
+  `reset()` clear the pedal too.
 - **R33. Fixed voice pool.** A note with every voice busy steals one (oldest released first, then
   oldest held). The stolen voice fades out over 5 ms on its own slot while the new note fades in
   on a spare one, so the pool has twice `maxVoices` slots and a steal never cuts a voice
