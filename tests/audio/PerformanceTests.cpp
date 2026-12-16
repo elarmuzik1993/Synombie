@@ -1,0 +1,62 @@
+// CPU budget (NFR-03): one instance with every voice sounding must render in under 10% of one
+// core at 48 kHz, 128 frames. The binding measurement is the profile on the reference Apple M1
+// Mac (PLAN.md, M1); this test runs everywhere so a slowdown shows up in verify.sh first.
+// The budget is enforced only in optimised builds without sanitizers; other builds just report.
+#include "support/OfflineRenderer.h"
+#include "synombie/dsp/SineVoices.h"
+#include "synombie/engine/SynthProcessor.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <cstdio>
+
+using synombie::dsp::SineVoices;
+using synombie::engine::SynthProcessor;
+using namespace synombie::test;
+
+namespace
+{
+constexpr double sampleRate = 48000.0;
+constexpr double seconds = 10.0;
+constexpr double cpuBudget = 0.10; // fraction of one core (NFR-03)
+
+#if defined(NDEBUG) && ! defined(SYNOMBIE_SANITIZED)
+constexpr bool enforceBudget = true;
+#else
+constexpr bool enforceBudget = false;
+#endif
+} // namespace
+
+TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][performance]")
+{
+    SynthProcessor p;
+
+    RenderSettings settings;
+    settings.sampleRate = sampleRate;
+    settings.blockSizes = { 128 };
+    for (int v = 0; v < SineVoices::maxVoices; ++v)
+        settings.midi.push_back ({ v, juce::MidiMessage::noteOn (1, 36 + 5 * v, 0.8f) });
+
+    const auto numSamples = static_cast<int> (sampleRate * seconds);
+    const auto input = silence (numSamples);
+
+    // Best of three: the least disturbed run is the closest to the processor's own cost.
+    double best = 1.0e9;
+    for (int run = 0; run < 3; ++run)
+    {
+        const auto start = std::chrono::steady_clock::now();
+        const auto result = renderOffline (p, input, settings);
+        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+        REQUIRE (result.allocationsInProcessBlock == 0);
+        best = std::min (best, elapsed.count());
+    }
+
+    const auto cpu = best / seconds;
+    std::printf ("cpu: %d voices, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
+                 SineVoices::maxVoices, 100.0 * cpu, 100.0 * cpuBudget,
+                 enforceBudget ? "" : ", not enforced in this build");
+
+    if constexpr (enforceBudget)
+        CHECK (cpu < cpuBudget);
+}

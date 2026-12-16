@@ -11,6 +11,7 @@
 // Checks: allocations inside the audio callback (must be 0), callback timing
 // vs the 128-frame @ 48 kHz deadline, per-sample smoothing bound, ordering /
 // no loss in the queue, and (with -fsanitize=thread / address) races & leaks.
+#define _USE_MATH_DEFINES  // M_PI on MSVC
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -27,6 +28,22 @@
 // ------------------------------------------------ allocation tripwire
 static thread_local bool g_inAudio = false;
 static std::atomic<long> g_audioAllocs{0};
+#if defined(__SANITIZE_THREAD__)
+#define RT_TSAN 1
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define RT_TSAN 1
+#endif
+#endif
+#if RT_TSAN
+// TSan's runtime owns operator new: count through its allocator hook instead (sees malloc too).
+#include <sanitizer/allocator_interface.h>
+static void onMalloc(const volatile void*, std::size_t) {
+    if (g_inAudio) g_audioAllocs.fetch_add(1, std::memory_order_relaxed);
+}
+static void onFree(const volatile void*) {}
+static const int g_hooks = __sanitizer_install_malloc_and_free_hooks(onMalloc, onFree);
+#else
 void* operator new(std::size_t n) {
     if (g_inAudio) g_audioAllocs.fetch_add(1, std::memory_order_relaxed);
     if (void* p = std::malloc(n ? n : 1)) return p;
@@ -34,6 +51,7 @@ void* operator new(std::size_t n) {
 }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+#endif
 
 // ------------------------------------------------ SPSC queue
 template <typename T, size_t N>

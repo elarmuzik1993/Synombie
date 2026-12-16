@@ -88,8 +88,20 @@ def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: 
     seg = mono[int(0.4 * sr): int(0.4 * sr) + 4096]
     ac = np.correlate(seg, seg, "full")[len(seg) - 1:]
     lo, hi = int(sr / 2000), int(sr / 40)
-    lag = lo + int(np.argmax(ac[lo:hi]))
-    pitch = float(sr / lag) if ac[lag] > 0.3 * ac[0] else None
+    # Search only past the first dip below zero: before it the autocorrelation is still falling
+    # from its lag-0 peak, so for a low tone the shortest lag in range would always win.
+    below = np.where(ac[1:hi] < 0)[0]
+    pitch = None
+    if len(below):
+        start = max(lo, 1 + int(below[0]))
+        lag = start + int(np.argmax(ac[start:hi]))
+        # Biased autocorrelation shrinks with lag; undo that before the voicing check.
+        if ac[lag] * len(seg) / (len(seg) - lag) > 0.3 * ac[0]:
+            # Parabolic interpolation between lags: whole-sample lags alone are 1% coarse at 1.7 kHz.
+            y0, y1, y2 = ac[lag - 1], ac[lag], ac[lag + 1]
+            curve = y0 - 2 * y1 + y2
+            frac = 0.5 * (y0 - y2) / curve if curve < 0 else 0.0
+            pitch = float(sr / (lag + frac))
 
     feats = {
         "peak_dbfs": round(float(_db(peak)), 1),

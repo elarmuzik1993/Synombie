@@ -2,8 +2,8 @@
 # The one verification command for this repo. The same checks run locally, in cloud sessions
 # and (spread over jobs and platforms) in .github/workflows/ci.yml.
 #
-#   bash scripts/verify.sh           format check, configure, build, all tests, pluginval on
-#                                    the VST3
+#   bash scripts/verify.sh           format check, configure, build, all tests (C++ and the
+#                                    Python reference), pluginval on the VST3
 #   bash scripts/verify.sh --quick   SessionStart subset: rebuild and run the pure DSP unit
 #                                    tests in an existing build/release/; no network, silent
 #                                    when clean
@@ -57,6 +57,22 @@ esac
 step "configure" cmake --preset release
 [ "$failed" = 0 ] && step "build" cmake --build --preset release
 [ "$failed" = 0 ] && step "tests" ctest --preset release
+# The Python reference prototype: the behaviour the C++ ports must match (docs/design/TEST-PLAN.md).
+# Its virtual environment lives in reference/.venv (git-ignored), made on the first run.
+reference_tests() {
+    local venv="$root/reference/.venv"
+    if [ ! -x "$venv/bin/python" ] || ! cmp -s "$root/reference/requirements.txt" "$venv/requirements.txt"; then
+        python3 -m venv "$venv" &&
+            "$venv/bin/pip" install -q -r "$root/reference/requirements.txt" &&
+            cp "$root/reference/requirements.txt" "$venv/requirements.txt" || return 1
+    fi
+    (cd "$root/reference" && "$venv/bin/python" -m pytest -q)
+}
+if command -v python3 >/dev/null 2>&1; then
+    step "reference tests" reference_tests
+else
+    echo "SKIP  reference tests (no python3; CI runs them)"
+fi
 # The build writes the plugin's path to plugin-info.env (src/plugin/CMakeLists.txt).
 vst3=$(sed -n 's/^PLUGIN_VST3=//p' "$build/plugin-info.env" 2>/dev/null)
 [ "$failed" = 0 ] && step "pluginval VST3" bash "$root/scripts/pluginval.sh" "$vst3"

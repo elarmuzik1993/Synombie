@@ -37,7 +37,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
 | `docs/` | `design/` (RDD, TDD, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
-| `reference/` | Python prototype and its 52 tests (`.venv/bin/python -m pytest -q` after installing `requirements.txt`) |
+| `reference/` | Python prototype and its tests (`verify.sh` runs them in `reference/.venv`, made on first use) |
 
 ## Commands
 

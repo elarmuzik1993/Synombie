@@ -17,10 +17,15 @@ target_sources(synombie_engine_tests PRIVATE
     support/OfflineRenderer.cpp
     support/WavFile.cpp
     integration/ProcessorTests.cpp
+    audio/PerformanceTests.cpp
     audio/RenderRegressionTests.cpp)
 target_include_directories(synombie_engine_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(synombie_engine_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+if(SYNOMBIE_SANITIZERS)
+    # Sanitized builds are slow by design: the CPU budget test reports but does not enforce.
+    target_compile_definitions(synombie_engine_tests PRIVATE SYNOMBIE_SANITIZED)
+endif()
 target_link_libraries(synombie_engine_tests PRIVATE
     synombie::engine
     juce::juce_audio_formats
@@ -29,3 +34,13 @@ target_link_libraries(synombie_engine_tests PRIVATE
     Catch2::Catch2WithMain)
 synombie_set_juce_warnings(synombie_engine_tests)
 catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: ")
+
+# Real-time handoff stress test from the reference prototype (NFR-01, NFR-02): 10 s with the audio
+# thread paced at 128 frames, 48 kHz, while another thread hammers parameters and swaps
+# structures. Fails on any allocation in the audio callback, a structure out of order or a full
+# garbage queue; under the asan and tsan presets it also fails on any race or memory error.
+find_package(Threads REQUIRED)
+add_executable(synombie_rt_stress "${PROJECT_SOURCE_DIR}/reference/rt/rt_handoff.cpp")
+target_compile_features(synombie_rt_stress PRIVATE cxx_std_17)
+target_link_libraries(synombie_rt_stress PRIVATE Threads::Threads)
+add_test(NAME "stress: real-time handoff, 10 s paced" COMMAND synombie_rt_stress paced 10)

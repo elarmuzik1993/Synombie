@@ -6,17 +6,20 @@ _Design document, last exported 2026-12-15. Requirement IDs are defined in [RDD.
 
 Engineering correctness is checked automatically on every commit; sound quality is checked by ear, blind, at the end of M4. Requirement IDs refer to the RDD.
 
+"Every commit" means `bash scripts/verify.sh` on the machine that made the commit: it runs the C++ suites, the Python reference tests, the real-time stress test and pluginval on Linux, macOS or Windows. CI starts by hand (AGENTS.md) and runs the same checks on all three platforms plus the sanitizer builds; run it at each phase gate and before merging anything that changes the build, a pin or platform code.
+
 | Level | What it checks | Where it runs | When |
 | --- | --- | --- | --- |
-| Unit | Schema, patch model, tools, adapters, wavetable sandbox, analysis | CI on macOS, Windows and Linux | Every commit |
-| Reference match | C++ engine and analysis against the Python prototype | CI | Every commit from M1 |
-| Real-time | Handoff stress test, allocation tripwire, ThreadSanitizer, AddressSanitizer, UBSan | CI (Linux or macOS runner) | Every commit from M1 |
-| Plugin validation | pluginval on VST3 and AU | CI | Every commit from M0 |
+| Unit | Schema, patch model, tools, adapters, wavetable sandbox, analysis | verify.sh; CI on macOS, Windows and Linux | Every commit |
+| Reference match | C++ engine and analysis against the Python prototype | verify.sh; CI | Every commit from M1 |
+| Real-time | Handoff stress test, allocation tripwire, ThreadSanitizer, AddressSanitizer, UBSan | Stress test and tripwire in verify.sh; sanitizers in CI (Linux) or by hand (`asan`, `tsan` presets) | Every commit from M0 |
+| Plugin validation | pluginval on VST3 and AU | verify.sh (VST3); CI (VST3 everywhere, AU and auval on macOS) | Every commit from M0 |
+| Performance | CPU per instance against NFR-03 | verify.sh (any machine, catches slowdowns); profile on the M1 Mac (binding) | Every commit; profile at M1 and M4 |
 | Host | Manual run through the host matrix | Boris's machines | End of M0, M2 and M3 |
 | Live provider | One real tool-using turn per provider preset and agent | Boris's machines, real keys | End of M0, M2 and M3 |
 | Evaluation | 20 golden prompts on every chosen model, blind listening | Boris's machine | M4 |
 
-Test code lives next to the plugin source and uses Catch2. The Python prototype's 52 tests are the starting list: each one gets a C++ counterpart as its component is ported.
+Test code lives next to the plugin source and uses Catch2. The Python prototype's tests are the starting list: each one gets a C++ counterpart as its component is ported.
 
 ## Automated tests
 
@@ -34,8 +37,13 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | engine | ENG-01 to ENG-07 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample |
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
 | ears | EAR-01 to EAR-03 | Cutoff, attack and LFO sweeps; 5 ms attack with filter LFO reads under 20 ms; under 1 s per call |
+| ears accuracy | EAR-01, golden-prompt targets | Each measure on synthetic signals with a known answer: linear attack within 5% of 90% of its length; release to −40 dB within 5%; pure-tone centroid within 3%; pitch within 1% from 41 Hz to 1.76 kHz; AM rate within 10%; width ratio within 1%. Python version in `reference/tests/test_ears_accuracy.py`, pitch from 41 Hz to 1.76 kHz at 44.1 and 48 kHz; the C++ port must pass the same cases |
 | wavescript | WT-01, WT-02 | 6 valid scripts render normalised; 11 hostile scripts rejected |
-| realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations and deadline misses; sanitizers clean |
+| realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Today: the prototype's `rt_handoff.cpp` as ctest `stress:`, until the engine's own handoff replaces it |
+| performance | NFR-03 | Every voice sounding, 128 frames at 48 kHz, best of three 10 s renders under 10% of one core in optimised builds; reported, not enforced, under sanitizers. Today: `tests/audio/PerformanceTests.cpp` on the M0 sine voices; grows with the engine to 8 voices with 7-voice unison |
+| responsiveness | CHT-03 | A scripted provider that takes 5 s per reply runs a full turn while a timer on the message thread records its gaps: no gap over 50 ms, and no network call on the audio or message thread |
+| network | NFR-08 | Every HTTP request goes through one client; a test turn with each provider preset records the hosts contacted: only the configured base URL, and nothing with MCP off. Checked again by a network capture in host check 4 |
+| platforms | NFR-09 | CI builds and tests on macOS, Windows and Linux. Not yet covered: Intel Macs (needs the universal build, with `lipo -archs` in CI) and Ubuntu 22.04 (its CMake 3.22 is older than the 3.25 the presets need, so the job must install CMake first) |
 | library | LIB-02 to LIB-04 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere |
 | logging | EVL-01, NFR-06 | Every field present; no key patterns in presets, projects or logs |
 
@@ -57,7 +65,7 @@ Six hosts, each run at the end of M0, M2 and M3 (HST-01 to HST-04). Every host r
 1. Plugin scans and opens; knob page shows every parameter.
 2. Plays MIDI with no clicks; CPU within NFR-03.
 3. Save and reopen the DAW project: patch identical (HST-03).
-4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed).
+4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed). A network capture during the turn shows only the chosen provider (NFR-08).
 5. MCP switched on: Claude Code connects and turns a knob.
 6. Four instances: chat and MCP edits stay in their own instance (HST-04).
 7. Close the plugin during a chat turn: no crash, no hang.

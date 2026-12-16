@@ -18,6 +18,8 @@ result here as a dated line.
   - [ ] MCP spike: pick the library, serve set_params on 127.0.0.1 (MCP-01, PO-03)
   - [ ] Claude Code turns one knob (MCP-05)
   - [ ] Host matrix first pass (HST-02)
+  - [x] Test coverage: reference tests and real-time stress test in `verify.sh`, `tsan` preset and CI job,
+        CPU budget test (NFR-03), ears accuracy tests, test-plan rows for CHT-03, NFR-08 and NFR-09
 - [ ] **M1 · Engine port**: schema, patch model, engine, real-time handoff, presets
 - [ ] **M2 · Built-in chat and ears**: chat panel, adapters, agent loop, diff card, History, library
 - [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
@@ -26,7 +28,6 @@ result here as a dated line.
 ## Before any build leaves the M1 Mac
 
 - Universal macOS binary (`arm64;x86_64`, menu below): the RDD requires Intel Macs too (NFR-09)
-- Fix the `tsan` preset (menu below): the RDD requires ThreadSanitizer-clean builds (NFR-02)
 
 ## Menu: built when a plugin needs it
 
@@ -37,9 +38,6 @@ the repo's rules: pinned, run through the presets, a CI job once added.
 **Real-time and threads**
 - Threading tests: automation and state save/restore from the message thread while another
   thread renders; editor open/close during render
-- TSan job (Ubuntu Clang) with a reviewed `tsan.supp`, each entry with a reason; first solve
-  the allocation counter's `operator new` colliding with TSan's runtime. Note: ubuntu-24.04
-  runners need `sysctl vm.mmap_rnd_bits=28`
 - RealtimeSanitizer job (Clang 20+, `-fsanitize=realtime`), with `processBlock` and the DSP
   `process()` marked `[[clang::nonblocking]]`: catches locks, syscalls and allocations the
   allocation counter cannot see (aligned new, malloc, mutexes)

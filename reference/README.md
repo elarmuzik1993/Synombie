@@ -16,8 +16,8 @@ reference and a test bed, not plugin code. The plugin itself is C++/JUCE (see pl
 | `synthproto/providers.py` | Anthropic Messages + OpenAI Chat Completions adapters (pure, no network), basic-schema mode, text tool-call fallback |
 | `synthproto/agent.py` | Agent loop with step / tool-call / time budgets; leaves the transaction open for Accept / Reject |
 | `synthproto/mcp_server.py` | MCP server over the same registry (Python MCP SDK low-level Server) |
-| `rt/rt_handoff.cpp` | C++17 real-time handoff test: atomics + smoothing, SPSC pointer swap, garbage returned off the audio thread, allocation tripwire |
-| `tests/` | 52 pytest tests (patch/tools, wavescript sandbox, ears, agent + providers + MCP) |
+| `rt/rt_handoff.cpp` | C++17 real-time handoff test: atomics + smoothing, SPSC pointer swap, garbage returned off the audio thread, allocation tripwire. Also built and run by the main build's ctest (`stress:`), in every preset including `asan` and `tsan` |
+| `tests/` | 81 pytest tests (patch/tools, wavescript sandbox, ears and their accuracy on known signals, agent + providers + MCP) |
 | `experiments/` | Sweeps and metrics that produce `results/*.json` |
 | `results/` | Measured results quoted in the plan |
 
@@ -25,7 +25,7 @@ reference and a test bed, not plugin code. The plugin itself is C++/JUCE (see pl
 
 ```bash
 pip install numpy scipy pytest mcp     # Python 3.11+
-python -m pytest -q                     # 52 tests
+python -m pytest -q                     # 81 tests
 python experiments/ears.py              # writes results/ears.json
 python experiments/llm_metrics.py       # writes results/llm_metrics.json
 
