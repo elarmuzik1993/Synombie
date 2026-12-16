@@ -53,9 +53,8 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
     }
 
     const auto cpu = best / seconds;
-    std::printf ("cpu: %d voices, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
-                 SineVoices::maxVoices, 100.0 * cpu, 100.0 * cpuBudget,
-                 enforceBudget ? "" : ", not enforced in this build");
+    std::printf ("cpu: %d voices, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n", SineVoices::maxVoices,
+                 100.0 * cpu, 100.0 * cpuBudget, enforceBudget ? "" : ", not enforced in this build");
 
     if constexpr (enforceBudget)
         CHECK (cpu < cpuBudget);
