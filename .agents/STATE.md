@@ -7,7 +7,7 @@ _Updated 2026-12-15_
   template. Design in `docs/design/` (RDD, TDD, test plan, plan, runbook); progress in
   `docs/ROADMAP.md`. Milestone M0 (shell and spikes) is in progress.
 - The plugin is an instrument: MIDI in, no input bus, Standalone + VST3 (+ AU on macOS),
-  identity in `cmake/PluginIdentity.cmake` (code Synb, manufacturer Mnlt, bundle
+  identity in `cmake/PluginIdentity.cmake` (code Synb, manufacturer Mbds, bundle
   com.monolitbeatz.synombie). Sound: `dsp::SineVoices` (8 sine voices, 5 ms fades) through
   `dsp::Gain` as master volume; the only parameter is `master.volume_db` (schema id).
 - `NEEDS_CURL` on the plugin and engine tests, so JUCE's URL classes work over HTTPS on Linux.
@@ -26,8 +26,8 @@ _Updated 2026-12-15_
 - Open source under AGPLv3 (RDD PO-06). GPLv3 code from other synths may be reused, listed in
   `NOTICE`.
 - Parameter ids follow the TDD schema (dotted, unit suffix); `master.volume_db` is the first.
-- Manufacturer code Mnlt and plugin code Synb were chosen for M0; change them only before the
-  first public build (they are saved state in hosts).
+- Manufacturer code Mbds (the same as Sledge Distortion, so hosts list both under Monolit
+  Beatz) and plugin code Synb; change them only before the first public build (hosts save them).
 - Platforms: macOS, Windows and Linux; reference machine for timing: Apple M1 Mac.
 
 ## Known issues

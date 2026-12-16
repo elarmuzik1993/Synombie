@@ -9,5 +9,5 @@ set(SYNOMBIE_PLUGIN_PRODUCT_NAME      "SYNOMBIE")   # the name hosts show
 set(SYNOMBIE_PLUGIN_VERSION           0.1.0)
 set(SYNOMBIE_PLUGIN_COMPANY_NAME      "Monolit Beatz")
 set(SYNOMBIE_PLUGIN_BUNDLE_ID         com.monolitbeatz.synombie)
-set(SYNOMBIE_PLUGIN_MANUFACTURER_CODE Mnlt)   # 4 characters, first one upper case; same for all your plugins
+set(SYNOMBIE_PLUGIN_MANUFACTURER_CODE Mbds)   # 4 characters, first one upper case; same for all your plugins
 set(SYNOMBIE_PLUGIN_CODE              Synb)   # 4 characters, exactly one upper case; unique per plugin

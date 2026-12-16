@@ -7,7 +7,7 @@ result here as a dated line.
 ## MVP (about 9 to 14 weeks, estimate)
 
 - [ ] **M0 · Shell and spikes** (in progress)
-  - [x] Repository from the workshop template, renamed to SYNOMBIE (code Synb, manufacturer Mnlt)
+  - [x] Repository from the workshop template, renamed to SYNOMBIE (code Synb, manufacturer Mbds)
   - [x] Instrument: MIDI in, no input bus, Standalone, VST3 and AU; M0 sine test tone
   - [x] HTTPS on Linux through libcurl (`NEEDS_CURL`)
   - [x] Python reference prototype in `reference/`, with a CI job
