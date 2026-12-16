@@ -15,7 +15,7 @@
 ## Project
 SYNOMBIE: an open-source (AGPLv3) wavetable synth where sounds are found by describing them in a
 chat box, on Windows, Ubuntu and macOS (Standalone, VST3, AU). The design lives in
-`docs/design/`: requirements with IDs (`RDD.md`), architecture (`TDD.md`), tests and evaluation
+`docs/design/`: requirements with IDs (`RDD.md`), architecture (`TDD.md`), audio thread rules (`AUDIO-THREAD.md`), tests and evaluation
 (`TEST-PLAN.md`), phases and tasks (`PLAN.md`) and the runbook (`RUNBOOK.md`). `reference/` is
 the Python prototype the C++ ports must match.
 "Working" means: every platform builds, the same Catch2 suite passes everywhere, pluginval passes
@@ -36,7 +36,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
-| `docs/` | `design/` (RDD, TDD, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
+| `docs/` | `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
 | `reference/` | Python prototype and its tests (`verify.sh` runs them in `reference/.venv`, made on first use) |
 
 ## Commands
@@ -76,8 +76,12 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   `scripts/install-linux-deps.sh`. `scripts/update-pins.sh` reads and moves all but the last two
   (Actions are Dependabot's). Dependencies are fetched by `git clone` of a tag, never tarballs
   (cloud sessions are refused codeload archives).
-- **Audio thread**: `processBlock` never allocates, locks, logs or throws. The offline renderer
-  counts allocations in every render; keep `allocationsInProcessBlock == 0` checks in new tests.
+- **Audio thread** (`processBlock`, every `dsp` `process()`): never allocates or frees, locks,
+  waits, does I/O, logs, throws or calls the message thread. Knob values arrive as atomics read
+  once per block and smoothed in `dsp`; everything larger (mod routes, wavetables, presets) is
+  built whole off the audio thread, handed over lock-free, and freed by its producer. Keep
+  `allocationsInProcessBlock == 0` checks in new tests. The full rules (AT-01 to AT-45) and what
+  checks each: `docs/design/AUDIO-THREAD.md`; a new rule or exception goes there first.
 - **Parameter IDs** are saved state and host automation: never rename or renumber one.
 - **Plugin identity** lives only in `cmake/PluginIdentity.cmake`; the build writes what CI and
   `verify.sh` need to `build/<preset>/plugin-info.env`. Codes and bundle ID never change after

@@ -161,6 +161,8 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 
 **Structures** (mod routes, wavetables, voice layout): the message thread builds a new immutable object and pushes its pointer through a single-producer single-consumer queue. The audio thread swaps it in at the start of a block and pushes the old pointer into a garbage queue, which the message thread frees.
 
+**Rules:** the full audio thread rulebook, with an ID and a check for each rule, is [AUDIO-THREAD.md](AUDIO-THREAD.md).
+
 **Checks:** an allocation tripwire in debug builds aborts if the audio callback allocates. The handoff stress test and ThreadSanitizer, AddressSanitizer and UBSan run in CI (NFR-02).
 
 ## AI ears
