@@ -48,6 +48,7 @@ Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo wo
 - [ ] Both adapters with recorded fixtures; non-streaming tool steps; text tool-call fallback; basic schema level (PRV-01, PRV-03 to PRV-05)
 - [ ] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
 - [ ] Plain error messages for each failure (CHT-05)
+- [ ] Chat on/off toggle in the editor header, remembered in the user settings; off hides the panel and makes no provider calls (CHT-06)
 - [ ] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
 - [ ] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
 - [ ] Keys in the OS keychain (NFR-06)

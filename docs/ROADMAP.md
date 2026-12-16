@@ -27,7 +27,7 @@ result here as a dated line.
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96),
         never-list check script (R99); ears-while-playing in M2 (R97), four instances in M3 (R98)
-- [ ] **M2 · Built-in chat and ears**: chat panel, adapters, agent loop, diff card, History, library
+- [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
 - [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 

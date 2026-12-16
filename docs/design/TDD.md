@@ -26,7 +26,7 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | Audio engine | Oscillators, filter, envelopes, LFOs, mod matrix, FX | Audio | ENG-01 to ENG-08 |
 | Ears (analyser) | Offline engine copy that renders a test note and measures it | Worker | EAR-01 to EAR-04 |
 | Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04 |
-| UI | Knob page, chat panel, diff card, History, Connect panel | Message | CHT-01, MCP-05 |
+| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Connect panel | Message | CHT-01, CHT-06, MCP-05 |
 
 The Python prototype (now `reference/` in the repository) implements the same split; each C++ component is a port of its Python module and must pass the same tests. The code modules each component lives in, and which may use which: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -119,6 +119,8 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
 5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Cancel stops at the next step boundary.
 6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). The result goes to History either way (LIB-01).
+
+**Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`juce::PropertiesFile`, owned by `storage`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card and gives their space to the knob page; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
 
 Session history keeps prompts, final replies and diffs, but drops raw tool results older than the last turn, to keep tokens under NFR-05.
 
@@ -221,7 +223,7 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 **API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
 
-**Network (NFR-08):** the chat calls only the base URL of the chosen preset. No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
+**Network (NFR-08):** the chat calls only the base URL of the chosen preset, and nothing at all while it is switched off (CHT-06). No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
 
 **Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder.
 

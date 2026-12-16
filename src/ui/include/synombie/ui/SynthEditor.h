@@ -8,7 +8,8 @@ namespace synombie::ui
 {
 
 /** M0 editor: the master volume only. M0's next task replaces it with a knob page generated
-    from the parameter schema (RDD SCH-06); the chat panel follows in M2. */
+    from the parameter schema (RDD SCH-06); the chat panel and its on/off toggle (CHT-06)
+    follow in M2. */
 class SynthEditor : public juce::AudioProcessorEditor
 {
 public:

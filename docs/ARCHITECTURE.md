@@ -47,9 +47,9 @@ comma-separated list of modules in backticks, or `-` for none.
 | `providers` | pure | - | Provider adapters (PRV-01 to PRV-05): `buildRequest` and `parseResponse` for OpenAI Chat Completions and Anthropic Messages, the text tool-call fallback. No network | chat worker | `providers.py` |
 | `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IClock`, `ITurnLog`) | chat worker | `agent.py` |
 | `net` | juce | `tools`, `agent` | Everything on a socket: the HTTPS client behind `IHttpClient` (`juce::URL`), the local MCP server (MCP-01 to MCP-06, NFR-07) and its process-wide instance list | chat worker, MCP worker | `mcp_server.py` |
-| `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, the turn and session logs behind `ITurnLog`, API keys (NFR-06) | I/O worker | - |
+| `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, the turn and session logs behind `ITurnLog`, API keys (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker | - |
 | `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
-| `ui` | juce | `engine`, `schema` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, History, Connect panel. Shows state and passes actions on | message | - |
+| `ui` | juce | `engine`, `schema` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
 | `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor | - | - |
 <!-- modules:end -->
 

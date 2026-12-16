@@ -50,6 +50,10 @@ _Updated 2026-12-16_
 - Manufacturer code Mbds (the same as Sledge Distortion, so hosts list both under Monolit
   Beatz) and plugin code Synb; change them only before the first public build (hosts save them).
 - Platforms: macOS, Windows and Linux; reference machine for timing: Apple M1 Mac.
+- The chat is optional (RDD CHT-06): one toggle in the editor header turns it off and on, on by
+  default, kept as a user setting (`settings.json`, owned by `storage`), not in the patch or project.
+  Off hides the chat panel, makes no provider calls, and leaves knobs, library and MCP working.
+  Built with the chat panel in M2.
 
 ## Known issues
 - macOS builds are arm64 only; universal is needed before any build leaves the M1 Mac.
