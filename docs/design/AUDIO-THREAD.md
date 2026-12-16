@@ -190,7 +190,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 | R96 | Patch fuzz: random patches inside the schema's ranges, with every route, rendered; no NaN or infinite sample, block time inside the deadline | R35, R36 | M1 |
 | R97 | Ears-while-playing test: `render_and_analyze` on the analysis worker while the live engine renders; the live thread counts zero allocations and its output matches a render without the ears | R51, R60, R62 | M2, with the ears port |
 | R98 | Four instances on four threads, each edited through its own registry; each output matches its solo render | R62, R63 (HST-04) | M3, with MCP |
-| R99 | A never-list check script in `verify.sh`: refuses `DBG`, `Logger`, `std::mutex`, `CriticalSection`, `callAsync`, `triggerAsyncUpdate`, `juce::String`, `std::string`, `throw` and non-const statics in `src/dsp` and in `processBlock`, and a `processBlock` over 60 lines | R01 to R06, R39, R62 | To write, from Model 51 X's `check-boundaries.sh` |
+| R99 | A never-list check script in `verify.sh`: refuses `DBG`, `Logger`, `std::mutex`, `CriticalSection`, `callAsync`, `triggerAsyncUpdate`, `juce::String`, `std::string`, `throw` and non-const statics in `src/dsp` and in `processBlock`, and a `processBlock` over 60 lines | R01 to R06, R39, R62 | Partly built: `scripts/check-boundaries.sh` refuses JUCE, locks, I/O and `throw` in `src/dsp` and a `processBlock` over 60 lines; the rest in M1 |
 
 **Review.** Every change under `src/dsp` or `src/engine` is read against sections 2 to 5 before
 merge (RUNBOOK, "Real-time code review"). A new rule, or an exception to one, is written here

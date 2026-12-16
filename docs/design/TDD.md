@@ -28,7 +28,7 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04 |
 | UI | Knob page, chat panel, diff card, History, Connect panel | Message | CHT-01, MCP-05 |
 
-The Python prototype in synth-prototypes.zip implements the same split; each C++ component is a port of its Python module and must pass the same tests.
+The Python prototype (now `reference/` in the repository) implements the same split; each C++ component is a port of its Python module and must pass the same tests. The code modules each component lives in, and which may use which: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Parameter schema and preset format
 

@@ -1,10 +1,11 @@
 # Test executables. Catch2 and the test support code stay here: no production target links them.
 include(Catch)
 
-# Pure DSP unit tests: no JUCE, so they build and run in seconds (verify.sh --quick).
+# Unit tests of every pure module, one folder each (tests/unit/<module>/, docs/ARCHITECTURE.md):
+# no JUCE, so they build and run in seconds (verify.sh --quick). Link each module tested.
 add_executable(synombie_unit_tests
-    unit/GainTests.cpp
-    unit/SineVoicesTests.cpp)
+    unit/dsp/GainTests.cpp
+    unit/dsp/SineVoicesTests.cpp)
 target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp Catch2::Catch2WithMain)
 synombie_set_warnings(synombie_unit_tests)
 catch_discover_tests(synombie_unit_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "unit: ")

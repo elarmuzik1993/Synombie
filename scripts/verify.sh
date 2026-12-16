@@ -2,9 +2,10 @@
 # The one verification command for this repo. The same checks run locally, in cloud sessions
 # and (spread over jobs and platforms) in .github/workflows/ci.yml.
 #
-#   bash scripts/verify.sh           format check, configure, build, all tests (C++ and the
-#                                    Python reference), pluginval on the VST3
-#   bash scripts/verify.sh --quick   SessionStart subset: rebuild and run the pure DSP unit
+#   bash scripts/verify.sh           format check, module boundary and CMake checks, configure,
+#                                    build, all tests (C++ and the Python reference), pluginval
+#                                    on the VST3
+#   bash scripts/verify.sh --quick   SessionStart subset: rebuild and run the pure modules' unit
 #                                    tests in an existing build/release/; no network, silent
 #                                    when clean
 #
@@ -22,9 +23,9 @@ if [ "${1:-}" = --quick ]; then
         exit 0
     fi
     out=$(cd "$root" && cmake --build --preset release --target synombie_unit_tests 2>&1) \
-        || { printf 'verify --quick: DSP unit tests failed to build:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
+        || { printf 'verify --quick: unit tests failed to build:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
     out=$(cd "$root" && ctest --preset release -R '^unit: ' 2>&1) \
-        || { printf 'verify --quick: DSP unit tests failed:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
+        || { printf 'verify --quick: unit tests failed:\n%s\n' "$(printf '%s\n' "$out" | tail -n 20)"; exit 1; }
     exit 0
 fi
 
@@ -54,6 +55,12 @@ case $? in
     3) echo "SKIP  format (no clang-format $(sed -n 's/^MAJOR=//p' "$root/scripts/format.sh"); CI checks it)" ;;
     *) echo "FAIL  format"; bash "$root/scripts/format.sh" --check | sed 's/^/      /'; unformatted=1 ;;
 esac
+# Module boundaries and target-based CMake (docs/ARCHITECTURE.md): no build needed.
+# Like the format check, a failure here fails verify but still lets the build and tests run.
+step "boundaries" bash "$root/scripts/check-boundaries.sh"
+step "cmake targets" bash "$root/scripts/check-cmake.sh"
+misplaced=$failed
+failed=0
 step "configure" cmake --preset release
 [ "$failed" = 0 ] && step "build" cmake --build --preset release
 [ "$failed" = 0 ] && step "tests" ctest --preset release
@@ -78,5 +85,6 @@ vst3=$(sed -n 's/^PLUGIN_VST3=//p' "$build/plugin-info.env" 2>/dev/null)
 [ "$failed" = 0 ] && step "pluginval VST3" bash "$root/scripts/pluginval.sh" "$vst3"
 
 [ "$unformatted" = 0 ] || failed=1
+[ "$misplaced" = 0 ] || failed=1
 [ "$failed" = 0 ] && echo "verify: all checks passed" || echo "verify: FAILED"
 exit "$failed"

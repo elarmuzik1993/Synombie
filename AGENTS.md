@@ -25,18 +25,19 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 ## Layout
 | Path | What |
 |---|---|
+| `src/<module>/` | One module each, `synombie_<module>`; what each owns, which may use which, and the planned ones (schema, patch, render, ears, tools, providers, agent, net, storage, wavescript): `docs/ARCHITECTURE.md` |
 | `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
-| `src/engine/` | `synombie_engine`: the headless `AudioProcessor`, parameters, state |
+| `src/engine/` | `synombie_engine`: one instance, headless: the `AudioProcessor`, parameters, state; the composition root |
 | `src/ui/` | `synombie_ui`: the editor |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
-| `tests/unit/` | DSP tests, no JUCE (`synombie_unit_tests`) |
+| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/` |
 | `tests/integration/`, `tests/audio/` | processor and offline-render regression tests (`synombie_engine_tests`) |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
-| `scripts/` | `verify.sh`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
-| `docs/` | `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
+| `scripts/` | `verify.sh`, `check-boundaries.sh` (module table), `check-cmake.sh` (target-based CMake), `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
+| `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
 | `reference/` | Python prototype and its tests (`verify.sh` runs them in `reference/.venv`, made on first use) |
 
 ## Commands
@@ -56,8 +57,17 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | Pins with newer releases | `bash scripts/update-pins.sh --outdated` · move one: `--apply <pin>` |
 
 ## Conventions
-- **Dependency direction**: dsp → engine → ui → plugin. Never the reverse; `dsp` never includes
-  JUCE. Test tools (Catch2, test support) are linked only from `tests/`.
+- **Modules** (`docs/ARCHITECTURE.md`, the home of these rules): one job per module, logic
+  written once. Pure modules (`dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `providers`,
+  `agent`, `wavescript`) never include JUCE, threads or files; JUCE only in `net`, `storage`,
+  `engine`, `ui`, `plugin`. A module uses only what its row's *May use* lists
+  (`scripts/check-boundaries.sh`, in `verify.sh`); a new module gets its row first and is
+  created with its first class and test, never empty. Collaborators across threads, the JUCE line
+  or a test seam meet at `I<Name>.h` contracts owned by the module that needs them; only `engine`
+  and `src/plugin` build concretes. Parameter ids and ranges live only in `schema`, patch rules
+  only in `patch`, the patch-to-sound mapping only in `render`. Test tools stay in `tests/`.
+- **Target-based CMake**: no directory-wide flags, includes or links; every `target_*` call has
+  `PUBLIC`, `PRIVATE` or `INTERFACE` (`scripts/check-cmake.sh`; `cmake/Sanitizers.cmake` exempt).
 - **CI is manual, for rare important occasions**: it costs minutes, so it never runs on push or
   PR. `bash scripts/verify.sh` is the everyday check. Run CI by hand (Actions → CI → Run
   workflow, or ask) only: before sharing or releasing a binary; after a dependency or pin bump
@@ -90,7 +100,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 - JUCE-dependent libraries are CMake `INTERFACE` targets: JUCE compiles once per binary.
 - **Warnings are errors** in our own files (`cmake/CompilerWarnings.cmake`), never in JUCE's.
   New targets call `synombie_set_warnings` (no JUCE) or `synombie_set_juce_warnings`; new
-  JUCE-dependent layers register their sources with `synombie_add_own_sources`.
+  JUCE-dependent modules register their sources with `synombie_add_own_sources`.
 - **LTO** is off (`SYNOMBIE_LTO`): fast links, better caching. A plugin turns it on for the builds
   it ships and runs pluginval on them.
 - Style is JUCE's, enforced by `.clang-format`: run `bash scripts/format.sh` before committing.
