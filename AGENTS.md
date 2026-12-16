@@ -80,8 +80,8 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   waits, does I/O, logs, throws or calls the message thread. Knob values arrive as atomics read
   once per block and smoothed in `dsp`; everything larger (mod routes, wavetables, presets) is
   built whole off the audio thread, handed over lock-free, and freed by its producer. Keep
-  `allocationsInProcessBlock == 0` checks in new tests. The full rules (AT-01 to AT-45) and what
-  checks each: `docs/design/AUDIO-THREAD.md`; a new rule or exception goes there first.
+  `allocationsInProcessBlock == 0` checks in new tests. The full rules (R01 to R99: threads, never
+  list, knobs, structures, block, ears and instances) and what checks each: `docs/design/AUDIO-THREAD.md`; a new rule or exception goes there first.
 - **Parameter IDs** are saved state and host automation: never rename or renumber one.
 - **Plugin identity** lives only in `cmake/PluginIdentity.cmake`; the build writes what CI and
   `verify.sh` need to `build/<preset>/plugin-info.env`. Codes and bundle ID never change after

@@ -10,9 +10,11 @@ _Updated 2026-12-16_
   identity in `cmake/PluginIdentity.cmake` (code Synb, manufacturer Mbds, bundle
   com.monolitbeatz.synombie). Sound: `dsp::SineVoices` (8 sine voices, 5 ms fades) through
   `dsp::Gain` as master volume; the only parameter is `master.volume_db` (schema id).
-- Audio thread rules: `docs/design/AUDIO-THREAD.md` (AT-01 to AT-45, adapted from Model 51 X):
-  never list, knob atomics plus whole structures handed over lock-free and freed by their
-  producer, block rules, and the check for each. AT-40, AT-42 (C++), AT-44, AT-45 are for M1.
+- Audio thread rules: `docs/design/AUDIO-THREAD.md` (R01 to R99, pattern from Model 51 X): the
+  threads, never list, knob atomics (host automation may arrive on the audio thread), the two
+  structures (`ModRoutes`, `Wavetable`) handed over lock-free and freed by the patch model,
+  click-free Reject and stepped parameters, ears on their own engine, no statics across
+  instances, and the check for each. R91, R92 (C++), R94 to R96 and R99 are for M1.
 - `NEEDS_CURL` on the plugin and engine tests, so JUCE's URL classes work over HTTPS on Linux.
 - `reference/`: the Python prototype (81 tests, pinned in `requirements.txt`); `verify.sh` runs them
   in `reference/.venv`, CI job `reference` too. Its `rt/rt_handoff.cpp` is ctest `stress:` (10 s).
@@ -28,7 +30,7 @@ _Updated 2026-12-16_
 2. Load the Standalone and VST3 on the M1 Mac and listen to the new reference render
    (`tests/fixtures/synth_notes_48k.wav`).
 3. M1 engine port follows AUDIO-THREAD.md: port Model 51 X's `LockFreeHandOver.h` (GPL-3.0,
-   list in `NOTICE`), and move per-note band-limiting into the wavetable structure (open point).
+   list in `NOTICE`), build band-limited copies with each wavetable (R24, TDD updated).
 4. Rest of M0 (`docs/ROADMAP.md`): knob page from the schema, OpenRouter and Ollama calls,
    MCP spike with Claude Code, host matrix.
 

@@ -12,7 +12,7 @@ result here as a dated line.
   - [x] HTTPS on Linux through libcurl (`NEEDS_CURL`)
   - [x] Python reference prototype in `reference/`, with a CI job
   - [x] Design documents in `docs/design/`; AGPLv3 licence
-  - [x] Audio thread rules (`docs/design/AUDIO-THREAD.md`, AT-01 to AT-45), adapted from Model 51 X
+  - [x] Audio thread rules (`docs/design/AUDIO-THREAD.md`), adapted from Model 51 X
   - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
   - [ ] Knob page generated from the parameter schema (SCH-06)
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03)
@@ -22,8 +22,9 @@ result here as a dated line.
   - [x] Test coverage: reference tests and real-time stress test in `verify.sh`, `tsan` preset and CI job,
         CPU budget test (NFR-03), ears accuracy tests, test-plan rows for CHT-03, NFR-08 and NFR-09
 - [ ] **M1 · Engine port**: schema, patch model, engine, real-time handoff, presets
-  - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (AT-40), C++
-        hand-over stress test (AT-42), mid-render swap tests (AT-44), never-list check script (AT-45)
+  - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
+        hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96),
+        never-list check script (R99); ears-while-playing in M2 (R97), four instances in M3 (R98)
 - [ ] **M2 · Built-in chat and ears**: chat panel, adapters, agent loop, diff card, History, library
 - [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
