@@ -11,7 +11,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
-#include <cstdlib>
 
 using synombie::engine::SynthProcessor;
 namespace params = synombie::engine::params;
@@ -58,7 +57,8 @@ TEST_CASE ("regression: chord and automation render matches the reference", "[au
     const auto reference = juce::File (SYNOMBIE_FIXTURE_DIR).getChildFile ("synth_notes_48k.wav");
     const auto rendered = renderReferenceScenario();
 
-    if (std::getenv ("SYNOMBIE_UPDATE_FIXTURES") != nullptr)
+    // JUCE's getter, not std::getenv: MSVC deprecates getenv (C4996), an error under /WX.
+    if (juce::SystemStats::getEnvironmentVariable ("SYNOMBIE_UPDATE_FIXTURES", {}).isNotEmpty())
     {
         REQUIRE (writeWav (reference, rendered, sampleRate));
         WARN ("Reference rewritten: " << reference.getFullPathName());
