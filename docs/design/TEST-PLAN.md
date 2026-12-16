@@ -32,7 +32,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | patch | PAT-01 to PAT-06 | Unknown id with suggestions; clamp report; all-or-nothing batch; one undo per turn; Reject restores bytes; manual move survives Reject |
 | tools | MCP-01, MCP-02, PRV-04 | Same 7 tools in chat and MCP; same instructions text; basic-schema coercion |
 | adapters | PRV-01, PRV-03, PRV-05, CHT-05 | Recorded fixtures for both wire formats; stream off on tool steps; text tool call recovered; each HTTP error mapped |
-| agent | CHT-02, CHT-04, LIB-01 | Scripted model that loops stops at each budget; follow-up edits the current patch; every turn lands in History |
+| agent | CHT-02, CHT-04, CHT-06, LIB-01 | Scripted model that loops stops at each budget; follow-up edits the current patch; every turn lands in History; chat off refuses prompts, and switching off mid-turn cancels it and restores the patch bytes |
 | mcp | MCP-03, MCP-04, MCP-06, NFR-07 | Two instances addressed separately; MCP edit undoable; port closed by default; no token, web Origin or non-local request refused |
 | engine | ENG-01 to ENG-07, ENG-10, ENG-11 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample; full bend within 1 cent, bend step under 0.01 semitone per sample; sustain hold, release and replay |
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
@@ -42,7 +42,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Today: the prototype's `rt_handoff.cpp` as ctest `stress:`, until the engine's own handoff replaces it |
 | performance | NFR-03 | Every voice sounding, 128 frames at 48 kHz, best of three 10 s renders under 10% of one core in optimised builds; reported, not enforced, under sanitizers. Today: `tests/audio/PerformanceTests.cpp` on the M0 sine voices; grows with the engine to 8 voices with 7-voice unison |
 | responsiveness | CHT-03 | A scripted provider that takes 5 s per reply runs a full turn while a timer on the message thread records its gaps: no gap over 50 ms, and no network call on the audio or message thread |
-| network | NFR-08 | Every HTTP request goes through one client; a test turn with each provider preset records the hosts contacted: only the configured base URL, and nothing with MCP off. Checked again by a network capture in host check 4 |
+| network | NFR-08 | Every HTTP request goes through one client; a test turn with each provider preset records the hosts contacted: only the configured base URL, nothing with MCP off, and no provider request with chat off (CHT-06). Checked again by a network capture in host check 4 |
 | platforms | NFR-09 | CI builds and tests on macOS, Windows and Linux. Not yet covered: Intel Macs (needs the universal build, with `lipo -archs` in CI) and Ubuntu 22.04 (its CMake 3.22 is older than the 3.25 the presets need, so the job must install CMake first) |
 | library | LIB-02 to LIB-04 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere |
 | logging | EVL-01, NFR-06 | Every field present; no key patterns in presets, projects or logs |
@@ -65,7 +65,7 @@ Six hosts, each run at the end of M0, M2 and M3 (HST-01 to HST-04). Every host r
 1. Plugin scans and opens; knob page shows every parameter.
 2. Plays MIDI with no clicks; CPU within NFR-03.
 3. Save and reopen the DAW project: patch identical (HST-03).
-4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed). A network capture during the turn shows only the chosen provider (NFR-08).
+4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed). A network capture during the turn shows only the chosen provider (NFR-08). Then switch chat off: the panel goes, the knob page fills the editor, a capture while playing and editing shows no provider traffic, and reopening the host keeps it off (CHT-06).
 5. MCP switched on: Claude Code connects and turns a knob.
 6. Four instances: chat and MCP edits stay in their own instance (HST-04).
 7. Close the plugin during a chat turn: no crash, no hang.

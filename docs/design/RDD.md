@@ -6,7 +6,7 @@ _Design document, last exported 2026-12-15. Requirement IDs are defined in [RDD.
 
 SYNOMBIE is a wavetable synth plugin where you find a sound by describing it in a chat box instead of scrolling presets. The MVP exists to answer one question: do the AI-made sounds beat scrolling often enough to justify building the product?
 
-**Positioning:** "Stop scrolling. Start describing." The chat sits where the preset browser usually is, and every AI change shows on the knobs and can be undone.
+**Positioning:** "Stop scrolling. Start describing." The chat sits where the preset browser usually is, and every AI change shows on the knobs and can be undone. The chat is optional: one switch turns it off, and SYNOMBIE is then a plain synth with knobs and presets.
 
 | User | Need | Phase |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ The MVP is a working plugin for one tester on his own machines; it is for judgin
 | --- | --- | --- |
 | Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: more oscillators, filters, FX and mod sources |
 | Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
-| Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
+| Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo; one switch turns it off | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
 | AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |
 | Agents | Local MCP endpoint for Claude Code, Codex and Antigravity | Hidden or off by default |
 | Library | Automatic History, one-click save with prompt, model, measurements, tags and preview | Search by words and by sound, continue from a preset, share packs |
@@ -37,7 +37,7 @@ Out of scope for both phases: generating whole songs or MIDI, audio-to-preset ma
 
 ## MVP functional requirements
 
-There are 55 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
+There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
 
 ### Plugin and hosting (HST)
 
@@ -94,6 +94,7 @@ There are 55 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | CHT-03 | Network calls never run on the audio or message thread; the UI stays responsive | No UI stall over 50 ms during a turn |
 | CHT-04 | The chat keeps context within the session so "darker" refines the last sound | Follow-up prompt edits the current patch, not a new one |
 | CHT-05 | Errors (no network, bad key, rate limit, timeout) show a plain message and leave the patch unchanged | Fault-injection tests for each error |
+| CHT-06 | Chat can be switched off and on with one toggle always visible in the editor; it is on by default and the choice is remembered across instances and sessions. With chat off the chat panel and diff card are hidden, the knob page fills the editor, no provider is called, and the synth, knobs, History, library and MCP work as before. Switching off during a turn cancels it and restores the patch | Switch off: panel gone, knob page full size, no provider request in a network capture while playing and editing; restart the host: still off; switch off mid-turn: patch as before the turn; switch on: panel back |
 
 ### AI providers (PRV)
 
