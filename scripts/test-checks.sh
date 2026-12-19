@@ -46,7 +46,9 @@ into_process_block() {
     cases=$((cases + 1))
     fresh
     local f="$work/repo/src/engine/SynthProcessor.cpp"
-    awk -v code="$2" '{ print } /::processBlock[[:space:]]*\(/ { want = 1 } want && /^\{/ { print code; want = 0 }' \
+    # The code goes through the environment, not -v: BSD awk (macOS) refuses a newline in a -v
+    # value, and every awk unescapes one.
+    code="$2" awk '{ print } /::processBlock[[:space:]]*\(/ { want = 1 } want && /^\{/ { print ENVIRON["code"]; want = 0 }' \
         "$f" >"$f.new" && mv "$f.new" "$f"
     if checks_pass; then
         echo "FAIL  not caught: $1 (processBlock)"
