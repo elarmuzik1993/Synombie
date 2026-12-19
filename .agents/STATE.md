@@ -18,7 +18,7 @@ _Updated 2026-12-19_
   asan, tsan, macOS with `auval`, format and boundaries, reference) on 2026-12-19.
 
 ## Next
-1. Run CI by hand on the value-text branch (it adds sources to CMake) before merging.
+1. Run CI by hand on `main` (the value text added sources to CMake): its cache seeds branches.
 2. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
 3. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
    host matrix.
