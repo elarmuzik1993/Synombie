@@ -14,13 +14,12 @@ _Updated 2026-12-19_
   `127.0.0.1:47800/mcp`, off until Start in the editor's MCP strip; `engine::McpTools` serves
   set_params. Claude Code and Antigravity each turned `master.volume_db` from a headless prompt.
 - Modules: `docs/ARCHITECTURE.md`. Audio thread rules: `docs/design/AUDIO-THREAD.md`.
-- Windows 11 (MSVC Build Tools 2026, `vcvars64` shell) is a dev machine: build, ctest, pluginval
-  and the checks run there; reference tests in a venv (Known issues).
+- Windows 11 (MSVC Build Tools 2026, `vcvars64`) is a dev machine: build, ctest, pluginval, checks.
 
 ## Next
 1. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
 2. Chat models: Claude (Anthropic Messages adapter, PRV-01) and Gemini (OpenAI endpoint) presets.
-3. Rest of M0: host matrix (HST-02), one green CI run. M1: `patch` module.
+3. Rest of M0: host matrix (HST-02); tick ROADMAP's CI item (green on all 3 OSes). M1: `patch`.
 4. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend and sustain (ENG-10, ENG-11), in the
    prototype too.
@@ -37,9 +36,10 @@ _Updated 2026-12-19_
 ## Known issues
 - `verify.sh` on Windows: the reference step looks for `.venv/bin/python` and, in a `vcvars64`
   shell, `python3` is the Store stub. Run `python -m pytest` from `reference/` in a venv.
-- `scripts/test-checks.sh` takes about 35 min on Windows (45 cases, 45 s per boundary check).
+- `scripts/test-checks.sh` takes about 35 min on Windows (55 cases, 45 s per boundary check).
 - macOS builds are arm64 only; universal is needed before any build leaves the M1 Mac.
-- The rule checks read text: they do not follow calls out of `processBlock`. RealtimeSanitizer
-  (R91, M1) closes that.
+- The rule checks read text, not calls out of `processBlock`; RealtimeSanitizer (R91, M1) will.
+- Kit check: AGENTS.md keeps the kit's old Rules section, and sessions load 13.7 KB of a 9 KB
+  budget; `/workflow:kit` fixes both.
 - `docs/design/` is exported from the working documents; edit there and re-export, or edit
   here and say so in the commit.
