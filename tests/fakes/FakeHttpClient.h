@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -32,7 +33,7 @@ public:
         const auto until = std::chrono::steady_clock::now() + delay;
         while (std::chrono::steady_clock::now() < until)
         {
-            if (cancelled.load())
+            if (cancelled->load())
                 return {};
             std::this_thread::sleep_for (std::chrono::milliseconds (5));
         }
@@ -40,7 +41,7 @@ public:
         return response;
     }
 
-    void cancel() override { cancelled = true; }
+    void cancel() override { cancelled->store (true); }
 
     std::vector<agent::HttpRequest> requests() const
     {
@@ -48,12 +49,15 @@ public:
         return sent;
     }
 
-    bool wasCancelled() const { return cancelled.load(); }
+    bool wasCancelled() const { return cancelled->load(); }
+
+    /** Whether cancel() ran, readable after the client is gone (its owner destroyed it). */
+    std::shared_ptr<const std::atomic<bool>> cancelledFlag() const { return cancelled; }
 
 private:
     agent::HttpResponse response;
     std::chrono::milliseconds delay;
-    std::atomic<bool> cancelled { false };
+    std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>> (false);
     mutable std::mutex mutex;
     std::vector<agent::HttpRequest> sent;
 };
