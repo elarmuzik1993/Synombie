@@ -79,7 +79,7 @@ TEST_CASE ("a failure arrives as one plain sentence", "[engine][providers]")
 TEST_CASE ("closing mid-call cancels it and drops the late reply", "[engine][providers]")
 {
     auto fake = std::make_unique<FakeHttpClient> (synombie::agent::HttpResponse { 200, okReply }, 30s);
-    auto* http = fake.get();
+    const auto wasCancelled = fake->cancelledFlag(); // the fake dies with `call`
     std::optional<Outcome> outcome;
 
     auto call = std::make_unique<ProviderCall> (std::move (fake));
@@ -90,7 +90,7 @@ TEST_CASE ("closing mid-call cancels it and drops the late reply", "[engine][pro
     call.reset(); // the editor or plugin closing: cancels the 30 s call and joins its thread
     CHECK (std::chrono::steady_clock::now() - closing < 1s);
 
-    CHECK (http->wasCancelled());
+    CHECK (wasCancelled->load());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
     CHECK_FALSE (outcome.has_value()); // the owner was gone, so `done` never ran
 }
