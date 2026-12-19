@@ -14,17 +14,16 @@ _Updated 2026-12-19_
   `docs/design/AUDIO-THREAD.md`; R99 and R100 are built, R91, R92, R94 to R96 are for M1.
 - Verified on Windows 11 (MSVC Build Tools 2026, from a `vcvars64` shell): build, 46 ctest
   tests, pluginval VST3, format, boundary and CMake checks, self-test (55 planted violations),
-  reference 81/81 (in a venv, see Known issues). CI green on all 7 jobs (Windows, Ubuntu GCC,
-  asan, tsan, macOS with `auval`, format and boundaries, reference) on 2026-12-19.
+  reference 81/81 (in a venv, see Known issues). CI on `main` green on all 7 jobs (Windows,
+  Ubuntu GCC, asan, tsan, macOS with `auval`, format and boundaries, reference), 2026-12-19.
 
 ## Next
-1. Run CI by hand on `main` (the value text added sources to CMake): its cache seeds branches.
-2. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
-3. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
+1. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
+2. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
    host matrix.
-4. M1: `patch` module, pinning the one shared JSON library in `cmake/Dependencies.cmake`
+3. M1: `patch` module, pinning the one shared JSON library in `cmake/Dependencies.cmake`
    (nlohmann/json is the candidate).
-5. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
+4. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend and sustain (ENG-10, ENG-11), in the
    prototype too.
 
