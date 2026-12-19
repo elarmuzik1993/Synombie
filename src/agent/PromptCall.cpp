@@ -1,5 +1,6 @@
 #include "synombie/agent/PromptCall.h"
 
+#include "synombie/providers/AnthropicMessages.h"
 #include "synombie/providers/OpenAiChat.h"
 
 #include <array>
@@ -39,6 +40,8 @@ PromptResult describe (const HttpRequest& sent, const HttpResponse& response, co
                         + detail);
     if (response.status == 429)
         return failure (name + " is rate limiting: wait a moment and try again." + detail);
+    if (response.status == 529)
+        return failure (name + " is overloaded: try again in a minute." + detail);
     if (response.status == 404)
         return failure (name + " does not know the model " + request.model + "." + detail);
 
@@ -59,17 +62,34 @@ PromptResult sendPrompt (IHttpClient& http, const PromptRequest& request)
         return failure ("Type a prompt first.");
 
     const std::array messages { providers::ChatMessage { "user", request.prompt } };
+    const bool anthropic = request.preset->wire == providers::Wire::anthropicMessages;
 
     HttpRequest post;
-    post.url = trimSlash (request.baseUrl) + std::string (providers::openAiChat::path);
     post.headers.emplace_back ("Content-Type", "application/json");
-    if (! request.apiKey.empty())
-        post.headers.emplace_back ("Authorization", "Bearer " + request.apiKey);
-    post.body = providers::openAiChat::buildRequest (request.model, messages);
     post.timeoutMs = request.preset->timeoutSeconds * 1000;
 
+    if (anthropic)
+    {
+        namespace wire = providers::anthropicMessages;
+        post.url = trimSlash (request.baseUrl) + std::string (wire::path);
+        if (! request.apiKey.empty())
+            post.headers.emplace_back ("x-api-key", request.apiKey);
+        post.headers.emplace_back ("anthropic-version", std::string (wire::version));
+        post.headers.emplace_back ("anthropic-beta", std::string (wire::fallbackBeta));
+        post.body = wire::buildRequest (request.model, messages);
+    }
+    else
+    {
+        namespace wire = providers::openAiChat;
+        post.url = trimSlash (request.baseUrl) + std::string (wire::path);
+        if (! request.apiKey.empty())
+            post.headers.emplace_back ("Authorization", "Bearer " + request.apiKey);
+        post.body = wire::buildRequest (request.model, messages);
+    }
+
     const auto response = http.post (post);
-    const auto reply = providers::openAiChat::parseResponse (response.body);
+    const auto reply = anthropic ? providers::anthropicMessages::parseResponse (response.body)
+                                 : providers::openAiChat::parseResponse (response.body);
 
     if (response.status >= 200 && response.status < 300 && ! response.timedOut && reply.ok)
         return { true, reply.text, {} };

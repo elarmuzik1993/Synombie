@@ -1,0 +1,10 @@
+{
+  "id": "msg_02fixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [],
+  "stop_reason": "refusal",
+  "stop_sequence": null,
+  "usage": { "input_tokens": 18, "output_tokens": 0 }
+}

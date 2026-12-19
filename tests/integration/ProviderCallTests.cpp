@@ -105,7 +105,9 @@ TEST_CASE ("an unknown preset sends nothing; choices list every preset", "[engin
     CHECK (http->requests().empty());
 
     const auto choices = ProviderCall::choices();
-    REQUIRE (choices.size() == 2);
+    REQUIRE (choices.size() == 4);
+    CHECK (choices[2].id == "claude");
+    CHECK (choices[3].keyVariable == "GEMINI_API_KEY");
     CHECK (choices[0].id == "openrouter");
     CHECK (choices[0].keyVariable == "OPENROUTER_API_KEY");
     CHECK (choices[1].id == "ollama");

@@ -89,7 +89,20 @@ TEST_CASE ("a reply that is not what the format promises is an error, never a cr
 
 TEST_CASE ("presets: OpenRouter needs a key, Ollama is local and needs none (PRV-02)", "[providers]")
 {
-    REQUIRE (presets().size() == 2);
+    REQUIRE (presets().size() == 4);
+
+    const auto* claude = findPreset ("claude");
+    REQUIRE (claude != nullptr);
+    CHECK (claude->wire == Wire::anthropicMessages);
+    CHECK (claude->baseUrl == "https://api.anthropic.com/v1");
+    CHECK (claude->defaultModel == "claude-opus-5-5");
+    CHECK (claude->keyVariable == "ANTHROPIC_API_KEY");
+
+    const auto* gemini = findPreset ("gemini");
+    REQUIRE (gemini != nullptr);
+    CHECK (gemini->wire == Wire::openAiChat); // Google's OpenAI-compatible endpoint
+    CHECK (gemini->baseUrl == "https://generativelanguage.googleapis.com/v1beta/openai");
+    CHECK (gemini->keyVariable == "GEMINI_API_KEY");
 
     const auto* openRouter = findPreset ("openrouter");
     REQUIRE (openRouter != nullptr);
