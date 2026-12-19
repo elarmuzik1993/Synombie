@@ -1,21 +1,23 @@
 #include "synombie/schema/Schema.h"
 
 #include <array>
-#include <charconv>
+#include <iomanip>
+#include <locale>
+#include <sstream>
 
 namespace synombie::schema
 {
 
 namespace
 {
-constexpr std::array<std::string_view, 7> wavetables { "basic_shapes", "sine", "saw",   "square",
+constexpr std::array<std::string_view, 7> wavetables { "basic_shapes", "sine",    "saw",   "square",
                                                        "pwm",          "formant", "custom" };
 constexpr std::array<std::string_view, 4> filterTypes { "lp12", "lp24", "hp12", "bp12" };
 constexpr std::array<std::string_view, 4> lfoShapes { "sine", "triangle", "saw", "square" };
 constexpr std::array<std::string_view, 5> sources { "env2", "lfo1", "lfo2", "velocity", "modwheel" };
 
-constexpr ParamSpec floating (std::string_view id, double def, double lo, double hi, std::string_view unit,
-                              Scale scale, std::string_view desc, bool mod = false)
+constexpr ParamSpec floating (std::string_view id, double def, double lo, double hi, std::string_view unit, Scale scale,
+                              std::string_view desc, bool mod = false)
 {
     return { id, Kind::floating, def, lo, hi, unit, scale, {}, desc, mod };
 }
@@ -34,8 +36,8 @@ constexpr ParamSpec boolean (std::string_view id, bool def, std::string_view des
 constexpr ParamSpec choice (std::string_view id, double defIndex, std::span<const std::string_view> options,
                             std::string_view desc)
 {
-    return { id,      Kind::choice, defIndex, 0.0, static_cast<double> (options.size() - 1), {}, Scale::linear,
-             options, desc,         false };
+    return { id, Kind::choice,  defIndex, 0.0,  static_cast<double> (options.size() - 1),
+             {}, Scale::linear, options,  desc, false };
 }
 
 constexpr auto lin = Scale::linear;
@@ -98,9 +100,12 @@ constexpr std::array table {
 
 void appendNumber (std::string& out, double value)
 {
-    char text[32] {};
-    const auto end = std::to_chars (text, text + sizeof (text), value, std::chars_format::general, 6).ptr;
-    out.append (text, end);   // printf's %g, as Python's f"{value:g}"
+    // A stream's default float format at precision 6 is printf's %g, as Python's f"{value:g}".
+    // (Floating-point std::to_chars would do, but needs macOS 13.3; the build targets 11.)
+    std::ostringstream text;
+    text.imbue (std::locale::classic());
+    text << std::setprecision (6) << value;
+    out += text.str();
 }
 } // namespace
 

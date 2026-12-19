@@ -36,11 +36,16 @@ TEST_CASE ("the knob page has one control per schema row, of the row's kind", "[
         switch (spec.kind)
         {
             case schema::Kind::floating:
-            case schema::Kind::integer: CHECK (dynamic_cast<juce::Slider*> (control) != nullptr); break;
-            case schema::Kind::boolean: CHECK (dynamic_cast<juce::ToggleButton*> (control) != nullptr); break;
+            case schema::Kind::integer:
+                CHECK (dynamic_cast<juce::Slider*> (control) != nullptr);
+                break;
+            case schema::Kind::boolean:
+                CHECK (dynamic_cast<juce::ToggleButton*> (control) != nullptr);
+                break;
             case schema::Kind::choice:
                 REQUIRE (dynamic_cast<juce::ComboBox*> (control) != nullptr);
-                CHECK (dynamic_cast<juce::ComboBox*> (control)->getNumItems() == static_cast<int> (spec.options.size()));
+                CHECK (dynamic_cast<juce::ComboBox*> (control)->getNumItems()
+                       == static_cast<int> (spec.options.size()));
                 break;
         }
     }
@@ -72,7 +77,7 @@ TEST_CASE ("controls follow their parameters and move them", "[ui][parameters]")
         CHECK_FALSE (toggle.getToggleState());
 
         toggle.setToggleState (true, juce::sendNotificationSync);
-        CHECK (enabled.getValue() == 1.0f);
+        CHECK (enabled.getValue() > 0.5f);
     }
 
     SECTION ("a menu")

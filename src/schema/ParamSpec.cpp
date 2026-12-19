@@ -23,10 +23,13 @@ double ParamSpec::snap (double value) const noexcept
 
     switch (kind)
     {
-        case Kind::floating: return clamped;
-        case Kind::boolean: return clamped >= 0.5 ? 1.0 : 0.0;
+        case Kind::floating:
+            return clamped;
+        case Kind::boolean:
+            return clamped >= 0.5 ? 1.0 : 0.0;
         case Kind::integer:
-        case Kind::choice: break;
+        case Kind::choice:
+            break;
     }
 
     // Halves to even, as the prototype's round() does: 8.5 voices is 8, not 9.

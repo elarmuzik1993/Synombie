@@ -27,7 +27,7 @@ enum class Scale
     enum (0..options - 1), so every kind maps to and from 0..1 the same way. */
 struct ParamSpec
 {
-    std::string_view id;   // dotted path, unit suffix when it has one (SCH-02); saved state
+    std::string_view id; // dotted path, unit suffix when it has one (SCH-02); saved state
     Kind kind = Kind::floating;
     double defaultValue = 0.0;
     double minimum = 0.0;

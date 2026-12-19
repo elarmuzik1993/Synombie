@@ -35,7 +35,7 @@ juce::String labelFor (const schema::ParamSpec& spec)
 
 int cellsFor (const schema::ParamSpec& spec)
 {
-    return spec.kind == schema::Kind::choice ? 2 : 1;   // a menu needs room for its option names
+    return spec.kind == schema::Kind::choice ? 2 : 1; // a menu needs room for its option names
 }
 } // namespace
 
@@ -57,8 +57,8 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
                 slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, cellWidth - 4, 16);
                 if (! spec.unit.empty())
                     slider->setTextValueSuffix (" " + toString (spec.unit));
-                c.slider = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramId,
-                                                                                                   *slider);
+                c.slider =
+                    std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramId, *slider);
                 c.widget = std::move (slider);
                 break;
             }
@@ -66,8 +66,8 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
             case schema::Kind::boolean:
             {
                 auto toggle = std::make_unique<juce::ToggleButton>();
-                c.button = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, paramId,
-                                                                                                   *toggle);
+                c.button =
+                    std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, paramId, *toggle);
                 c.widget = std::move (toggle);
                 break;
             }
@@ -78,15 +78,15 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
                 int itemId = 1;
                 for (const auto option : spec.options)
                     menu->addItem (toString (option), itemId++);
-                c.comboBox = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, paramId,
-                                                                                                       *menu);
+                c.comboBox =
+                    std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, paramId, *menu);
                 c.widget = std::move (menu);
                 break;
             }
         }
 
         c.widget->setComponentID (toString (spec.id));
-        c.widget->setTitle (toString (spec.id));   // accessibility
+        c.widget->setTitle (toString (spec.id)); // accessibility
         c.widget->setHelpText (toString (spec.description));
         if (auto* tooltipClient = dynamic_cast<juce::SettableTooltipClient*> (c.widget.get()))
             tooltipClient->setTooltip (toString (spec.description));
@@ -121,7 +121,7 @@ int KnobPage::layout (int width, bool apply)
         const auto boxWidth = cells * cellWidth + 2 * groupPadding;
         const auto boxHeight = groupHeader + cellHeight + groupPadding;
 
-        if (x > 0 && x + boxWidth > width)   // wrap to the next row
+        if (x > 0 && x + boxWidth > width) // wrap to the next row
         {
             x = 0;
             y += boxHeight + gap;
@@ -143,8 +143,8 @@ int KnobPage::layout (int width, bool apply)
                 if (c.spec->kind == schema::Kind::floating || c.spec->kind == schema::Kind::integer)
                     c.widget->setBounds (cell);
                 else
-                    c.widget->setBounds (cell.withSizeKeepingCentre (c.spec->kind == schema::Kind::choice ? w - 8 : 28,
-                                                                     24));
+                    c.widget->setBounds (
+                        cell.withSizeKeepingCentre (c.spec->kind == schema::Kind::choice ? w - 8 : 28, 24));
                 cellX += w;
             }
         }

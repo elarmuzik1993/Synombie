@@ -36,7 +36,7 @@ bool endsWith (std::string_view s, std::string_view suffix)
 }
 } // namespace
 
-TEST_CASE ("ids are unique and ranges valid", "[schema]")   // test_schema_ids_unique_and_ranges_valid
+TEST_CASE ("ids are unique and ranges valid", "[schema]") // test_schema_ids_unique_and_ranges_valid
 {
     std::set<std::string_view> ids;
 
@@ -59,7 +59,7 @@ TEST_CASE ("ids are unique and ranges valid", "[schema]")   // test_schema_ids_u
     }
 }
 
-TEST_CASE ("normalised values round-trip, log and linear", "[schema]")   // test_norm_roundtrip_log_and_linear
+TEST_CASE ("normalised values round-trip, log and linear", "[schema]") // test_norm_roundtrip_log_and_linear
 {
     for (const auto& p : parameters())
     {
@@ -78,10 +78,10 @@ TEST_CASE ("normalised mapping: log is geometric, steps are rounded, out of rang
 
     const auto& voices = *find ("osc1.unison_voices");
     CHECK (voices.fromNormalised (0.49) == std::round (1.0 + 0.49 * 15.0));
-    CHECK (voices.fromNormalised (0.5) == 8.0);   // 8.5 halves to even, as the prototype's round()
+    CHECK (voices.fromNormalised (0.5) == 8.0); // 8.5 halves to even, as the prototype's round()
 
     const auto& wavetable = *find ("osc1.wavetable");
-    CHECK (wavetable.fromNormalised (0.75) == 4.0);   // 4.5: pwm in the prototype
+    CHECK (wavetable.fromNormalised (0.75) == 4.0); // 4.5: pwm in the prototype
 
     const auto& type = *find ("filter.type");
     CHECK (type.fromNormalised (1.0) == 3.0);
@@ -133,7 +133,7 @@ TEST_CASE ("defaults match the prototype", "[schema][prototype]")
         const auto* p = find (id);
         REQUIRE (p != nullptr);
         CHECK (p->defaultValue == value);
-        CHECK (parameters()[rows].id == id);   // same order: the knob page and LLM schema follow it
+        CHECK (parameters()[rows].id == id); // same order: the knob page and LLM schema follow it
         ++rows;
     }
 
