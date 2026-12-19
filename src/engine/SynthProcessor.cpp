@@ -1,5 +1,6 @@
 #include "synombie/engine/SynthProcessor.h"
 
+#include "synombie/net/JuceHttpClient.h"
 #include "synombie/schema/Schema.h"
 
 #include <array>
@@ -20,7 +21,8 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std
 SynthProcessor::SynthProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "State", params::createLayout()),
-      volumeDb (rawParameter (state, schema::ids::masterVolumeDb))
+      volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
+      providerCall (std::make_unique<net::JuceHttpClient>())
 {
 }
 

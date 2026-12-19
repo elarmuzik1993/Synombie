@@ -6,6 +6,7 @@ Third-party components
 ----------------------
 JUCE (https://juce.com): used under AGPLv3. Fetched at configure time; not stored here.
 Catch2 (https://github.com/catchorg/Catch2): Boost Software License 1.0. Tests only.
+nlohmann/json (https://github.com/nlohmann/json): MIT. Fetched at configure time; not stored here.
 
 Borrowed code
 -------------

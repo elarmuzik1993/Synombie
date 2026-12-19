@@ -3,6 +3,7 @@
 #include "synombie/dsp/Gain.h"
 #include "synombie/dsp/SineVoices.h"
 #include "synombie/engine/Parameters.h"
+#include "synombie/engine/ProviderCall.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -52,6 +53,10 @@ public:
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
 
+    /** The M0 provider spike: one prompt to OpenRouter or Ollama, off the audio and message
+        threads (RDD PRV-02, CHT-03). Message thread. */
+    ProviderCall& getProviderCall() noexcept { return providerCall; }
+
 private:
     void handleMidi (const juce::MidiMessage& message) noexcept;
     void renderVoices (juce::AudioBuffer<float>& buffer, int start, int numSamples) noexcept;
@@ -61,6 +66,7 @@ private:
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
     dsp::SineVoices voices;
     dsp::Gain volume;
+    ProviderCall providerCall; // composition root: the concrete HTTPS client is built here
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthProcessor)
 };

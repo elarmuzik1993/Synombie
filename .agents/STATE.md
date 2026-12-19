@@ -5,25 +5,24 @@ _Updated 2026-12-19_
 ## Now
 - M0 (shell and spikes) in progress: done and left in `docs/ROADMAP.md`. Sound: 8 sine voices
   (`dsp::SineVoices`) through `dsp::Gain`; only `master.volume_db` changes it.
-- `schema` holds the prototype's 40 parameters, checked row by row against
-  `reference/synthproto/schema.py` through `tests/fixtures/schema/` (regenerate with its
-  `generate.py`). Host parameters and the editor's knob page are generated from it (SCH-01,
-  SCH-06); the editor grows with the page. Value text both ways (`8.00 kHz`, `2.1k`) is
-  `schema/ValueText.h`, used by hosts and the knob page alike.
-- Modules: `docs/ARCHITECTURE.md` (dsp, schema, engine, ui, plugin exist). Audio thread rules:
-  `docs/design/AUDIO-THREAD.md`; R99 and R100 are built, R91, R92, R94 to R96 are for M1.
-- Verified on Windows 11 (MSVC Build Tools 2026, from a `vcvars64` shell): build, 46 ctest
-  tests, pluginval VST3, format, boundary and CMake checks, self-test (55 planted violations),
-  reference 81/81 (in a venv, see Known issues). CI on `main` green on all 7 jobs (Windows,
-  Ubuntu GCC, asan, tsan, macOS with `auval`, format and boundaries, reference), 2026-12-19.
+- `schema`: the prototype's 40 parameters (checked against `schema.py` through
+  `tests/fixtures/schema/generate.py`) and value text (`8.00 kHz`, `2.1k`); host parameters and
+  the knob page are generated from it (SCH-01, SCH-06).
+- Provider spike (PRV-02, CHT-03): `providers` (presets, Chat Completions adapter), `agent`
+  (one prompt, one reply), `net` (`JuceHttpClient`), `engine::ProviderCall` (own thread, reply
+  on the message thread) and a test strip under the knobs. API key from `OPENROUTER_API_KEY`
+  for now. Ollama verified live, cold 55 s, warm 3 s; OpenRouter not yet (no key here).
+- Modules: `docs/ARCHITECTURE.md`. Audio thread rules: `docs/design/AUDIO-THREAD.md`.
+- Windows 11 (MSVC Build Tools 2026, `vcvars64` shell) is a dev machine: build, ctest, pluginval
+  and the checks run there; reference tests in a venv (Known issues).
 
 ## Next
 1. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
-2. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
-   host matrix.
-3. M1: `patch` module, pinning the one shared JSON library in `cmake/Dependencies.cmake`
-   (nlohmann/json is the candidate).
-4. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
+2. MCP spike (MCP-01, MCP-05): a local MCP server in `net` serving set_params; Claude Code and
+   Antigravity each connect and turn a knob. Pick the library first (PO-03).
+3. Chat models: Claude (Anthropic Messages adapter, PRV-01) and Gemini (OpenAI endpoint) presets.
+4. Rest of M0: host matrix (HST-02). M1: `patch` module.
+5. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend and sustain (ENG-10, ENG-11), in the
    prototype too.
 
@@ -32,6 +31,8 @@ _Updated 2026-12-19_
 - Host parameter names are the schema ids (`filter.cutoff_hz`) until the UI gets display names.
 - Integer and enum values round halves to even, as the prototype's `round()` does.
 - Host parameters carry no unit label: the schema's value text includes the unit.
+- The agents that must connect are Claude Code and Antigravity, over MCP first; then Claude and
+  Gemini as the chat's models (user, 2026-12-19).
 
 ## Known issues
 - `verify.sh` on Windows: the reference step looks for `.venv/bin/python` (Windows has

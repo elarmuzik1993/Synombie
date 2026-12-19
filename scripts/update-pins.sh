@@ -5,7 +5,7 @@
 #   bash scripts/update-pins.sh --outdated     the same, only pins with a newer release
 #   bash scripts/update-pins.sh --apply <pin>  rewrite that pin to its newest release
 #
-# Pins: every CPMAddPackage in cmake/Dependencies.cmake (by lower-case NAME: juce, catch2),
+# Pins: every CPMAddPackage in cmake/Dependencies.cmake (by lower-case NAME: juce, nlohmann_json, catch2),
 # cpm (the vendored cmake/CPM.cmake), pluginval (scripts/pluginval.sh, checksums recomputed) and
 # sccache (SCCACHE_VERSION in .github/workflows/ci.yml). GitHub Actions are Dependabot's
 # (.github/dependabot.yml). "Newest" is the highest plain release tag (1.2.3 or v1.2.3).

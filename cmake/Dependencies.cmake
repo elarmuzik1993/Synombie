@@ -6,7 +6,7 @@
 # Clones are shared by every build directory (one per preset) through CPM_SOURCE_CACHE, which
 # defaults to .cache/cpm/ in the repo; an environment variable or -D value overrides it.
 #
-# Both are SYSTEM: their headers are included as system headers (-isystem, /external:I), so our
+# All are SYSTEM: their headers are included as system headers (-isystem, /external:I), so our
 # warnings, which are errors, never fire inside them (cmake/CompilerWarnings.cmake).
 #
 # Upgrading: change the tag here, run `bash scripts/verify.sh`, and record it in .agents/STATE.md.
@@ -24,6 +24,16 @@ CPMAddPackage(
     GIT_SHALLOW TRUE
     SYSTEM TRUE
     OPTIONS "JUCE_BUILD_EXAMPLES OFF" "JUCE_BUILD_EXTRAS OFF")
+
+# nlohmann/json (MIT). The one JSON library every module shares (docs/ARCHITECTURE.md, "JSON"):
+# pure modules cannot use juce::JSON, and a value never changes representation between modules.
+CPMAddPackage(
+    NAME nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0            # 65ee68451d8eb2b5f3a30b410476ab83deb3289b
+    GIT_SHALLOW TRUE
+    SYSTEM TRUE
+    OPTIONS "JSON_BuildTests OFF" "JSON_Install OFF")
 
 # Catch2 v3 (BSL-1.0). Test-only: linked by tests/ and nothing else.
 if(SYNOMBIE_BUILD_TESTS)

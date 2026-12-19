@@ -7,8 +7,13 @@ add_executable(synombie_unit_tests
     unit/dsp/GainTests.cpp
     unit/dsp/SineVoicesTests.cpp
     unit/schema/SchemaTests.cpp
-    unit/schema/ValueTextTests.cpp)
-target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp synombie::schema Catch2::Catch2WithMain)
+    unit/schema/ValueTextTests.cpp
+    unit/providers/OpenAiChatTests.cpp
+    unit/agent/PromptCallTests.cpp)
+target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
+target_link_libraries(synombie_unit_tests PRIVATE
+    synombie::dsp synombie::schema synombie::providers synombie::agent
+    nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 target_compile_definitions(synombie_unit_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 synombie_set_warnings(synombie_unit_tests)
@@ -21,12 +26,16 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/HttpClientTests.cpp
+    integration/LiveProviderTests.cpp
     integration/ProcessorTests.cpp
+    integration/ProviderCallTests.cpp
     audio/PerformanceTests.cpp
     audio/RenderRegressionTests.cpp)
 target_include_directories(synombie_engine_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(synombie_engine_tests PRIVATE
-    SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    JUCE_MODAL_LOOPS_PERMITTED=1)   # tests pump the message loop while a call runs
 if(SYNOMBIE_SANITIZERS)
     # Sanitized builds are slow by design: the CPU budget test reports but does not enforce.
     target_compile_definitions(synombie_engine_tests PRIVATE SYNOMBIE_SANITIZED)
@@ -39,7 +48,7 @@ target_link_libraries(synombie_engine_tests PRIVATE
     Catch2::Catch2WithMain)
 if(TARGET synombie::ui)
     # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
-    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp)
+    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp ui/ProviderPanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)
