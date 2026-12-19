@@ -5,8 +5,11 @@ include(Catch)
 # no JUCE, so they build and run in seconds (verify.sh --quick). Link each module tested.
 add_executable(synombie_unit_tests
     unit/dsp/GainTests.cpp
-    unit/dsp/SineVoicesTests.cpp)
-target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp Catch2::Catch2WithMain)
+    unit/dsp/SineVoicesTests.cpp
+    unit/schema/SchemaTests.cpp)
+target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp synombie::schema Catch2::Catch2WithMain)
+target_compile_definitions(synombie_unit_tests PRIVATE
+    SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 synombie_set_warnings(synombie_unit_tests)
 catch_discover_tests(synombie_unit_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "unit: ")
 
@@ -33,6 +36,11 @@ target_link_libraries(synombie_engine_tests PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
     Catch2::Catch2WithMain)
+if(TARGET synombie::ui)
+    # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
+    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp)
+    target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
+endif()
 synombie_set_juce_warnings(synombie_engine_tests)
 catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: ")
 

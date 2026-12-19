@@ -3,20 +3,27 @@
 namespace synombie::ui
 {
 
+namespace
+{
+constexpr int editorWidth = 980;
+constexpr int margin = 16;
+constexpr int headerHeight = 56;
+} // namespace
+
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
-      volumeAttachment (p.getState(), engine::params::masterVolume.getParamID(), volumeSlider)
+      knobs (p.getState())
 {
-    title.setJustificationType (juce::Justification::centred);
+    title.setJustificationType (juce::Justification::centredLeft);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
-    hint.setJustificationType (juce::Justification::centred);
-    volumeLabel.setJustificationType (juce::Justification::centred);
+    hint.setJustificationType (juce::Justification::centredLeft);
 
     addAndMakeVisible (title);
     addAndMakeVisible (hint);
-    addAndMakeVisible (volumeLabel);
-    addAndMakeVisible (volumeSlider);
-    setSize (320, 340);
+    addAndMakeVisible (knobs);
+
+    // The page decides the height: a new schema row that wraps to a new row grows the editor.
+    setSize (editorWidth, headerHeight + knobs.getHeightForWidth (editorWidth - 2 * margin) + 2 * margin);
 }
 
 void SynthEditor::paint (juce::Graphics& g)
@@ -26,12 +33,11 @@ void SynthEditor::paint (juce::Graphics& g)
 
 void SynthEditor::resized()
 {
-    auto area = getLocalBounds().reduced (16);
-    title.setBounds (area.removeFromTop (32));
-    hint.setBounds (area.removeFromTop (24));
-    area.removeFromTop (8);
-    volumeLabel.setBounds (area.removeFromTop (24));
-    volumeSlider.setBounds (area);
+    auto area = getLocalBounds().reduced (margin);
+    auto header = area.removeFromTop (headerHeight);
+    title.setBounds (header.removeFromTop (30));
+    hint.setBounds (header.removeFromTop (20));
+    knobs.setBounds (area);
 }
 
 } // namespace synombie::ui

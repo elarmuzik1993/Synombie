@@ -7,12 +7,14 @@ add_library(synombie_engine INTERFACE)
 add_library(synombie::engine ALIAS synombie_engine)
 
 target_sources(synombie_engine INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/Parameters.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SynthProcessor.cpp")
-synombie_add_own_sources(SynthProcessor.cpp)   # warnings as errors where it is compiled
+synombie_add_own_sources(Parameters.cpp SynthProcessor.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(synombie_engine INTERFACE
     synombie::dsp
+    synombie::schema
     juce::juce_audio_processors
     juce::juce_audio_basics)
 

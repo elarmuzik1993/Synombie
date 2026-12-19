@@ -4,3 +4,6 @@
 
 # Reference renders are compared sample by sample: never let git touch their bytes.
 *.wav binary
+
+# Schema fixtures are compared byte for byte with what the prototype writes (LF).
+tests/fixtures/schema/*.txt text eol=lf
