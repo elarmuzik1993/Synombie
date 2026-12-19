@@ -24,8 +24,8 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
     // is the schema's (`8.00 kHz`, `2.1k`), the same in hosts and on the knob page; it carries
     // the unit, so there is no separate label. Text that is no value gives the default.
     const auto* row = &spec;
-    const auto text = [row] (double value) { return toString (schema::formatValue (*row, value)); };
-    const auto value = [row] (const juce::String& typed)
+    const auto toText = [row] (double v) { return toString (schema::formatValue (*row, v)); };
+    const auto fromText = [row] (const juce::String& typed)
     { return schema::parseValue (*row, typed.toStdString()).value_or (row->defaultValue); };
 
     switch (spec.kind)
@@ -34,8 +34,8 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
             return std::make_unique<juce::AudioParameterBool> (
                 id, name, spec.defaultValue >= 0.5,
                 juce::AudioParameterBoolAttributes {}
-                    .withStringFromValueFunction ([text] (bool v, int) { return text (v ? 1.0 : 0.0); })
-                    .withValueFromStringFunction ([value] (const juce::String& s) { return value (s) >= 0.5; }));
+                    .withStringFromValueFunction ([toText] (bool v, int) { return toText (v ? 1.0 : 0.0); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s) { return fromText (s) >= 0.5; }));
 
         case schema::Kind::choice:
         {
@@ -45,9 +45,9 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
             return std::make_unique<juce::AudioParameterChoice> (
                 id, name, options, static_cast<int> (spec.defaultValue),
                 juce::AudioParameterChoiceAttributes {}
-                    .withStringFromValueFunction ([text] (int v, int) { return text (v); })
-                    .withValueFromStringFunction ([value] (const juce::String& s)
-                                                  { return static_cast<int> (value (s)); }));
+                    .withStringFromValueFunction ([toText] (int v, int) { return toText (v); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                                  { return static_cast<int> (fromText (s)); }));
         }
 
         case schema::Kind::integer:
@@ -55,9 +55,9 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
                 id, name, static_cast<int> (spec.minimum), static_cast<int> (spec.maximum),
                 static_cast<int> (spec.defaultValue),
                 juce::AudioParameterIntAttributes {}
-                    .withStringFromValueFunction ([text] (int v, int) { return text (v); })
-                    .withValueFromStringFunction ([value] (const juce::String& s)
-                                                  { return static_cast<int> (value (s)); }));
+                    .withStringFromValueFunction ([toText] (int v, int) { return toText (v); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                                  { return static_cast<int> (fromText (s)); }));
 
         case schema::Kind::floating:
             break;
@@ -75,8 +75,9 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
     return std::make_unique<juce::AudioParameterFloat> (
         id, name, range, static_cast<float> (spec.defaultValue),
         juce::AudioParameterFloatAttributes {}
-            .withStringFromValueFunction ([text] (float v, int) { return text (v); })
-            .withValueFromStringFunction ([value] (const juce::String& s) { return static_cast<float> (value (s)); }));
+            .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
+            .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                          { return static_cast<float> (fromText (s)); }));
 }
 } // namespace
 
