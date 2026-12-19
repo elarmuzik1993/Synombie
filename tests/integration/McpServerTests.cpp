@@ -15,6 +15,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <thread>
@@ -60,13 +61,16 @@ std::string rpc (const char* method, json params = json::object(), int id = 1)
 }
 
 /** Sends `head` (request line and headers, no blank line) with `body` and reads until the server
-    closes: the whole response, status line included. */
+    closes: the whole response, status line included, or a line saying what failed. No Catch2
+    assertions, so it may run on a thread of its own: callers check what it returns. */
 std::string sendRaw (int port, const std::string& head, const std::string& body = {})
 {
     juce::StreamingSocket socket;
-    REQUIRE (socket.connect ("127.0.0.1", port, 2000));
+    if (! socket.connect ("127.0.0.1", port, 2000))
+        return "no connection";
     const auto text = head + "Content-Length: " + std::to_string (body.size()) + "\r\n\r\n" + body;
-    REQUIRE (socket.write (text.data(), static_cast<int> (text.size())) == static_cast<int> (text.size()));
+    if (socket.write (text.data(), static_cast<int> (text.size())) != static_cast<int> (text.size()))
+        return "short write";
 
     std::string response;
     char buffer[4096];
@@ -321,7 +325,8 @@ TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", 
     CHECK (token.size() >= 16);
 
     // A real call through the socket, the worker and the message thread.
-    std::string response;
+    std::string response; // written by the client thread, read here only after `done`
+    std::atomic<bool> done { false };
     std::thread client (
         [&]
         {
@@ -331,9 +336,10 @@ TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", 
                      { { "name", "set_params" },
                        { "arguments",
                          { { "changes", json::array ({ { { "id", "master.volume_db" }, { "value", -6 } } }) } } } }));
+            done = true;
         });
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
-    while (response.empty() && std::chrono::steady_clock::now() < until)
+    while (! done && std::chrono::steady_clock::now() < until)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
     client.join();
 
