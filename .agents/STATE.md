@@ -13,19 +13,19 @@ _Updated 2026-12-19_
   `docs/design/AUDIO-THREAD.md`; R99 and R100 are built, R91, R92, R94 to R96 are for M1.
 - Verified on Windows 11 (MSVC Build Tools 2026, from a `vcvars64` shell): build, 46 ctest
   tests, pluginval VST3, format, boundary and CMake checks, self-test (55 planted violations),
-  reference 81/81 (in a venv, see Known issues). Linux (GCC 13, Clang 18, asan, tsan) last
-  verified before the schema work. CI has not run since the schema work.
+  reference 81/81 (in a venv, see Known issues). CI green on all 7 jobs (Windows, Ubuntu GCC,
+  asan, tsan, macOS with `auval`, format and boundaries, reference) on 2026-12-19.
 
 ## Next
-1. Run CI by hand on the schema branch (CMake and a script changed): Windows, Ubuntu, macOS,
-   AU with `auval` (type aumu), reference; run it on `main` after merging.
-2. Load the Standalone and VST3 on the M1 Mac: listen to `tests/fixtures/synth_notes_48k.wav`
-   and look over the knob page.
-3. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
+1. Run CI by hand on `main` (the schema work changed CMake): its compiler cache seeds branches.
+2. Readable value text on the knob page: floats show 7 decimals and float error (`7999.99951`);
+   give each float parameter a value-to-text function (3 significant digits plus unit).
+3. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
+4. Rest of M0 (`docs/ROADMAP.md`): OpenRouter and Ollama calls, MCP spike with Claude Code,
    host matrix.
-4. M1: `schema` value parsing (`"2.1k"`, `"200ms"`); `patch` module, pinning the one shared
+5. M1: `schema` value parsing (`"2.1k"`, `"200ms"`); `patch` module, pinning the one shared
    JSON library in `cmake/Dependencies.cmake` (nlohmann/json is the candidate).
-5. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
+6. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend and sustain (ENG-10, ENG-11), in the
    prototype too.
 
