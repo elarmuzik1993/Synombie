@@ -26,7 +26,7 @@ TEST_CASE ("the provider strip offers every preset and fills in its URL and mode
     ui::ProviderPanel panel (p.getProviderCall());
 
     auto& provider = child<juce::ComboBox> (panel, "provider");
-    REQUIRE (provider.getNumItems() == 2);
+    REQUIRE (provider.getNumItems() == 4);
     CHECK (provider.getText() == "OpenRouter");
     CHECK (child<juce::TextEditor> (panel, "baseUrl").getText() == "https://openrouter.ai/api/v1");
     CHECK_THAT (child<juce::Label> (panel, "key").getText().toStdString(),

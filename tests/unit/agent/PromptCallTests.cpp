@@ -64,6 +64,60 @@ TEST_CASE ("a local preset sends no key, and an edited base URL is used as typed
         CHECK (name != "Authorization");
 }
 
+TEST_CASE ("Claude gets the Messages endpoint, its key header and the fallback beta (PRV-01)", "[agent]")
+{
+    const auto claudeReply =
+        R"({"content": [{"type": "text", "text": "Try a detuned saw."}], "stop_reason": "end_turn"})";
+    test::FakeHttpClient http ({ 200, claudeReply });
+    const auto result = agent::sendPrompt (http, request ("claude", "sk-ant-test"));
+
+    REQUIRE (result.ok);
+    CHECK (result.text == "Try a detuned saw.");
+
+    const auto sent = http.requests();
+    REQUIRE (sent.size() == 1);
+    CHECK (sent[0].url == "https://api.anthropic.com/v1/messages");
+    CHECK (sent[0].timeoutMs == 120000);
+
+    auto header = [&sent] (std::string_view name) -> std::string
+    {
+        for (const auto& [key, value] : sent[0].headers)
+            if (key == name)
+                return value;
+        return "(missing)";
+    };
+    CHECK (header ("x-api-key") == "sk-ant-test");
+    CHECK (header ("anthropic-version") == "2026-10-21");
+    CHECK (header ("anthropic-beta") == "server-side-fallback-2026-07-01");
+    CHECK (header ("Authorization") == "(missing)"); // the key goes only in x-api-key
+
+    const auto body = nlohmann::json::parse (sent[0].body);
+    CHECK (body["model"] == "claude-opus-5-5");
+    CHECK (body["messages"][0]["content"] == "a dark reese bass");
+
+    test::FakeHttpClient refused ({ 200, R"({"content": [], "stop_reason": "refusal"})" });
+    CHECK_THAT (agent::sendPrompt (refused, request ("claude", "k")).error, ContainsSubstring ("declined"));
+
+    test::FakeHttpClient busy (
+        { 529, R"({"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}})" });
+    CHECK_THAT (agent::sendPrompt (busy, request ("claude", "k")).error,
+                ContainsSubstring ("Claude is overloaded") && ContainsSubstring ("Overloaded"));
+}
+
+TEST_CASE ("Gemini goes to Google's OpenAI endpoint with a Bearer key", "[agent]")
+{
+    test::FakeHttpClient http ({ 200, okReply });
+    REQUIRE (agent::sendPrompt (http, request ("gemini", "g-test")).ok);
+
+    const auto sent = http.requests();
+    CHECK (sent[0].url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    const auto auth = std::find_if (sent[0].headers.begin(), sent[0].headers.end(),
+                                    [] (const auto& h) { return h.first == "Authorization"; });
+    REQUIRE (auth != sent[0].headers.end());
+    CHECK (auth->second == "Bearer g-test");
+    CHECK (nlohmann::json::parse (sent[0].body)["model"] == "gemini-3.8-flash");
+}
+
 TEST_CASE ("a preset that needs a key makes no call without one", "[agent]")
 {
     test::FakeHttpClient http ({ 200, okReply });
