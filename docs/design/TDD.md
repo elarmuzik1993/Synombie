@@ -144,7 +144,7 @@ Agents (Claude Code, Codex, Antigravity) connect to one Streamable HTTP endpoint
 - **Security (NFR-07):** bind to 127.0.0.1 only; reject any request whose Origin header is present and not localhost; require Authorization: Bearer \<token>, a random 32-byte token made at install and shown only in the Connect panel.
 - **Edits:** each MCP call that changes the patch is one undo step and appears in a live feed under the chat (MCP-04). The tool handlers are the same as the chat's.
 - **Connect panel (MCP-05):** shows the copy-ready line for each agent with port and token filled in, and a test button that calls list\_instances on itself.
-- **Library:** chosen in the M0 spike (PO-03). The fallback is a small hand-written server: the MVP needs only initialize, tools/list and tools/call, with JSON responses and no server push.
+- **Library:** none (PO-03, decided in the M0 spike): a small hand-written server in net, since the MVP needs only initialize, tools/list and tools/call, with JSON responses and no server push. The C++ MCP libraries each bring their own network stack and dependencies to build on three platforms inside a plugin.
 
 ## Threading and real-time handoff
 

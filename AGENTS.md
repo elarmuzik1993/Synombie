@@ -28,7 +28,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `src/<module>/` | One module each, `synombie_<module>`; what each owns, which may use which, and the planned ones (schema, patch, render, ears, tools, providers, agent, net, storage, wavescript): `docs/ARCHITECTURE.md` |
 | `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
 | `src/schema/` | `synombie_schema`: the parameter table (SCH-01), a port of `reference/synthproto/schema.py`; host parameters, knob page and LLM schema are generated from it |
-| `src/providers/`, `src/agent/`, `src/net/` | provider presets and the Chat Completions adapter (pure); one prompt-to-reply call behind `IHttpClient` (pure); the JUCE HTTPS client |
+| `src/providers/`, `src/agent/`, `src/net/` | provider presets and the Chat Completions adapter (pure); one prompt-to-reply call behind `IHttpClient` (pure); the JUCE HTTPS client and the local MCP server |
 | `src/engine/` | `synombie_engine`: one instance, headless: the `AudioProcessor`, parameters, state; the composition root |
 | `src/ui/` | `synombie_ui`: the editor, its knob page generated from the schema |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |

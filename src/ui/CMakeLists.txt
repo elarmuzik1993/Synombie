@@ -6,9 +6,10 @@ add_library(synombie::ui ALIAS synombie_ui)
 
 target_sources(synombie_ui INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/KnobPage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/McpPanel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ProviderPanel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
-synombie_add_own_sources(KnobPage.cpp ProviderPanel.cpp SynthEditor.cpp)
+synombie_add_own_sources(KnobPage.cpp McpPanel.cpp ProviderPanel.cpp SynthEditor.cpp)
 target_include_directories(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_ui INTERFACE
     synombie::engine

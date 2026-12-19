@@ -21,8 +21,10 @@ result here as a dated line.
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
         `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19, OpenRouter waits
         for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
-  - [ ] MCP spike: pick the library, serve set_params on 127.0.0.1 (MCP-01, PO-03)
-  - [ ] Claude Code and Antigravity each turn one knob (MCP-05)
+  - [x] MCP spike: serve set_params on 127.0.0.1 (MCP-01); no library, a hand-written server
+        in `net` (PO-03)
+  - [x] Claude Code and Antigravity each turn one knob (MCP-05): both set `master.volume_db`
+        from a headless prompt, 2026-12-19
   - [ ] Host matrix first pass (HST-02)
   - [x] Test coverage: reference tests and real-time stress test in `verify.sh`, `tsan` preset and CI job,
         CPU budget test (NFR-03), ears accuracy tests, test-plan rows for CHT-03, NFR-08 and NFR-09
