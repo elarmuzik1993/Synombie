@@ -16,7 +16,8 @@ result here as a dated line.
   - [x] Module boundaries and scaffolding (`docs/ARCHITECTURE.md`), checked by
         `scripts/check-boundaries.sh` and `scripts/check-cmake.sh` in `verify.sh` and CI
   - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
-  - [ ] Knob page generated from the parameter schema (SCH-06)
+  - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
+        prototype (40 parameters), host parameters and the knob page generated from it
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03)
   - [ ] MCP spike: pick the library, serve set_params on 127.0.0.1 (MCP-01, PO-03)
   - [ ] Claude Code turns one knob (MCP-05)

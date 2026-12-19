@@ -3,6 +3,7 @@
 #include "support/AllocationTracker.h"
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/schema/Schema.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -21,7 +22,7 @@ namespace
 {
 juce::RangedAudioParameter& volumeParameter (SynthProcessor& p)
 {
-    auto* param = p.getState().getParameter (params::masterVolume.getParamID());
+    auto* param = p.getState().getParameter (params::idFor (synombie::schema::ids::masterVolumeDb).getParamID());
     REQUIRE (param != nullptr);
     return *param;
 }
@@ -95,16 +96,44 @@ TEST_CASE ("it is an instrument", "[engine][midi]")
     CHECK (p.getTailLengthSeconds() > 0.0);
 }
 
-TEST_CASE ("master volume has the schema's id, range and default", "[engine][parameters]")
+TEST_CASE ("every schema row is a host parameter with its id, range and default (SCH-01)", "[engine][parameters]")
 {
     SynthProcessor p;
-    auto& param = volumeParameter (p);
+    namespace schema = synombie::schema;
 
-    CHECK (param.getParameterID() == "master.volume_db");
-    CHECK_THAT (param.convertFrom0to1 (param.getDefaultValue()),
-                Catch::Matchers::WithinAbs (params::masterVolumeDefaultDb, 1e-4));
-    CHECK_THAT (param.convertFrom0to1 (0.0f), Catch::Matchers::WithinAbs (params::masterVolumeMinDb, 1e-4));
-    CHECK_THAT (param.convertFrom0to1 (1.0f), Catch::Matchers::WithinAbs (params::masterVolumeMaxDb, 1e-4));
+    CHECK (p.getParameters().size() == static_cast<int> (schema::parameters().size()));
+
+    for (const auto& spec : schema::parameters())
+    {
+        INFO (std::string (spec.id));
+        auto* param = p.getState().getParameter (params::idFor (spec.id).getParamID());
+        REQUIRE (param != nullptr);
+
+        CHECK (param->getLabel() == juce::String (std::string (spec.unit)));
+        CHECK_THAT (param->convertFrom0to1 (param->getDefaultValue()),
+                    Catch::Matchers::WithinRel (spec.defaultValue, 1e-6)
+                        || Catch::Matchers::WithinAbs (spec.defaultValue, 1e-6));
+        CHECK_THAT (param->convertFrom0to1 (0.0f), Catch::Matchers::WithinAbs (spec.minimum, 1e-4));
+        CHECK_THAT (param->convertFrom0to1 (1.0f), Catch::Matchers::WithinAbs (spec.maximum, 1e-4));
+
+        // The host's 0..1 is the schema's: log for frequencies and times. Points off the half
+        // steps of every int and enum, where float and double may round apart.
+        for (const auto n : { 0.27, 0.61, 0.93 })
+            CHECK_THAT (param->convertFrom0to1 (static_cast<float> (n)),
+                        Catch::Matchers::WithinRel (spec.fromNormalised (n), 1e-4)
+                            || Catch::Matchers::WithinAbs (spec.fromNormalised (n), 1e-4));
+    }
+}
+
+TEST_CASE ("host parameters are grouped by the id's group, in table order", "[engine][parameters]")
+{
+    SynthProcessor p;
+    const auto groups = p.getParameterTree().getSubgroups (false);
+
+    REQUIRE (groups.size() == 9);
+    CHECK (groups.getFirst()->getID() == "osc1");
+    CHECK (groups.getLast()->getID() == "master");
+    CHECK (p.getParameterTree().getParameters (true).getFirst()->getName (64) == "osc1.enabled");
 }
 
 TEST_CASE ("state round-trips through get/setStateInformation", "[engine][state]")

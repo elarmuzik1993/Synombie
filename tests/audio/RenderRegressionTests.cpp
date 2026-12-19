@@ -7,6 +7,7 @@
 #include "support/OfflineRenderer.h"
 #include "support/WavFile.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/schema/Schema.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -26,7 +27,7 @@ constexpr double sampleRate = 48000.0;
 juce::AudioBuffer<float> renderReferenceScenario()
 {
     SynthProcessor p;
-    auto* volume = p.getState().getParameter (params::masterVolume.getParamID());
+    auto* volume = p.getState().getParameter (params::idFor (synombie::schema::ids::masterVolumeDb).getParamID());
 
     RenderSettings settings;
     settings.sampleRate = sampleRate;

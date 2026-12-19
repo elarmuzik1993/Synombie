@@ -1,26 +1,17 @@
 #include "synombie/engine/SynthProcessor.h"
 
+#include "synombie/schema/Schema.h"
+
 #include <array>
 
 namespace synombie::engine
 {
 
-juce::AudioProcessorValueTreeState::ParameterLayout params::createLayout()
-{
-    juce::AudioProcessorValueTreeState::ParameterLayout layout;
-
-    layout.add (std::make_unique<juce::AudioParameterFloat> (
-        masterVolume, "Master volume", juce::NormalisableRange<float> { masterVolumeMinDb, masterVolumeMaxDb, 0.01f },
-        masterVolumeDefaultDb, juce::AudioParameterFloatAttributes {}.withLabel ("dB")));
-
-    return layout;
-}
-
 namespace
 {
-std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, const juce::ParameterID& id)
+std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std::string_view schemaId)
 {
-    auto* value = state.getRawParameterValue (id.getParamID());
+    auto* value = state.getRawParameterValue (params::idFor (schemaId).getParamID());
     jassert (value != nullptr);
     return *value;
 }
@@ -29,7 +20,7 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, con
 SynthProcessor::SynthProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "State", params::createLayout()),
-      volumeDb (rawParameter (state, params::masterVolume))
+      volumeDb (rawParameter (state, schema::ids::masterVolumeDb))
 {
 }
 

@@ -1,0 +1,94 @@
+#include "synombie/engine/Parameters.h"
+
+#include "synombie/schema/Schema.h"
+
+#include <memory>
+
+namespace synombie::engine::params
+{
+
+namespace
+{
+juce::String toString (std::string_view s)
+{
+    return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size()));
+}
+
+std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSpec& spec)
+{
+    const auto id = idFor (spec.id);
+    const auto name = toString (spec.id);
+    const auto unit = toString (spec.unit);
+
+    switch (spec.kind)
+    {
+        case schema::Kind::boolean:
+            return std::make_unique<juce::AudioParameterBool> (id, name, spec.defaultValue >= 0.5);
+
+        case schema::Kind::choice:
+        {
+            juce::StringArray options;
+            for (const auto option : spec.options)
+                options.add (toString (option));
+            return std::make_unique<juce::AudioParameterChoice> (id, name, options,
+                                                                 static_cast<int> (spec.defaultValue));
+        }
+
+        case schema::Kind::integer:
+            return std::make_unique<juce::AudioParameterInt> (
+                id, name, static_cast<int> (spec.minimum), static_cast<int> (spec.maximum),
+                static_cast<int> (spec.defaultValue), juce::AudioParameterIntAttributes {}.withLabel (unit));
+
+        case schema::Kind::floating:
+            break;
+    }
+
+    // The schema's own mapping, so host automation, the knob page and modulation agree on what
+    // 0..1 means (log for frequencies and times). The table outlives every parameter.
+    const auto* row = &spec;
+    juce::NormalisableRange<float> range {
+        static_cast<float> (spec.minimum), static_cast<float> (spec.maximum),
+        [row] (float, float, float normalised) { return static_cast<float> (row->fromNormalised (normalised)); },
+        [row] (float, float, float value) { return static_cast<float> (row->toNormalised (value)); },
+        [row] (float, float, float value) { return static_cast<float> (row->snap (value)); }
+    };
+
+    return std::make_unique<juce::AudioParameterFloat> (id, name, range, static_cast<float> (spec.defaultValue),
+                                                        juce::AudioParameterFloatAttributes {}.withLabel (unit));
+}
+} // namespace
+
+juce::ParameterID idFor (std::string_view schemaId)
+{
+    return { toString (schemaId), 1 };
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    std::unique_ptr<juce::AudioProcessorParameterGroup> group;
+
+    auto flush = [&]
+    {
+        if (group != nullptr)
+            layout.add (std::move (group));
+    };
+
+    for (const auto& spec : schema::parameters())
+    {
+        const auto groupId = toString (spec.group());
+
+        if (group == nullptr || group->getID() != groupId)
+        {
+            flush();
+            group = std::make_unique<juce::AudioProcessorParameterGroup> (groupId, groupId, ".");
+        }
+
+        group->addChild (makeParameter (spec));
+    }
+
+    flush();
+    return layout;
+}
+
+} // namespace synombie::engine::params

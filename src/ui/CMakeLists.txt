@@ -1,11 +1,15 @@
-# The editor. Depends on the engine's parameters; the engine never depends on the UI.
+# The editor: the knob page generated from the schema. Depends on the engine's parameters; the
+# engine never depends on the UI.
 # INTERFACE for the same reason as synombie_engine.
 add_library(synombie_ui INTERFACE)
 add_library(synombie::ui ALIAS synombie_ui)
 
-target_sources(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
-synombie_add_own_sources(SynthEditor.cpp)
+target_sources(synombie_ui INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/KnobPage.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
+synombie_add_own_sources(KnobPage.cpp SynthEditor.cpp)
 target_include_directories(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_ui INTERFACE
     synombie::engine
+    synombie::schema
     juce::juce_gui_basics)

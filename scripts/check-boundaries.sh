@@ -169,8 +169,9 @@ fi
 # processBlock (AUDIO-THREAD.md R39, R99): its body at most 60 lines, and none of the never list
 # in it. String and character literals and comments are blanked before braces are counted.
 # What processBlock calls is not followed here: RealtimeSanitizer (R91) covers that.
+# A literal paren is [(], never \(: awk -v unescapes \( to ( in gawk (Git Bash) but not in mawk.
 maxProcessBlockLines=60
-blockNever='(DBG[[:space:]]*\(|juce::Logger|Logger::|juce::String|std::string|std::vector|std::function|make_unique|make_shared|[^a-z_]new[[:space:]]+[A-Za-z_:(]|[^a-z_]delete[[:space:]]|[^_]throw[ ;(]|callAsync|triggerAsyncUpdate|sendChangeMessage|setValueNotifyingHost|beginChangeGesture|MessageManager|ScopedLock|CriticalSection|SpinLock|std::mutex|lock_guard|unique_lock|scoped_lock|ValueTree|juce::var|juce::File|juce::URL|Thread::sleep|sleep_for|getParameter[[:space:]]*\(|getRawParameterValue|getParameterAsValue)'
+blockNever='(DBG[[:space:]]*[(]|juce::Logger|Logger::|juce::String|std::string|std::vector|std::function|make_unique|make_shared|[^a-z_]new[[:space:]]+[A-Za-z_:(]|[^a-z_]delete[[:space:]]|[^_]throw[ ;(]|callAsync|triggerAsyncUpdate|sendChangeMessage|setValueNotifyingHost|beginChangeGesture|MessageManager|ScopedLock|CriticalSection|SpinLock|std::mutex|lock_guard|unique_lock|scoped_lock|ValueTree|juce::var|juce::File|juce::URL|Thread::sleep|sleep_for|getParameter[[:space:]]*[(]|getRawParameterValue|getParameterAsValue)'
 while IFS= read -r -d '' file; do
     out=$(awk -v max="$maxProcessBlockLines" -v f="$file" -v never="$blockNever" '
         function strip(s) {

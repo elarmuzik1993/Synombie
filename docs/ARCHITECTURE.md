@@ -56,7 +56,7 @@ comma-separated list of modules in backticks, or `-` for none.
 
 A row may name a module that does not exist yet: it is the plan, and the place a new module's
 code goes. A module is created with its first class and test, never empty ahead of time. Today
-`dsp`, `engine`, `ui` and `plugin` exist; M1 adds `schema`, `patch` and `render`, M2 `ears`,
+`dsp`, `schema`, `engine`, `ui` and `plugin` exist; M1 adds `patch` and `render`, M2 `ears`,
 `tools`, `providers`, `agent` and `storage`, M3 `net`, M4 `wavescript`
 ([design/PLAN.md](design/PLAN.md)).
 
@@ -204,7 +204,8 @@ value never changes representation between modules.
    (tool calls to the message thread) or a lock-free hand-over (audio thread), never by sharing.
 6. **Tests follow the boundary.** A pure module is tested in `tests/unit/<module>/` with no JUCE,
    its collaborators faked; `engine` through the offline renderer (`tests/integration`,
-   `tests/audio`); `ui` against the engine's processor with no window, once `tests/ui/` exists.
+   `tests/audio`); `ui` against the engine's processor with no window, in `tests/ui/` (built into
+   `synombie_engine_tests`).
    A fix gets a test at the level of the module it fixes.
 7. **Ports match the prototype.** A module with a prototype file passes that file's test cases.
    When the C++ and the Python disagree, the wrong one is fixed and the case added to both

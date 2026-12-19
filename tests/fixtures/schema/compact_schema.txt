@@ -1,0 +1,41 @@
+osc1.enabled [true|false] Oscillator on/off
+osc1.wavetable [basic_shapes|sine|saw|square|pwm|formant|custom] Wavetable. basic_shapes morphs sine>triangle>saw>square across position
+osc1.wt_pos [0..1] (mod) Wavetable position (frame)
+osc1.level [0..1] (mod) Output level
+osc1.semitones [-36..36 st] Coarse tune
+osc1.fine [-100..100 cents] Fine tune
+osc1.unison_voices [1..16] Unison voice count
+osc1.unison_detune [0..100 cents] Max detune of outer unison voices
+osc1.stereo_spread [0..1] Pan spread of unison voices
+osc2.enabled [true|false] Oscillator on/off
+osc2.wavetable [basic_shapes|sine|saw|square|pwm|formant|custom] Wavetable. basic_shapes morphs sine>triangle>saw>square across position
+osc2.wt_pos [0..1] (mod) Wavetable position (frame)
+osc2.level [0..1] (mod) Output level
+osc2.semitones [-36..36 st] Coarse tune
+osc2.fine [-100..100 cents] Fine tune
+osc2.unison_voices [1..16] Unison voice count
+osc2.unison_detune [0..100 cents] Max detune of outer unison voices
+osc2.stereo_spread [0..1] Pan spread of unison voices
+filter.enabled [true|false] Filter on/off
+filter.type [lp12|lp24|hp12|bp12] Filter mode
+filter.cutoff_hz [20..20000 Hz log] (mod) Cutoff frequency
+filter.resonance [0..1] (mod) Resonance (1 = near self-oscillation)
+env1.attack_ms [0.5..10000 ms log] Amp envelope attack time
+env1.decay_ms [1..20000 ms log] Amp envelope decay time
+env1.sustain [0..1] Amp envelope sustain level
+env1.release_ms [1..20000 ms log] Amp envelope release time
+env2.attack_ms [0.5..10000 ms log] Mod envelope (use as modulation source) attack time
+env2.decay_ms [1..20000 ms log] Mod envelope (use as modulation source) decay time
+env2.sustain [0..1] Mod envelope (use as modulation source) sustain level
+env2.release_ms [1..20000 ms log] Mod envelope (use as modulation source) release time
+lfo1.shape [sine|triangle|saw|square] LFO waveform
+lfo1.rate_hz [0.01..40 Hz log] LFO rate
+lfo2.shape [sine|triangle|saw|square] LFO waveform
+lfo2.rate_hz [0.01..40 Hz log] LFO rate
+fx.drive [0..1] (mod) Distortion amount
+fx.drive_mix [0..1] Distortion dry/wet
+fx.delay_ms [1..2000 ms log] Delay time
+fx.delay_feedback [0..0.95] Delay feedback
+fx.delay_mix [0..1] Delay dry/wet (0 = off)
+master.volume_db [-60..6 dB] Master volume
+Mod sources: env2, lfo1, lfo2, velocity, modwheel. Amount -1..1 in normalised target units.
