@@ -115,7 +115,7 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 
 1. Open a transaction labelled with the first 48 characters of the prompt.
 2. Build a request: system prompt, session history, the new prompt, tool definitions.
-3. Send it non-streaming (PRV-03) with a 60 s request timeout.
+3. Send it non-streaming (PRV-03) with a 60 s request timeout; local presets (Ollama, LM Studio) allow 180 s, because their first call after an idle spell loads the model.
 4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
 5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Cancel stops at the next step boundary.
 6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). The result goes to History either way (LIB-01).

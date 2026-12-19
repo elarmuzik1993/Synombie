@@ -49,15 +49,15 @@ comma-separated list of modules in backticks, or `-` for none.
 | `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IClock`, `ITurnLog`) | chat worker | `agent.py` |
 | `net` | juce | `tools`, `agent` | Everything on a socket: the HTTPS client behind `IHttpClient` (`juce::URL`), the local MCP server (MCP-01 to MCP-06, NFR-07) and its process-wide instance list | chat worker, MCP worker | `mcp_server.py` |
 | `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, the turn and session logs behind `ITurnLog`, API keys (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker | - |
-| `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
+| `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `providers`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
 | `ui` | juce | `engine`, `schema`, `patch` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
 | `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor | - | - |
 <!-- modules:end -->
 
 A row may name a module that does not exist yet: it is the plan, and the place a new module's
 code goes. A module is created with its first class and test, never empty ahead of time. Today
-`dsp`, `schema`, `engine`, `ui` and `plugin` exist; M1 adds `patch` and `render`, M2 `ears`,
-`tools`, `providers`, `agent` and `storage`, M3 `net`, M4 `wavescript`
+`dsp`, `schema`, `providers`, `agent`, `net`, `engine`, `ui` and `plugin` exist; M1 adds `patch`
+and `render`, M2 `ears`, `tools` and `storage`, M4 `wavescript`
 ([design/PLAN.md](design/PLAN.md)).
 
 ### What no module may contain
@@ -184,8 +184,7 @@ target_link_libraries(synombie_<module> INTERFACE
 ### JSON
 
 `patch`, `tools`, `providers`, `agent`, `net` and `storage` read and write JSON. They all use
-one pinned JSON library, from `cmake/Dependencies.cmake`, chosen when the first of them lands
-(M1, `patch`). Pure modules cannot use `juce::JSON`; JUCE modules use the same library, so a
+one pinned JSON library, nlohmann/json from `cmake/Dependencies.cmake`. Pure modules cannot use `juce::JSON`; JUCE modules use the same library, so a
 value never changes representation between modules.
 
 ## Rules for every module

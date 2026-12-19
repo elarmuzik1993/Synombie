@@ -18,9 +18,11 @@ result here as a dated line.
   - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
   - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
         prototype (40 parameters), host parameters and the knob page generated from it
-  - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03)
+  - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
+        `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19, OpenRouter waits
+        for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
   - [ ] MCP spike: pick the library, serve set_params on 127.0.0.1 (MCP-01, PO-03)
-  - [ ] Claude Code turns one knob (MCP-05)
+  - [ ] Claude Code and Antigravity each turn one knob (MCP-05)
   - [ ] Host matrix first pass (HST-02)
   - [x] Test coverage: reference tests and real-time stress test in `verify.sh`, `tsan` preset and CI job,
         CPU budget test (NFR-03), ears accuracy tests, test-plan rows for CHT-03, NFR-08 and NFR-09

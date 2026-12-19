@@ -8,11 +8,13 @@ namespace
 constexpr int editorWidth = 980;
 constexpr int margin = 16;
 constexpr int headerHeight = 56;
+constexpr int gap = 8;
 } // namespace
 
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
-      knobs (p.getState())
+      knobs (p.getState()),
+      providerPanel (p.getProviderCall())
 {
     title.setJustificationType (juce::Justification::centredLeft);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
@@ -21,9 +23,12 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (title);
     addAndMakeVisible (hint);
     addAndMakeVisible (knobs);
+    addAndMakeVisible (providerPanel);
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
-    setSize (editorWidth, headerHeight + knobs.getHeightForWidth (editorWidth - 2 * margin) + 2 * margin);
+    setSize (editorWidth,
+             headerHeight + knobs.getHeightForWidth (editorWidth - 2 * margin) + gap + ProviderPanel::preferredHeight
+                 + 2 * margin);
 }
 
 void SynthEditor::paint (juce::Graphics& g)
@@ -37,6 +42,8 @@ void SynthEditor::resized()
     auto header = area.removeFromTop (headerHeight);
     title.setBounds (header.removeFromTop (30));
     hint.setBounds (header.removeFromTop (20));
+    providerPanel.setBounds (area.removeFromBottom (ProviderPanel::preferredHeight));
+    area.removeFromBottom (gap);
     knobs.setBounds (area);
 }
 

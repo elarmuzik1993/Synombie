@@ -28,11 +28,13 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `src/<module>/` | One module each, `synombie_<module>`; what each owns, which may use which, and the planned ones (schema, patch, render, ears, tools, providers, agent, net, storage, wavescript): `docs/ARCHITECTURE.md` |
 | `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
 | `src/schema/` | `synombie_schema`: the parameter table (SCH-01), a port of `reference/synthproto/schema.py`; host parameters, knob page and LLM schema are generated from it |
+| `src/providers/`, `src/agent/`, `src/net/` | provider presets and the Chat Completions adapter (pure); one prompt-to-reply call behind `IHttpClient` (pure); the JUCE HTTPS client |
 | `src/engine/` | `synombie_engine`: one instance, headless: the `AudioProcessor`, parameters, state; the composition root |
 | `src/ui/` | `synombie_ui`: the editor, its knob page generated from the schema |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
-| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `schema/` |
+| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `schema/`, `providers/`, `agent/` |
 | `tests/integration/`, `tests/audio/`, `tests/ui/` | processor, offline-render regression and editor tests (`synombie_engine_tests`) |
+| `tests/fakes/` | fakes for contracts (`FakeHttpClient.h`); live provider calls are hidden tests: `synombie_engine_tests "[.live]"` |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
 | `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
