@@ -216,7 +216,7 @@ Six decisions are open and three are decided (PO-01, PO-02, PO-06); none blocks 
 | --- | --- | --- | --- |
 | PO-01 | Platforms in the MVP | Decided: macOS, Windows and Linux. VST3 and standalone everywhere, plus AU on macOS | Start of M0 |
 | PO-02 | Reference machine for CPU and timing tests | Decided: Boris's Apple M1 Mac (macOS) | Start of M1 |
-| PO-03 | C++ MCP library | Pick in the M0 spike: cxxmcp, cpp-mcp or a small hand-written server | End of M0 |
+| PO-03 | C++ MCP library | Decided in the M0 spike: a small hand-written server, no library (TDD "Local MCP endpoint") | Closed 2026-12-19 |
 | PO-04 | Models to compare | 2 to 3 on OpenRouter, 1 to 2 on Ollama, plus Claude Code, Codex and Antigravity | Start of M4 |
 | PO-05 | Go/no-go thresholds | 14 of 20 kept, one affordable model passes, turn under 30 s, faster than scrolling on 12 of 20 | Start of M4 |
 | PO-06 | Licence | Decided: open source under AGPLv3, the licence JUCE requires; own engine, reusing GPLv3 code only with credit | Before P1 |

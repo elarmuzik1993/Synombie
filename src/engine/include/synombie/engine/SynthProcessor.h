@@ -2,8 +2,10 @@
 
 #include "synombie/dsp/Gain.h"
 #include "synombie/dsp/SineVoices.h"
+#include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/ProviderCall.h"
+#include "synombie/net/McpServer.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -21,7 +23,7 @@ class SynthProcessor : public juce::AudioProcessor
 {
 public:
     SynthProcessor();
-    ~SynthProcessor() override = default;
+    ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
     void releaseResources() override;
@@ -57,6 +59,14 @@ public:
         threads (RDD PRV-02, CHT-03). Message thread. */
     ProviderCall& getProviderCall() noexcept { return providerCall; }
 
+    /** The M0 MCP spike: a local endpoint serving set_params, off until started (RDD MCP-01,
+        MCP-06). The token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run.
+        Message thread. */
+    bool startMcp();
+    void stopMcp();
+    const net::McpServer& getMcpServer() const noexcept { return mcpServer; }
+    const juce::String& getMcpToken() const noexcept { return mcpToken; }
+
 private:
     void handleMidi (const juce::MidiMessage& message) noexcept;
     void renderVoices (juce::AudioBuffer<float>& buffer, int start, int numSamples) noexcept;
@@ -67,6 +77,9 @@ private:
     dsp::SineVoices voices;
     dsp::Gain volume;
     ProviderCall providerCall; // composition root: the concrete HTTPS client is built here
+    McpTools mcpTools { state };
+    net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
+    juce::String mcpToken;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthProcessor)
 };

@@ -35,7 +35,7 @@ The template's layout, commands and rules (AGENTS.md) win over anything in this 
 | tsan preset fails to link | ThreadSanitizer clean (NFR-02) | Fix the allocation counter against TSan's operator new (template menu item), in M1 |
 | Public repository, AGPLv3 through JUCE | Decided: open source under AGPLv3 (PO-06) | LICENSE.md holds AGPLv3; the repo stays public; keys are never committed |
 
-Pins stay where the template keeps them: JUCE 9.0.3 and Catch2 v3 in cmake/Dependencies.cmake. The MCP library from the M0 spike (PO-03) is pinned there too.
+Pins stay where the template keeps them: JUCE 9.0.3 and Catch2 v3 in cmake/Dependencies.cmake. The M0 spike chose no MCP library (PO-03): the server is hand-written in src/net, on nlohmann/json, which is pinned there.
 
 ## Build, test and CI
 

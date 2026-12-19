@@ -28,6 +28,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/WavFile.cpp
     integration/HttpClientTests.cpp
     integration/LiveProviderTests.cpp
+    integration/McpServerTests.cpp
     integration/ProcessorTests.cpp
     integration/ProviderCallTests.cpp
     audio/PerformanceTests.cpp

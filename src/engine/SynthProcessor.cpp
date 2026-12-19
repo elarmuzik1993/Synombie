@@ -26,6 +26,30 @@ SynthProcessor::SynthProcessor()
 {
 }
 
+SynthProcessor::~SynthProcessor()
+{
+    stopMcp();
+}
+
+bool SynthProcessor::startMcp()
+{
+    if (mcpServer.isRunning())
+        return true;
+
+    // NFR-07: a random 32-byte token; an agent's setup keeps working across runs when the user
+    // sets SYNOMBIE_MCP_TOKEN (M0; the Connect panel of M3 keeps one per install).
+    const auto fromEnvironment = juce::SystemStats::getEnvironmentVariable ("SYNOMBIE_MCP_TOKEN", {}).trim();
+    mcpToken = fromEnvironment.length() >= 16 ? fromEnvironment : juce::String (net::McpServer::makeToken());
+    return mcpServer.start (mcpToken.toStdString());
+}
+
+void SynthProcessor::stopMcp()
+{
+    mcpTools.shutdown(); // a call waiting for the message thread returns now, so the worker can stop
+    mcpServer.stop();
+    mcpTools.resume();
+}
+
 void SynthProcessor::prepareToPlay (double sampleRate, int)
 {
     voices.prepare (sampleRate);
