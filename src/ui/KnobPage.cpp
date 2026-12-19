@@ -55,8 +55,6 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
                 auto slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag,
                                                               juce::Slider::TextBoxBelow);
                 slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, cellWidth - 4, 16);
-                if (! spec.unit.empty())
-                    slider->setTextValueSuffix (" " + toString (spec.unit));
                 c.slider =
                     std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramId, *slider);
                 c.widget = std::move (slider);

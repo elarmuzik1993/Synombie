@@ -6,7 +6,8 @@ include(Catch)
 add_executable(synombie_unit_tests
     unit/dsp/GainTests.cpp
     unit/dsp/SineVoicesTests.cpp
-    unit/schema/SchemaTests.cpp)
+    unit/schema/SchemaTests.cpp
+    unit/schema/ValueTextTests.cpp)
 target_link_libraries(synombie_unit_tests PRIVATE synombie::dsp synombie::schema Catch2::Catch2WithMain)
 target_compile_definitions(synombie_unit_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

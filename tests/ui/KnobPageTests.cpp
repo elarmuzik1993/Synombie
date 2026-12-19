@@ -63,8 +63,12 @@ TEST_CASE ("controls follow their parameters and move them", "[ui][parameters]")
         auto& cutoff = parameter (p, "filter.cutoff_hz");
         auto& knob = dynamic_cast<juce::Slider&> (*page.findControl ("filter.cutoff_hz"));
 
+        CHECK (knob.getTextFromValue (knob.getValue()) == "8.00 kHz"); // the schema's text, not 7999.99951
+
         cutoff.setValueNotifyingHost (cutoff.convertTo0to1 (440.0f));
         CHECK_THAT (knob.getValue(), Catch::Matchers::WithinRel (440.0, 1e-4));
+        CHECK (knob.getTextFromValue (knob.getValue()) == "440 Hz");
+        CHECK_THAT (knob.getValueFromText ("2.1k"), Catch::Matchers::WithinRel (2100.0, 1e-4));
 
         knob.setValue (2000.0, juce::sendNotificationSync);
         CHECK_THAT (cutoff.convertFrom0to1 (cutoff.getValue()), Catch::Matchers::WithinRel (2000.0f, 1e-4f));
