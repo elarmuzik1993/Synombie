@@ -1,6 +1,7 @@
 #include "synombie/engine/Parameters.h"
 
 #include "synombie/schema/Schema.h"
+#include "synombie/schema/ValueText.h"
 
 #include <memory>
 
@@ -18,34 +19,52 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
 {
     const auto id = idFor (spec.id);
     const auto name = toString (spec.id);
-    const auto unit = toString (spec.unit);
+
+    // The table outlives every parameter, so the lambdas hold a pointer to its row. Text both ways
+    // is the schema's (`8.00 kHz`, `2.1k`), the same in hosts and on the knob page; it carries
+    // the unit, so there is no separate label. Text that is no value gives the default.
+    const auto* row = &spec;
+    const auto toText = [row] (double v) { return toString (schema::formatValue (*row, v)); };
+    const auto fromText = [row] (const juce::String& typed)
+    { return schema::parseValue (*row, typed.toStdString()).value_or (row->defaultValue); };
 
     switch (spec.kind)
     {
         case schema::Kind::boolean:
-            return std::make_unique<juce::AudioParameterBool> (id, name, spec.defaultValue >= 0.5);
+            return std::make_unique<juce::AudioParameterBool> (
+                id, name, spec.defaultValue >= 0.5,
+                juce::AudioParameterBoolAttributes {}
+                    .withStringFromValueFunction ([toText] (bool v, int) { return toText (v ? 1.0 : 0.0); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s) { return fromText (s) >= 0.5; }));
 
         case schema::Kind::choice:
         {
             juce::StringArray options;
             for (const auto option : spec.options)
                 options.add (toString (option));
-            return std::make_unique<juce::AudioParameterChoice> (id, name, options,
-                                                                 static_cast<int> (spec.defaultValue));
+            return std::make_unique<juce::AudioParameterChoice> (
+                id, name, options, static_cast<int> (spec.defaultValue),
+                juce::AudioParameterChoiceAttributes {}
+                    .withStringFromValueFunction ([toText] (int v, int) { return toText (v); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                                  { return static_cast<int> (fromText (s)); }));
         }
 
         case schema::Kind::integer:
             return std::make_unique<juce::AudioParameterInt> (
                 id, name, static_cast<int> (spec.minimum), static_cast<int> (spec.maximum),
-                static_cast<int> (spec.defaultValue), juce::AudioParameterIntAttributes {}.withLabel (unit));
+                static_cast<int> (spec.defaultValue),
+                juce::AudioParameterIntAttributes {}
+                    .withStringFromValueFunction ([toText] (int v, int) { return toText (v); })
+                    .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                                  { return static_cast<int> (fromText (s)); }));
 
         case schema::Kind::floating:
             break;
     }
 
     // The schema's own mapping, so host automation, the knob page and modulation agree on what
-    // 0..1 means (log for frequencies and times). The table outlives every parameter.
-    const auto* row = &spec;
+    // 0..1 means (log for frequencies and times).
     juce::NormalisableRange<float> range {
         static_cast<float> (spec.minimum), static_cast<float> (spec.maximum),
         [row] (float, float, float normalised) { return static_cast<float> (row->fromNormalised (normalised)); },
@@ -53,8 +72,12 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
         [row] (float, float, float value) { return static_cast<float> (row->snap (value)); }
     };
 
-    return std::make_unique<juce::AudioParameterFloat> (id, name, range, static_cast<float> (spec.defaultValue),
-                                                        juce::AudioParameterFloatAttributes {}.withLabel (unit));
+    return std::make_unique<juce::AudioParameterFloat> (
+        id, name, range, static_cast<float> (spec.defaultValue),
+        juce::AudioParameterFloatAttributes {}
+            .withStringFromValueFunction ([toText] (float v, int) { return toText (v); })
+            .withValueFromStringFunction ([fromText] (const juce::String& s)
+                                          { return static_cast<float> (fromText (s)); }));
 }
 } // namespace
 

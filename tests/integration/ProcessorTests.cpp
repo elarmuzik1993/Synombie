@@ -4,6 +4,7 @@
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/schema/ValueText.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -109,7 +110,9 @@ TEST_CASE ("every schema row is a host parameter with its id, range and default 
         auto* param = p.getState().getParameter (params::idFor (spec.id).getParamID());
         REQUIRE (param != nullptr);
 
-        CHECK (param->getLabel() == juce::String (std::string (spec.unit)));
+        // The text is the schema's and carries the unit; no separate label (no "8.00 kHz Hz").
+        CHECK (param->getLabel().isEmpty());
+        CHECK (param->getCurrentValueAsText().toStdString() == synombie::schema::formatValue (spec, spec.defaultValue));
         CHECK_THAT (param->convertFrom0to1 (param->getDefaultValue()),
                     Catch::Matchers::WithinRel (spec.defaultValue, 1e-6)
                         || Catch::Matchers::WithinAbs (spec.defaultValue, 1e-6));
@@ -123,6 +126,23 @@ TEST_CASE ("every schema row is a host parameter with its id, range and default 
                         Catch::Matchers::WithinRel (spec.fromNormalised (n), 1e-4)
                             || Catch::Matchers::WithinAbs (spec.fromNormalised (n), 1e-4));
     }
+}
+
+TEST_CASE ("hosts show and read the schema's text", "[engine][parameters]")
+{
+    SynthProcessor p;
+    auto* cutoff = p.getState().getParameter ("filter.cutoff_hz");
+    REQUIRE (cutoff != nullptr);
+
+    CHECK (cutoff->getText (cutoff->getDefaultValue(), 32) == "8.00 kHz");
+    CHECK_THAT (cutoff->convertFrom0to1 (cutoff->getValueForText ("2.1k")),
+                Catch::Matchers::WithinRel (2100.0f, 1e-4f));
+    CHECK_THAT (cutoff->convertFrom0to1 (cutoff->getValueForText ("bright")),
+                Catch::Matchers::WithinRel (8000.0f, 1e-4f));
+
+    auto* type = p.getState().getParameter ("filter.type");
+    CHECK (type->getText (type->getDefaultValue(), 32) == "lp24");
+    CHECK (p.getState().getParameter ("osc1.enabled")->getCurrentValueAsText() == "on");
 }
 
 TEST_CASE ("host parameters are grouped by the id's group, in table order", "[engine][parameters]")

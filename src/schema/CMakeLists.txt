@@ -2,7 +2,8 @@
 # (docs/ARCHITECTURE.md).
 add_library(synombie_schema STATIC
     ParamSpec.cpp
-    Schema.cpp)
+    Schema.cpp
+    ValueText.cpp)
 add_library(synombie::schema ALIAS synombie_schema)
 
 target_include_directories(synombie_schema PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
