@@ -32,7 +32,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `src/engine/` | `synombie_engine`: one instance, headless: the `AudioProcessor`, parameters, state; the composition root |
 | `src/ui/` | `synombie_ui`: the editor, its knob page generated from the schema |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
-| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `schema/`, `providers/`, `agent/` |
+| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `schema/`, `patch/`, `providers/`, `agent/` |
 | `tests/integration/`, `tests/audio/`, `tests/ui/` | processor, offline-render regression and editor tests (`synombie_engine_tests`) |
 | `tests/fakes/` | fakes for contracts (`FakeHttpClient.h`); live provider calls are hidden tests: `synombie_engine_tests "[.live]"` |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |

@@ -1,0 +1,84 @@
+#pragma once
+
+#include "synombie/patch/Diff.h"
+#include "synombie/patch/PatchState.h"
+
+#include <nlohmann/json.hpp>
+
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace synombie::patch
+{
+
+/** What one edit did. When `error` is set it was refused and the patch is unchanged. */
+struct EditResult
+{
+    std::string error;
+    std::vector<Change> changes; // what the edit changed; empty when values were already so
+    std::vector<std::string> warnings;
+
+    bool ok() const noexcept { return error.empty(); }
+};
+
+/** One requested value: from a tool call, a knob or a preset. */
+struct ParamEdit
+{
+    std::string id;
+    nlohmann::json value;
+};
+
+/** The current patch and its history; every edit goes through here (PAT-01 to PAT-05), a port
+    of the prototype's Patch. Message thread.
+
+    A transaction is one chat turn: begin() before its tool calls, then commit() to accept it as
+    one undo step, or reject() to put the patch back exactly as it was (PAT-03, PAT-05). Edits
+    made while it is open, a knob moved mid-turn included, are part of it (PAT-06). */
+class Patch
+{
+public:
+    Patch() = default;
+    explicit Patch (PatchState initial);
+
+    const PatchState& state() const noexcept { return current; }
+
+    /** Opens a transaction; does nothing when one is open. */
+    void begin (std::string label);
+
+    /** Closes the transaction and returns its diff; a non-empty diff becomes one undo step and
+        clears redo. Empty when none was open. */
+    std::vector<Change> commit();
+
+    /** Closes the transaction and restores the patch it began with. */
+    void reject();
+
+    bool inTransaction() const noexcept { return open.has_value(); }
+
+    /** Steps back or forward one transaction; the step's label, or nothing when there is none. */
+    std::optional<std::string> undo();
+    std::optional<std::string> redo();
+
+    /** Sets values, all or none (PAT-02): one refused value refuses the batch, every reason in
+        the error. Out-of-range numbers are clamped with a warning (PAT-01). */
+    EditResult setParams (std::span<const ParamEdit> edits);
+
+    /** Adds a route, or changes the amount of the one between the same source and target. The
+        amount is clamped to -1..1 with a warning; at most schema::maxModRoutes routes. */
+    EditResult addModulation (std::string_view source, std::string_view target, const nlohmann::json& amount);
+
+    EditResult removeModulation (std::string_view source, std::string_view target);
+
+    /** Sets an oscillator's wavetable script and switches its wavetable to custom. */
+    EditResult setWavetableScript (std::string_view osc, std::string script);
+
+private:
+    PatchState current;
+    std::vector<std::pair<std::string, PatchState>> undoSteps, redoSteps;
+    std::optional<std::pair<std::string, PatchState>> open;
+};
+
+} // namespace synombie::patch

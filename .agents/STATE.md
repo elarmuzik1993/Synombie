@@ -1,12 +1,16 @@
 # State
 
-_Updated 2026-12-19_
+_Updated 2026-12-20_
 
 ## Now
 - M0 (shell and spikes) in progress: done and left in `docs/ROADMAP.md`. Sound: 8 sine voices
   (`dsp::SineVoices`) through `dsp::Gain`; only `master.volume_db` changes it.
 - `schema`: the prototype's 40 parameters and value text (`8.00 kHz`); host parameters and the
   knob page are generated from it (SCH-01, SCH-06).
+- M1 started: `patch` ports `patch.py` (PAT-01 to PAT-06, SCH-04, SCH-05): `coerce`, `Patch`
+  (atomic batches, transactions, undo/redo, mod routes, scripts), `diff`/`describeDiff`, sparse
+  preset JSON. Not wired into `engine` yet: knobs still write host parameters directly.
+- CI green on `main` at 8d93717 (presets merged), 2026-12-20.
 - Provider spike (PRV-01, PRV-02, CHT-03): `providers`, `agent`, `net::JuceHttpClient`,
   `engine::ProviderCall` and a test strip under the knobs. Presets OpenRouter, Ollama, Claude
   (Anthropic Messages, `claude-opus-5-5`, server-side fallbacks on) and Gemini (OpenAI endpoint,
@@ -22,8 +26,10 @@ _Updated 2026-12-19_
 1. On the M1 Mac: load the Standalone and VST3, listen to `tests/fixtures/synth_notes_48k.wav`.
 2. With keys set: `synombie_engine_tests "[.live][hosted]"` (OpenRouter, Claude, Gemini); then
    replace the hand-written `claude_*.json` fixtures with recorded replies.
-3. Rest of M0: host matrix (HST-02). Then M1: `patch`.
-4. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
+3. Rest of M0: host matrix (HST-02).
+4. M1: `render` (patch to `dsp` settings), then the engine owns a `patch::Patch` and publishes
+   it to the audio thread; plugin state as preset JSON (HST-03).
+5. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend, sustain (ENG-10, ENG-11), prototype too.
 
 ## Decisions
@@ -33,6 +39,9 @@ _Updated 2026-12-19_
 - Host parameters carry no unit label: the schema's value text includes the unit.
 - Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
 - MCP token: `SYNOMBIE_MCP_TOKEN` (16+ chars), else new each run, until the M3 Connect panel.
+- `patch` reports refusals in result structs (`error` set, patch unchanged), never throws.
+- Presets keep the prototype's format id `aisynth-preset`, version 1; a newer version loads with
+  a warning (SCH-05), the prototype changed to match. Diff text: `8000 → 2100 Hz` (PAT-04).
 
 ## Known issues
 - `verify.sh` on Windows: the reference step looks for `.venv/bin/python` and, in a `vcvars64`

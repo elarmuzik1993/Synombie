@@ -32,6 +32,9 @@ result here as a dated line.
   - [x] Test coverage: reference tests and real-time stress test in `verify.sh`, `tsan` preset and CI job,
         CPU budget test (NFR-03), ears accuracy tests, test-plan rows for CHT-03, NFR-08 and NFR-09
 - [ ] **M1 · Engine port**: schema, patch model, engine, real-time handoff, presets
+  - [x] Patch model (PAT-01 to PAT-06) and sparse JSON presets (SCH-04, SCH-05), reading the
+        prototype's files: `patch` module, a port of `patch.py`; close-id suggestions checked
+        against Python's difflib (`tests/fixtures/patch/`)
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)
