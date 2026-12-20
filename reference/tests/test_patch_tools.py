@@ -3,7 +3,7 @@ import json
 import pytest
 
 from synthproto import schema, tools as T
-from synthproto.patch import Patch, PatchError, PatchState, coerce, diff, from_json, to_json
+from synthproto.patch import Patch, PatchError, PatchState, coerce, describe_diff, diff, from_json, to_json
 
 
 def test_schema_ids_unique_and_ranges_valid():
@@ -93,6 +93,25 @@ def test_preset_roundtrip_sparse_and_forward_compatible():
     raw["values"]["future.param"] = 1  # from a newer version
     st, warns = from_json(json.dumps(raw))
     assert diff(p.state, st) == [] and any("future.param" in w for w in warns)
+
+
+def test_newer_preset_version_loads_with_warning():  # SCH-05
+    raw = json.loads(to_json(Patch().state))
+    raw["version"] = 99
+    raw["values"] = {"filter.cutoff_hz": 900, "future.param": 1}
+    st, warns = from_json(json.dumps(raw))
+    assert st.values["filter.cutoff_hz"] == 900.0
+    assert any("version 99" in w for w in warns) and any("future.param" in w for w in warns)
+
+
+def test_diff_text_has_units():  # PAT-04
+    p = Patch()
+    p.begin("darker")
+    p.set_params([{"id": "filter.cutoff_hz", "value": 2100}, {"id": "filter.type", "value": "bp12"},
+                  {"id": "osc2.enabled", "value": True}])
+    p.add_modulation("lfo1", "filter.cutoff_hz", 0.25)
+    assert describe_diff(p.commit()) == ("osc2.enabled false → true; filter.type lp24 → bp12; "
+                                         "filter.cutoff_hz 8000 → 2100 Hz; lfo1->filter.cutoff_hz none → 0.25")
 
 
 def test_tool_errors_returned_not_raised():

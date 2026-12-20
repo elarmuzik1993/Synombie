@@ -8,12 +8,17 @@ add_executable(synombie_unit_tests
     unit/dsp/SineVoicesTests.cpp
     unit/schema/SchemaTests.cpp
     unit/schema/ValueTextTests.cpp
+    unit/patch/CloseMatchesTests.cpp
+    unit/patch/CoerceTests.cpp
+    unit/patch/DiffTests.cpp
+    unit/patch/PatchTests.cpp
+    unit/patch/PresetTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
     unit/agent/PromptCallTests.cpp)
 target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
 target_link_libraries(synombie_unit_tests PRIVATE
-    synombie::dsp synombie::schema synombie::providers synombie::agent
+    synombie::dsp synombie::schema synombie::patch synombie::providers synombie::agent
     nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 target_compile_definitions(synombie_unit_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

@@ -223,8 +223,10 @@ def diff(a: PatchState, b: PatchState) -> list[dict]:
 
 
 def describe_diff(d: list[dict]) -> str:
-    """Human line for the chat panel, e.g. 'filter.cutoff_hz 8000 -> 1200'."""
+    """Human line for the chat panel (PAT-04), e.g. 'filter.cutoff_hz 8000 → 1200 Hz'."""
     def fmt(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
         if isinstance(v, float):
             return f"{v:.4g}"
         return "none" if v is None else str(v)
@@ -233,7 +235,9 @@ def describe_diff(d: list[dict]) -> str:
         if c["kind"] == "wavetable":
             parts.append(f"{c['id']} wavetable script {'set' if c['to'] else 'cleared'}")
         else:
-            parts.append(f"{c['id']} {fmt(c['from'])} -> {fmt(c['to'])}")
+            p = schema.BY_ID.get(c["id"]) if c["kind"] == "param" else None
+            unit = f" {p.unit}" if p is not None and p.unit else ""
+            parts.append(f"{c['id']} {fmt(c['from'])} → {fmt(c['to'])}{unit}")
     return "; ".join(parts)
 
 
@@ -254,15 +258,19 @@ def to_json(state: PatchState) -> str:
 
 def from_json(text: str) -> tuple[PatchState, list[str]]:
     """Load a preset. Unknown params are skipped with a warning (forward
-    compatibility); values are validated exactly like AI edits."""
+    compatibility, SCH-05: a newer version loads too); values are validated
+    exactly like AI edits."""
     raw = json.loads(text)
-    if raw.get("format") != PRESET_FORMAT:
+    if not isinstance(raw, dict) or raw.get("format") != PRESET_FORMAT:
         raise PatchError("Not a preset file")
-    if raw.get("version", 0) > PRESET_VERSION:
-        raise PatchError(f"Preset version {raw['version']} is newer than this synth supports")
+    warns = []
+    version = raw.get("version", 0)
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise PatchError("Preset version must be a whole number")
+    if version > PRESET_VERSION:
+        warns.append(f"preset version {version} is newer than this synth's {PRESET_VERSION}; unknown parameters skipped")
     st = PatchState()
     st.meta = raw.get("meta", st.meta)
-    warns = []
     for k, v in raw.get("values", {}).items():
         if k not in schema.BY_ID:
             warns.append(f"skipped unknown parameter {k}")
