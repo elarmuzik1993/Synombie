@@ -144,7 +144,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R33. Fixed voice pool.** A note with every voice busy steals one (oldest released first, then
   oldest held). The stolen voice fades out over 5 ms on its own slot while the new note fades in
   on a spare one, so the pool has twice `maxVoices` slots and a steal never cuts a voice
-  (`SineVoices` does this, tested in `tests/unit/dsp/SineVoicesTests.cpp`). CPU is budgeted for
+  (`dsp::VoicePool` does this, tested in `tests/unit/dsp/VoicePoolTests.cpp`). CPU is budgeted for
   the full pool (R35).
 - **R34. Per block across layers.** A virtual call or a parameter read per block is fine, per
   sample is not. `engine` to `dsp` contracts take whole blocks; the mod matrix runs inside `dsp`

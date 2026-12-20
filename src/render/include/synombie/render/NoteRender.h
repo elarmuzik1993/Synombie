@@ -23,10 +23,10 @@ struct StereoBuffer
     std::vector<float> left, right;
 };
 
-/** Renders one note of a patch offline, through the same `dsp` blocks the processor plays, in
-    blocks of 32 samples as the prototype modulates: what the ears and History previews hear
-    (TDD "Ears"). Today that is the M0 sound, sine voices through the master volume; each
-    engine block joins it as it lands in M1. Any thread; allocates its buffer. */
+/** Renders one note of a patch offline, through the same voice pool and mapping the processor
+    plays, in blocks of 128 samples (R37): what the ears and History previews hear (TDD "Ears").
+    Today that is the oscillators and amp envelope through the master volume; each engine block
+    joins it as it lands in M1. Any thread but the audio thread; allocates its buffer. */
 StereoBuffer renderNote (const patch::PatchState& state, const Note& note = {});
 
 } // namespace synombie::render

@@ -19,6 +19,7 @@ target_link_libraries(synombie_engine INTERFACE
     synombie::dsp
     synombie::schema
     synombie::patch
+    synombie::render
     synombie::providers
     synombie::agent
     synombie::net

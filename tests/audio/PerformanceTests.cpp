@@ -3,7 +3,7 @@
 // Mac (PLAN.md, M1); this test runs everywhere so a slowdown shows up in verify.sh first.
 // The budget is enforced only in optimised builds without sanitizers; other builds just report.
 #include "support/OfflineRenderer.h"
-#include "synombie/dsp/SineVoices.h"
+#include "synombie/dsp/VoicePool.h"
 #include "synombie/engine/SynthProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,8 +11,9 @@
 #include <chrono>
 #include <cstdio>
 
-using synombie::dsp::SineVoices;
+using synombie::dsp::VoicePool;
 using synombie::engine::SynthProcessor;
+namespace params = synombie::engine::params;
 using namespace synombie::test;
 
 namespace
@@ -31,11 +32,14 @@ constexpr bool enforceBudget = false;
 TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][performance]")
 {
     SynthProcessor p;
+    auto* unison = p.getState().getParameter (params::idFor ("osc1.unison_voices").getParamID());
+    REQUIRE (unison != nullptr);
+    unison->setValueNotifyingHost (unison->convertTo0to1 (7.0f)); // NFR-03: 7-voice unison
 
     RenderSettings settings;
     settings.sampleRate = sampleRate;
     settings.blockSizes = { 128 };
-    for (int v = 0; v < SineVoices::maxVoices; ++v)
+    for (int v = 0; v < VoicePool::maxVoices; ++v)
         settings.midi.push_back ({ v, juce::MidiMessage::noteOn (1, 36 + 5 * v, 0.8f) });
 
     const auto numSamples = static_cast<int> (sampleRate * seconds);
@@ -53,8 +57,9 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
     }
 
     const auto cpu = best / seconds;
-    std::printf ("cpu: %d voices, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n", SineVoices::maxVoices,
-                 100.0 * cpu, 100.0 * cpuBudget, enforceBudget ? "" : ", not enforced in this build");
+    std::printf ("cpu: %d voices, 7-voice unison, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
+                 VoicePool::maxVoices, 100.0 * cpu, 100.0 * cpuBudget,
+                 enforceBudget ? "" : ", not enforced in this build");
 
     if constexpr (enforceBudget)
         CHECK (cpu < cpuBudget);

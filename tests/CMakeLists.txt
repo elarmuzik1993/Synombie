@@ -4,8 +4,9 @@ include(Catch)
 # Unit tests of every pure module, one folder each (tests/unit/<module>/, docs/ARCHITECTURE.md):
 # no JUCE, so they build and run in seconds (verify.sh --quick). Link each module tested.
 add_executable(synombie_unit_tests
+    unit/dsp/AdsrTests.cpp
     unit/dsp/GainTests.cpp
-    unit/dsp/SineVoicesTests.cpp
+    unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp
     unit/dsp/WavetableOscillatorTests.cpp
     unit/schema/SchemaTests.cpp
@@ -18,6 +19,7 @@ add_executable(synombie_unit_tests
     unit/render/BuiltinWavetablesTests.cpp
     unit/render/ModulationTests.cpp
     unit/render/NoteRenderTests.cpp
+    unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
     unit/agent/PromptCallTests.cpp)

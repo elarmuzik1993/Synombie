@@ -24,6 +24,16 @@ SynthProcessor::SynthProcessor()
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       providerCall (std::make_unique<net::JuceHttpClient>())
 {
+    for (const auto& spec : schema::parameters())
+        parameterValues.push_back (&rawParameter (state, spec.id));
+    blockValues.assign (parameterValues.size(), 0.0);
+}
+
+double SynthProcessor::getTailLengthSeconds() const
+{
+    const auto* release = state.getRawParameterValue (params::idFor ("env1.release_ms").getParamID());
+    // -80 dB is 80 / 60 of the release time, which is to -60 dB.
+    return release != nullptr ? static_cast<double> (release->load()) / 1000.0 * 80.0 / 60.0 : 0.0;
 }
 
 SynthProcessor::~SynthProcessor()
@@ -85,18 +95,33 @@ void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
         voices.allNotesOff();
 }
 
-void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, int start, int numSamples) noexcept
+void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
+                                   int numSamples) noexcept
 {
     if (numSamples <= 0)
         return;
 
-    std::array<float*, 2> channels {};
     const auto numChannels = juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels(), 2);
+    if (numChannels == 2)
+    {
+        voices.process (settings, buffer.getWritePointer (0, start), buffer.getWritePointer (1, start), numSamples);
+        return;
+    }
+    if (numChannels < 1)
+        return;
 
-    for (int ch = 0; ch < numChannels; ++ch)
-        channels[static_cast<size_t> (ch)] = buffer.getWritePointer (ch, start);
-
-    voices.process (channels.data(), numChannels, numSamples);
+    // Mono: the voices render in stereo, in short pieces on the stack, and are summed at -6 dB.
+    auto* out = buffer.getWritePointer (0, start);
+    for (int done = 0; done < numSamples;)
+    {
+        constexpr int piece = 64;
+        std::array<float, piece> left {}, right {};
+        const auto n = juce::jmin (piece, numSamples - done);
+        voices.process (settings, left.data(), right.data(), n);
+        for (int i = 0; i < n; ++i)
+            out[done + i] += 0.5f * (left[static_cast<size_t> (i)] + right[static_cast<size_t> (i)]);
+        done += n;
+    }
 }
 
 void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept
@@ -106,18 +131,23 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     const auto numSamples = buffer.getNumSamples();
     buffer.clear();
 
+    // Every knob's target, read once for the block (R10, R34); the voices glide to them (R13).
+    for (size_t i = 0; i < parameterValues.size(); ++i)
+        blockValues[i] = static_cast<double> (parameterValues[i]->load (std::memory_order_relaxed));
+    const auto settings = voiceMapping.map (blockValues);
+
     // Split the block at each MIDI event, so notes start on their exact sample.
     int position = 0;
 
     for (const auto metadata : midi)
     {
         const auto eventPosition = juce::jlimit (0, numSamples, metadata.samplePosition);
-        renderVoices (buffer, position, eventPosition - position);
+        renderVoices (buffer, settings, position, eventPosition - position);
         handleMidi (metadata.getMessage());
         position = eventPosition;
     }
 
-    renderVoices (buffer, position, numSamples - position);
+    renderVoices (buffer, settings, position, numSamples - position);
 
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
     volume.process (buffer.getArrayOfWritePointers(), juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels()),
