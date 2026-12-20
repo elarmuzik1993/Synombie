@@ -35,7 +35,9 @@ WavetableOscillator::UnisonVoice WavetableOscillator::voiceAt (const Settings& s
     const auto centre = noteHertz * std::exp2 ((s.semitones + s.fineCents / 100.0) / 12.0);
     const auto pan = 0.5 + 0.5 * u * std::clamp (s.stereoSpread, 0.0, 1.0);
     return { centre * std::exp2 (u * s.unisonDetuneCents / 1200.0) / sampleRate,
-             gain * std::cos (pan * std::numbers::pi / 2.0), gain * std::sin (pan * std::numbers::pi / 2.0) };
+             // Equal power, written so that a centred voice gets bit-identical sides on every libm:
+             // sin(x) is cos(pi/2 - x), and cos(pi/4) and sin(pi/4) differ in the last bit.
+             gain * std::cos (pan * std::numbers::pi / 2.0), gain * std::cos ((1.0 - pan) * std::numbers::pi / 2.0) };
 }
 
 void WavetableOscillator::process (const Wavetable* table, const Settings& from, const Settings& to, float* left,
