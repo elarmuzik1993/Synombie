@@ -39,6 +39,11 @@ result here as a dated line.
         the engine owns the patch model (`engine::PatchBinding`), MCP set_params goes through it
   - [ ] `render`: mod routes resolved to indices, the modulation maths and the offline note
         render are in; each engine block's mapping joins it with the block (ENG-01 to ENG-06)
+  - [ ] Oscillators (ENG-01): `dsp::Wavetable` (band-limited copies by harmonic count, R23a,
+        R24), `dsp::WavetableOscillator` (tune, level, position, unison, spread, seeded phases)
+        and the six built-in tables in `render`, checked against the prototype
+        (`tests/fixtures/render/`), are in; still to come: the voice pool in the engine, the
+        table hand-over (R21, R25), smoothing (R13) and unison fades (R15)
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)

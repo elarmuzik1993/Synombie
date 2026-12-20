@@ -6,6 +6,8 @@ include(Catch)
 add_executable(synombie_unit_tests
     unit/dsp/GainTests.cpp
     unit/dsp/SineVoicesTests.cpp
+    unit/dsp/WavetableTests.cpp
+    unit/dsp/WavetableOscillatorTests.cpp
     unit/schema/SchemaTests.cpp
     unit/schema/ValueTextTests.cpp
     unit/patch/CloseMatchesTests.cpp
@@ -13,6 +15,7 @@ add_executable(synombie_unit_tests
     unit/patch/DiffTests.cpp
     unit/patch/PatchTests.cpp
     unit/patch/PresetTests.cpp
+    unit/render/BuiltinWavetablesTests.cpp
     unit/render/ModulationTests.cpp
     unit/render/NoteRenderTests.cpp
     unit/providers/AnthropicMessagesTests.cpp

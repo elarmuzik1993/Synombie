@@ -15,7 +15,10 @@ _Updated 2026-12-20_
   set_params goes through it; plugin state is the preset JSON (HST-03), M0's XML still loads.
 - `render` (thin): routes to indices, the modulation maths, `renderNote` offline (today the M0
   sound). Nothing in `engine` uses it yet; the audio thread still reads parameter atomics.
-- CI green on `main` at 9ee483c (patch merged), 2026-12-20.
+- Oscillators (ENG-01), not yet played: `dsp::Wavetable` (11 copies by harmonic count, ~2.8 MB),
+  `dsp::WavetableOscillator` (unison, spread, xorshift phases), `render::builtinWavetable` (the
+  six tables, matched to the prototype by `tests/fixtures/render/generate.py`).
+- CI green on `main` at 59496c7 (render and patch binding merged), 2026-12-20.
 - Provider spike (PRV-01, PRV-02, CHT-03): `providers`, `agent`, `net::JuceHttpClient`,
   `engine::ProviderCall` and a test strip under the knobs. Presets OpenRouter, Ollama, Claude
   (Anthropic Messages, `claude-opus-5-5`, server-side fallbacks on) and Gemini (OpenAI endpoint,
@@ -33,9 +36,10 @@ _Updated 2026-12-20_
    replace the hand-written `claude_*.json` fixtures with recorded replies.
 3. Rest of M0: host matrix (HST-02).
 4. M1 engine port, block by block (ENG-01 to ENG-06), each with its `render` mapping; the mod
-   routes and wavetables go to the audio thread through the hand-over below.
-5. Per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
-   band-limited wavetable copies (R24); pitch bend, sustain (ENG-10, ENG-11), prototype too.
+   routes and wavetables go to the audio thread through the hand-over below. Next: a voice pool
+   playing `WavetableOscillator` in place of `SineVoices`, with R13 smoothing and R15 fades.
+5. Per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`); pitch bend,
+   sustain (ENG-10, ENG-11), prototype too.
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
@@ -52,6 +56,8 @@ _Updated 2026-12-20_
 - `verify.sh` on Windows: the reference step looks for `.venv/bin/python` and, in a `vcvars64`
   shell, `python3` is the Store stub. Run `python -m pytest` from `reference/` in a venv.
 - `scripts/test-checks.sh` takes about 35 min on Windows (55 cases, 45 s per boundary check).
+- Wavetable copies go by octave, so a note can play up to half the harmonics the prototype's
+  per-note band-limit keeps (slightly darker); measure against ENG-08 when the engine plays it.
 - macOS builds are arm64 only; universal is needed before any build leaves the M1 Mac.
 - Knob moves record no undo step yet (gesture-grouped steps come with the M2 UI), and undoing an
   AI turn puts back knobs moved after it.
