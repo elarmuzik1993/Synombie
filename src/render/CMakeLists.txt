@@ -4,7 +4,8 @@
 add_library(synombie_render STATIC
     BuiltinWavetables.cpp
     Modulation.cpp
-    NoteRender.cpp)
+    NoteRender.cpp
+    VoiceMapping.cpp)
 add_library(synombie::render ALIAS synombie_render)
 
 target_include_directories(synombie_render PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

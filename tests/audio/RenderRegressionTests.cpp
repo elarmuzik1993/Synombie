@@ -27,6 +27,16 @@ constexpr double sampleRate = 48000.0;
 juce::AudioBuffer<float> renderReferenceScenario()
 {
     SynthProcessor p;
+    auto set = [&p] (std::string_view id, float value)
+    {
+        auto* param = p.getState().getParameter (params::idFor (id).getParamID());
+        REQUIRE (param != nullptr);
+        param->setValueNotifyingHost (param->convertTo0to1 (value));
+    };
+    // A 3-voice saw unison with a short release: band-limited copies, detune, spread, envelope.
+    set ("osc1.wavetable", 2.0f); // saw
+    set ("osc1.unison_voices", 3.0f);
+    set ("env1.release_ms", 80.0f);
     auto* volume = p.getState().getParameter (params::idFor (synombie::schema::ids::masterVolumeDb).getParamID());
 
     RenderSettings settings;

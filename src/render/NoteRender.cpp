@@ -1,7 +1,8 @@
 #include "synombie/render/NoteRender.h"
 
 #include "synombie/dsp/Gain.h"
-#include "synombie/dsp/SineVoices.h"
+#include "synombie/dsp/VoicePool.h"
+#include "synombie/render/VoiceMapping.h"
 #include "synombie/schema/Schema.h"
 
 #include <algorithm>
@@ -14,7 +15,7 @@ namespace synombie::render
 
 StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
 {
-    constexpr std::size_t block = 32; // the prototype's BLOCK
+    constexpr std::size_t block = 128; // every offline render's block size (R37)
 
     const auto gate = static_cast<std::size_t> (std::max (0.0, note.holdSeconds * note.sampleRate));
     const auto length = gate + static_cast<std::size_t> (std::max (0.0, note.tailSeconds * note.sampleRate));
@@ -23,7 +24,9 @@ StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
     out.left.assign (length, 0.0f);
     out.right.assign (length, 0.0f);
 
-    dsp::SineVoices voices;
+    const VoiceMapping mapping;
+    const auto settings = mapping.map (state.values);
+    dsp::VoicePool voices;
     dsp::Gain volume;
     voices.prepare (note.sampleRate);
     volume.prepare (note.sampleRate);
@@ -39,7 +42,7 @@ StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
         const auto end = std::min (length, start < gate ? std::min (gate, start + block) : start + block);
         std::array<float*, 2> channels { out.left.data() + start, out.right.data() + start };
         const auto n = static_cast<int> (end - start);
-        voices.process (channels.data(), 2, n);
+        voices.process (settings, channels[0], channels[1], n);
         volume.process (channels.data(), 2, n);
         start = end;
         if (start == gate)

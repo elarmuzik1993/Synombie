@@ -1,16 +1,18 @@
 #pragma once
 
 #include "synombie/dsp/Gain.h"
-#include "synombie/dsp/SineVoices.h"
+#include "synombie/dsp/VoicePool.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ProviderCall.h"
 #include "synombie/net/McpServer.h"
+#include "synombie/render/VoiceMapping.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <vector>
 
 namespace synombie::engine
 {
@@ -18,8 +20,8 @@ namespace synombie::engine
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
-    M0 sound: polyphonic sines through the master volume. The real engine (RDD ENG-01 to
-    ENG-08) replaces the voices in M1; the bus layout, MIDI handling and state stay. */
+    Sound: the voice pool (two wavetable oscillators and the amp envelope per note) through the
+    master volume; the rest of the engine (RDD ENG-02, ENG-04 to ENG-06) joins it in M1. */
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
@@ -43,7 +45,8 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return dsp::SineVoices::defaultFadeSeconds; }
+    /** The amp envelope's release to -80 dB. */
+    double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -77,12 +80,16 @@ public:
 
 private:
     void handleMidi (const juce::MidiMessage& message) noexcept;
-    void renderVoices (juce::AudioBuffer<float>& buffer, int start, int numSamples) noexcept;
+    void renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
+                       int numSamples) noexcept;
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
-    dsp::SineVoices voices;
+    std::vector<std::atomic<float>*> parameterValues; // every schema row's atomic, in schema order
+    std::vector<double> blockValues;                  // their values, read once per block (R10)
+    render::VoiceMapping voiceMapping;
+    dsp::VoicePool voices;
     dsp::Gain volume;
     PatchBinding patchBinding { state }; // after `state`, whose parameters it holds
     ProviderCall providerCall;           // composition root: the concrete HTTPS client is built here

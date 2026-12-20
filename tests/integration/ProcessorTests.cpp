@@ -14,24 +14,46 @@
 #include <cstring>
 #include <vector>
 
-using synombie::dsp::SineVoices;
 using synombie::engine::SynthProcessor;
 namespace params = synombie::engine::params;
 using namespace synombie::test;
 
 namespace
 {
-juce::RangedAudioParameter& volumeParameter (SynthProcessor& p)
+// One note of the default patch at full velocity, once its envelope holds at full level: osc1's
+// level (the prototype's velocity gain is 0.3 + 0.7 velocity, 1 here).
+constexpr float noteLevel = 0.7f;
+
+juce::RangedAudioParameter& parameter (SynthProcessor& p, std::string_view id)
 {
-    auto* param = p.getState().getParameter (params::idFor (synombie::schema::ids::masterVolumeDb).getParamID());
+    auto* param = p.getState().getParameter (params::idFor (id).getParamID());
     REQUIRE (param != nullptr);
     return *param;
 }
 
+juce::RangedAudioParameter& volumeParameter (SynthProcessor& p)
+{
+    return parameter (p, synombie::schema::ids::masterVolumeDb);
+}
+
+void setParameter (SynthProcessor& p, std::string_view id, float value)
+{
+    auto& param = parameter (p, id);
+    param.setValueNotifyingHost (param.convertTo0to1 (value));
+}
+
 void setVolumeDb (SynthProcessor& p, float db)
 {
-    auto& param = volumeParameter (p);
-    param.setValueNotifyingHost (param.convertTo0to1 (db));
+    setParameter (p, synombie::schema::ids::masterVolumeDb, db);
+}
+
+// A flat amp envelope with short ends, so a note's level is noteLevel from the first ms on and
+// a note-off is silent within 2 ms.
+void flatEnvelope (SynthProcessor& p)
+{
+    setParameter (p, "env1.attack_ms", 0.5f);
+    setParameter (p, "env1.sustain", 1.0f);
+    setParameter (p, "env1.release_ms", 1.0f);
 }
 
 float peak (const juce::AudioBuffer<float>& b, int channel, int start, int num)
@@ -199,13 +221,15 @@ TEST_CASE ("bus layouts: mono or stereo out, no input", "[engine][layout]")
     {
         REQUIRE (p.setBusesLayout (layout (Set::mono())));
         setVolumeDb (p, 0.0f);
+        flatEnvelope (p);
 
         RenderSettings settings;
         settings.midi = { noteOn (0, 69) };
 
         const auto result = renderOffline (p, silence (4800), settings);
         REQUIRE (result.output.getNumChannels() == 1);
-        CHECK_THAT (peak (result.output, 0, 2400, 2400), Catch::Matchers::WithinRel (SineVoices::peakLevel, 2e-3f));
+        // A centred voice is the same on both sides, so their -6 dB sum is its level.
+        CHECK_THAT (peak (result.output, 0, 2400, 2400), Catch::Matchers::WithinRel (noteLevel, 2e-3f));
     }
 }
 
@@ -220,15 +244,16 @@ TEST_CASE ("notes start on their exact sample and stop after note-off", "[engine
 {
     SynthProcessor p;
     setVolumeDb (p, 0.0f);
+    flatEnvelope (p);
 
     RenderSettings settings;
     settings.blockSizes = { 256 };
     settings.midi = { noteOn (1000, 60), noteOff (12000, 60) };
 
     const auto result = renderOffline (p, silence (24000), settings);
-    // The note starts at sample 1000 with sine phase 0, so 1001 is its first non-zero sample.
+    // The note starts at sample 1000 with its envelope at 0, so 1001 is its first non-zero sample.
     CHECK (firstNonZeroSample (result.output, 0) == 1001);
-    CHECK (peak (result.output, 0, 2000, 8000) > 0.9f * SineVoices::peakLevel);
+    CHECK (peak (result.output, 0, 2000, 8000) > 0.9f * noteLevel);
     CHECK (peak (result.output, 0, 13000, 11000) <= 0.0f);
     // Both channels carry the same signal.
     CHECK (std::memcmp (result.output.getReadPointer (0), result.output.getReadPointer (1), sizeof (float) * 24000)
@@ -242,6 +267,7 @@ TEST_CASE ("processBlock is real-time safe and correct for any block size", "[en
 
     SynthProcessor p;
     setVolumeDb (p, -6.0f);
+    flatEnvelope (p);
 
     RenderSettings settings;
     settings.blockSizes = { blockSize };
@@ -252,7 +278,7 @@ TEST_CASE ("processBlock is real-time safe and correct for any block size", "[en
     CHECK (result.allocationsInProcessBlock == 0);
     CHECK (allFinite (result.output));
     CHECK_THAT (peak (result.output, 0, 7200, 4800),
-                Catch::Matchers::WithinRel (SineVoices::peakLevel * decibelsToGain (-6.0f), 2e-3f));
+                Catch::Matchers::WithinRel (noteLevel * decibelsToGain (-6.0f), 2e-3f));
 }
 
 TEST_CASE ("parameter automation and dense MIDI do not allocate on the audio thread", "[engine][realtime]")
@@ -275,6 +301,7 @@ TEST_CASE ("sample-rate changes re-prepare cleanly", "[engine][lifecycle]")
 {
     SynthProcessor p;
     setVolumeDb (p, -6.0f);
+    flatEnvelope (p);
 
     for (const auto rate : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
     {
@@ -287,7 +314,7 @@ TEST_CASE ("sample-rate changes re-prepare cleanly", "[engine][lifecycle]")
         const auto result = renderOffline (p, silence (length), settings);
         CHECK (result.allocationsInProcessBlock == 0);
         CHECK_THAT (peak (result.output, 0, length / 2, length / 2),
-                    Catch::Matchers::WithinRel (SineVoices::peakLevel * decibelsToGain (-6.0f), 3e-3f));
+                    Catch::Matchers::WithinRel (noteLevel * decibelsToGain (-6.0f), 3e-3f));
     }
 }
 

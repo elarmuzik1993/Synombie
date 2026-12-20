@@ -26,13 +26,32 @@ float peak (const std::vector<float>& x, std::size_t from, std::size_t to)
 
 TEST_CASE ("a note is hold plus tail long, stereo, and silent after its release", "[render]")
 {
+    patch::Patch p;
+    const std::vector<patch::ParamEdit> shortRelease { { "env1.release_ms", 10 } };
+    p.setParams (shortRelease);
+
     const render::Note note { 69, 1.0f, 0.5, 0.25, 48000.0 };
-    const auto out = render::renderNote (patch::PatchState(), note);
+    const auto out = render::renderNote (p.state(), note);
 
     REQUIRE (out.left.size() == 36000);
     CHECK (out.right == out.left);
     CHECK (peak (out.left, 0, 24000) > 0.01f);
-    CHECK (peak (out.left, 24000 + 1000, 36000) == 0.0f); // the 5 ms fade is long over
+    CHECK (peak (out.left, 24000 + 1000, 36000) == 0.0f); // -80 dB 13 ms after the release
+}
+
+TEST_CASE ("the render plays the patch's oscillators and envelope", "[render]")
+{
+    // The default patch: basic_shapes at position 0 (a sine) at level 0.7, sustain 0.8, and the
+    // prototype's velocity gain 0.3 + 0.7 * 0.8, through -6 dB.
+    const auto out = render::renderNote (patch::PatchState(), { 57, 0.8f, 1.0, 0.0, 48000.0 });
+    const auto expected = 0.7 * 0.8 * (0.3 + 0.7 * 0.8) * std::pow (10.0, -6.0 / 20.0);
+    CHECK_THAT (static_cast<double> (peak (out.left, 40000, 48000)), Catch::Matchers::WithinRel (expected, 0.01));
+
+    patch::Patch wide;
+    const std::vector<patch::ParamEdit> unison { { "osc1.unison_voices", 5 }, { "osc1.stereo_spread", 1.0 } };
+    wide.setParams (unison);
+    const auto spread = render::renderNote (wide.state(), { 57, 0.8f, 0.2, 0.0, 48000.0 });
+    CHECK (spread.left != spread.right);
 }
 
 TEST_CASE ("the master volume sets the level", "[render]")

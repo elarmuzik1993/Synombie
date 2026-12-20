@@ -1,0 +1,70 @@
+// Schema values to voice settings: every oscillator and amp envelope parameter reaches the pool.
+#include "synombie/patch/Patch.h"
+#include "synombie/render/VoiceMapping.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+#include <vector>
+
+using namespace synombie;
+
+TEST_CASE ("the default patch maps to the default sound", "[render][voices]")
+{
+    const render::VoiceMapping mapping;
+    const auto s = mapping.map (patch::PatchState().values);
+
+    CHECK (s.oscillators[0].enabled);
+    CHECK_FALSE (s.oscillators[1].enabled);
+    CHECK (s.oscillators[0].table != nullptr);
+    CHECK (s.oscillators[0].table->getNumFrames() == 64);
+    CHECK (s.oscillators[0].settings.level == 0.7);
+    CHECK (s.oscillators[0].settings.unisonVoices == 1);
+    CHECK (s.amp.attackMs == 5.0);
+    CHECK (s.amp.sustain == 0.8);
+}
+
+TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][voices]")
+{
+    patch::Patch p;
+    const std::vector<patch::ParamEdit> edits {
+        { "osc2.enabled", true },    { "osc2.wavetable", "saw" },  { "osc2.wt_pos", 0.25 },
+        { "osc2.level", 0.4 },       { "osc2.semitones", -12 },    { "osc2.fine", 7 },
+        { "osc2.unison_voices", 5 }, { "osc2.unison_detune", 33 }, { "osc2.stereo_spread", 0.1 },
+        { "env1.attack_ms", 12 },    { "env1.decay_ms", 900 },     { "env1.sustain", 0.3 },
+        { "env1.release_ms", 1500 },
+    };
+    REQUIRE (p.setParams (edits).error.empty());
+
+    const render::VoiceMapping mapping;
+    const auto s = mapping.map (p.state().values);
+    const auto& o = s.oscillators[1];
+    CHECK (o.enabled);
+    CHECK (o.settings.position == 0.25);
+    CHECK (o.settings.level == 0.4);
+    CHECK (o.settings.semitones == -12);
+    CHECK (o.settings.fineCents == 7.0);
+    CHECK (o.settings.unisonVoices == 5);
+    CHECK (o.settings.unisonDetuneCents == 33.0);
+    CHECK (o.settings.stereoSpread == 0.1);
+    CHECK (s.amp.attackMs == 12.0);
+    CHECK (s.amp.decayMs == 900.0);
+    CHECK (s.amp.sustain == 0.3);
+    CHECK (s.amp.releaseMs == 1500.0);
+
+    // The saw table is not the default basic_shapes one, and every instance shares it.
+    CHECK (o.table != s.oscillators[0].table);
+    CHECK (render::VoiceMapping().map (p.state().values).oscillators[1].table == o.table);
+}
+
+TEST_CASE ("custom plays the sine table until scripts arrive", "[render][voices]")
+{
+    patch::Patch sine, custom;
+    const std::vector<patch::ParamEdit> toSine { { "osc1.wavetable", "sine" } };
+    const std::vector<patch::ParamEdit> toCustom { { "osc1.wavetable", "custom" } };
+    sine.setParams (toSine);
+    custom.setParams (toCustom);
+    const render::VoiceMapping mapping;
+    CHECK (mapping.map (custom.state().values).oscillators[0].table
+           == mapping.map (sine.state().values).oscillators[0].table);
+}

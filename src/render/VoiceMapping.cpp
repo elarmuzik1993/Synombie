@@ -1,0 +1,96 @@
+#include "synombie/render/VoiceMapping.h"
+
+#include "synombie/patch/PatchState.h"
+#include "synombie/render/BuiltinWavetables.h"
+#include "synombie/schema/Schema.h"
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <string_view>
+
+namespace synombie::render
+{
+namespace
+{
+std::size_t indexFor (std::string_view id)
+{
+    const auto index = patch::indexOf (id);
+    return index.value_or (0); // every id here is a schema row; SchemaTests pin them
+}
+
+/** The built-in tables, by name, built on first use and kept for the life of the process. */
+const dsp::Wavetable* sharedBuiltin (std::string_view name)
+{
+    static constexpr std::array<std::string_view, 6> names {
+        "basic_shapes", "sine", "saw", "square", "pwm", "formant"
+    };
+    static const auto tables = []
+    {
+        std::array<std::unique_ptr<const dsp::Wavetable>, names.size()> built;
+        for (std::size_t i = 0; i < names.size(); ++i)
+            built[i] = builtinWavetable (names[i]);
+        return built;
+    }();
+
+    for (std::size_t i = 0; i < names.size(); ++i)
+        if (names[i] == name)
+            return tables[i].get();
+    return tables[1].get(); // custom and unknown names: sine
+}
+
+double at (std::span<const double> values, std::size_t index) noexcept
+{
+    return index < values.size() ? values[index] : 0.0;
+}
+
+int whole (double v) noexcept
+{
+    return static_cast<int> (std::lround (v));
+}
+} // namespace
+
+VoiceMapping::VoiceMapping()
+{
+    for (std::size_t o = 0; o < oscillators.size(); ++o)
+    {
+        const auto prefix = std::string ("osc") + std::to_string (o + 1) + ".";
+        auto id = [&] (std::string_view name) { return indexFor (prefix + std::string (name)); };
+        oscillators[o] = { id ("enabled"),       id ("wavetable"),     id ("wt_pos"),
+                           id ("level"),         id ("semitones"),     id ("fine"),
+                           id ("unison_voices"), id ("unison_detune"), id ("stereo_spread") };
+    }
+    attack = indexFor ("env1.attack_ms");
+    decay = indexFor ("env1.decay_ms");
+    sustain = indexFor ("env1.sustain");
+    release = indexFor ("env1.release_ms");
+
+    const auto* spec = schema::find ("osc1.wavetable");
+    for (std::size_t i = 0; i < tables.size(); ++i)
+        tables[i] = sharedBuiltin (spec != nullptr && i < spec->options.size() ? spec->options[i] : "sine");
+}
+
+dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noexcept
+{
+    dsp::VoiceSettings s;
+    for (std::size_t o = 0; o < oscillators.size(); ++o)
+    {
+        const auto& i = oscillators[o];
+        auto& osc = s.oscillators[o];
+        osc.enabled = at (values, i.enabled) >= 0.5;
+        osc.table = tables[static_cast<std::size_t> (
+            std::clamp (whole (at (values, i.wavetable)), 0, static_cast<int> (tables.size()) - 1))];
+        osc.settings.position = at (values, i.position);
+        osc.settings.level = at (values, i.level);
+        osc.settings.semitones = whole (at (values, i.semitones));
+        osc.settings.fineCents = at (values, i.fine);
+        osc.settings.unisonVoices = whole (at (values, i.unisonVoices));
+        osc.settings.unisonDetuneCents = at (values, i.unisonDetune);
+        osc.settings.stereoSpread = at (values, i.stereoSpread);
+    }
+    s.amp = { at (values, attack), at (values, decay), at (values, sustain), at (values, release) };
+    return s;
+}
+
+} // namespace synombie::render

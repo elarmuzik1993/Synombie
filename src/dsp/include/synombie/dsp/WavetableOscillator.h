@@ -13,8 +13,8 @@ namespace synombie::dsp
 
     Real-time safe: start() and process() never allocate, lock or throw; the table is borrowed,
     not owned (R21: its producer frees it). Each unison voice picks the band-limited copy for its
-    own pitch (R24). Settings hold for one call; knob smoothing (R13) and the click-free unison
-    change (R15) come with the voice that owns the oscillator. */
+    own pitch (R24). The caller glides the settings (VoicePool, R13); a unison count change is
+    not yet faded (R15). */
 class WavetableOscillator
 {
 public:
@@ -37,10 +37,25 @@ public:
         same seed gives the same samples (R37). */
     void start (double hertz, std::uint32_t seed) noexcept;
 
-    /** Adds numSamples of the oscillator into left and right. Silent without a table. */
-    void process (const Wavetable* table, const Settings& settings, float* left, float* right, int numSamples) noexcept;
+    /** Adds numSamples of the oscillator into left and right, every continuous setting moving
+        linearly from `from` to `to` across them (R13); the unison count is `to`'s. Silent without
+        a table. */
+    void process (const Wavetable* table, const Settings& from, const Settings& to, float* left, float* right,
+                  int numSamples) noexcept;
+
+    /** The same, with settings that hold for the call. */
+    void process (const Wavetable* table, const Settings& settings, float* left, float* right, int numSamples) noexcept
+    {
+        process (table, settings, settings, left, right, numSamples);
+    }
 
 private:
+    struct UnisonVoice
+    {
+        double increment, toLeft, toRight;
+    };
+    [[nodiscard]] UnisonVoice voiceAt (const Settings& s, int voice, int voices) const noexcept;
+
     double sampleRate = 48000.0;
     double noteHertz = 440.0;
     std::array<double, maxUnison> phases {};
