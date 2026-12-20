@@ -15,12 +15,15 @@ result here as a dated line.
   - [x] Audio thread rules (`docs/design/AUDIO-THREAD.md`), adapted from Model 51 X
   - [x] Module boundaries and scaffolding (`docs/ARCHITECTURE.md`), checked by
         `scripts/check-boundaries.sh` and `scripts/check-cmake.sh` in `verify.sh` and CI
-  - [ ] One CI run by hand, green on Windows, Ubuntu and macOS
+  - [x] One CI run by hand, green on Windows, Ubuntu and macOS (`main`, 2026-12-19)
   - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
         prototype (40 parameters), host parameters and the knob page generated from it
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
         `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19, OpenRouter waits
         for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
+  - [ ] Ahead of M2: Claude (Anthropic Messages adapter, PRV-01) and Gemini (Google's OpenAI
+        endpoint) presets in the same strip, fixture-tested; live check waits for
+        `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` (`synombie_engine_tests "[.live][hosted]"`)
   - [x] MCP spike: serve set_params on 127.0.0.1 (MCP-01); no library, a hand-written server
         in `net` (PO-03)
   - [x] Claude Code and Antigravity each turn one knob (MCP-05): both set `master.volume_db`

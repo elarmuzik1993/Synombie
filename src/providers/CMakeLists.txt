@@ -1,6 +1,7 @@
 # Provider presets and adapters (RDD PRV-01 to PRV-05): request bodies built and replies parsed,
 # no network. Pure C++20: no JUCE (docs/ARCHITECTURE.md).
 add_library(synombie_providers STATIC
+    AnthropicMessages.cpp
     OpenAiChat.cpp
     Preset.cpp)
 add_library(synombie::providers ALIAS synombie_providers)

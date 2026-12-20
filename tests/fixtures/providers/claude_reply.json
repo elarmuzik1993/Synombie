@@ -1,0 +1,14 @@
+{
+  "id": "msg_01fixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    { "type": "thinking", "thinking": "", "signature": "fixture" },
+    { "type": "text", "text": "Try two saws detuned by 7 cents, " },
+    { "type": "text", "text": "through a low-pass at 400 Hz." }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": { "input_tokens": 21, "output_tokens": 34 }
+}

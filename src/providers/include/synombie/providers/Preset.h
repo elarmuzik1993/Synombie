@@ -6,11 +6,12 @@
 namespace synombie::providers
 {
 
-/** The wire format a provider speaks (TDD "Agent loop and provider adapters"). M0 builds the
-    OpenAI-compatible one; the Anthropic Messages adapter (PRV-01) follows in M2. */
+/** The wire format a provider speaks (TDD "Agent loop and provider adapters", PRV-01): OpenAI
+    Chat Completions, or Anthropic Messages for Claude. */
 enum class Wire
 {
-    openAiChat
+    openAiChat,
+    anthropicMessages
 };
 
 /** A provider preset (RDD PRV-02): where to send a chat and which model to ask. The base URL and
@@ -26,7 +27,7 @@ struct Preset
     int timeoutSeconds = 60;      // per request. Local models get longer: the first call loads the model
 };
 
-/** Every preset, in menu order: OpenRouter, Ollama. LM Studio, Gemini and Claude join in M2. */
+/** Every preset, in menu order: OpenRouter, Ollama, Claude, Gemini. LM Studio joins in M2. */
 std::span<const Preset> presets() noexcept;
 
 /** The preset with this id, or nullptr. */
