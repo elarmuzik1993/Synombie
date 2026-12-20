@@ -30,7 +30,8 @@ Patch edited()
 }
 } // namespace
 
-TEST_CASE ("a preset round-trips, sparse and forward compatible", "[patch]") // test_preset_roundtrip_sparse_and_forward_compatible
+TEST_CASE ("a preset round-trips, sparse and forward compatible",
+           "[patch]") // test_preset_roundtrip_sparse_and_forward_compatible
 {
     const auto p = edited();
     auto raw = Json::parse (toPresetJson (p.state()));

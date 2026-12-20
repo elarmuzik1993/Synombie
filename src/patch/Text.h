@@ -64,7 +64,7 @@ inline std::string list (std::span<const std::string_view> names)
 }
 
 /** Python's sep.join(parts). */
-template <typename Strings>
+template<typename Strings>
 std::string join (const Strings& parts, std::string_view separator)
 {
     std::string out;

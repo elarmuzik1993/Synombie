@@ -22,7 +22,7 @@ std::map<RouteKey, double> routes (const PatchState& state)
     return out;
 }
 
-template <typename Map>
+template<typename Map>
 nlohmann::json lookup (const Map& map, const typename Map::key_type& key)
 {
     const auto it = map.find (key);
@@ -51,9 +51,7 @@ std::vector<Change> diff (const PatchState& before, const PatchState& after)
     const auto specs = schema::parameters();
     for (std::size_t i = 0; i < specs.size(); ++i)
         if (before.values[i] != after.values[i])
-            out.push_back ({ Change::Kind::param,
-                             std::string (specs[i].id),
-                             toJsonValue (specs[i], before.values[i]),
+            out.push_back ({ Change::Kind::param, std::string (specs[i].id), toJsonValue (specs[i], before.values[i]),
                              toJsonValue (specs[i], after.values[i]) });
 
     const auto a = routes (before), b = routes (after);

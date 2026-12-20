@@ -22,7 +22,10 @@ EditResult refuse (std::string message)
 }
 } // namespace
 
-Patch::Patch (PatchState initial) : current (std::move (initial)) {}
+Patch::Patch (PatchState initial)
+    : current (std::move (initial))
+{
+}
 
 void Patch::begin (std::string label)
 {
@@ -98,7 +101,8 @@ EditResult Patch::setParams (std::span<const ParamEdit> edits)
             result.warnings.push_back (std::move (c.warning));
 
         const auto index = *indexOf (edit.id);
-        const auto it = std::find_if (staged.begin(), staged.end(), [index] (const auto& s) { return s.first == index; });
+        const auto it =
+            std::find_if (staged.begin(), staged.end(), [index] (const auto& s) { return s.first == index; });
         if (it != staged.end())
             it->second = c.value;
         else
@@ -113,10 +117,8 @@ EditResult Patch::setParams (std::span<const ParamEdit> edits)
         auto& slot = current.values[index];
         if (slot == value)
             continue;
-        result.changes.push_back ({ Change::Kind::param,
-                                    std::string (specs[index].id),
-                                    toJsonValue (specs[index], slot),
-                                    toJsonValue (specs[index], value) });
+        result.changes.push_back ({ Change::Kind::param, std::string (specs[index].id),
+                                    toJsonValue (specs[index], slot), toJsonValue (specs[index], value) });
         slot = value;
     }
     return result;
@@ -171,9 +173,8 @@ EditResult Patch::addModulation (std::string_view source, std::string_view targe
 
 EditResult Patch::removeModulation (std::string_view source, std::string_view target)
 {
-    const auto it = std::find_if (current.mods.begin(), current.mods.end(), [&] (const ModRoute& r) {
-        return r.source == source && r.target == target;
-    });
+    const auto it = std::find_if (current.mods.begin(), current.mods.end(),
+                                  [&] (const ModRoute& r) { return r.source == source && r.target == target; });
     if (it == current.mods.end())
         return refuse ("No route " + std::string (source) + " -> " + std::string (target));
 

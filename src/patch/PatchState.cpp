@@ -9,7 +9,8 @@
 namespace synombie::patch
 {
 
-PatchState::PatchState() : meta ({ { "name", "Init" }, { "tags", nlohmann::json::array() } })
+PatchState::PatchState()
+    : meta ({ { "name", "Init" }, { "tags", nlohmann::json::array() } })
 {
     for (const auto& spec : schema::parameters())
         values.push_back (spec.defaultValue);

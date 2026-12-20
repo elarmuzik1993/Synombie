@@ -18,7 +18,9 @@ TEST_CASE ("the diff text has units", "[patch]") // test_diff_text_has_units, PA
 {
     Patch p;
     p.begin ("darker");
-    const std::vector<ParamEdit> edits { { "filter.cutoff_hz", 2100 }, { "filter.type", "bp12" }, { "osc2.enabled", true } };
+    const std::vector<ParamEdit> edits { { "filter.cutoff_hz", 2100 },
+                                         { "filter.type", "bp12" },
+                                         { "osc2.enabled", true } };
     p.setParams (edits);
     p.addModulation ("lfo1", "filter.cutoff_hz", 0.25);
     CHECK (describeDiff (p.commit())

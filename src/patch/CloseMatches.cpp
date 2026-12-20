@@ -19,7 +19,9 @@ struct Match
 class SequenceMatcher
 {
 public:
-    SequenceMatcher (std::string_view first, std::string_view second) : a (first), b (second)
+    SequenceMatcher (std::string_view first, std::string_view second)
+        : a (first),
+          b (second)
     {
         for (std::size_t j = 0; j < b.size(); ++j)
             positions[static_cast<unsigned char> (b[j])].push_back (j);
@@ -68,8 +70,7 @@ private:
             --best.b;
             ++best.size;
         }
-        while (best.a + best.size < ahi && best.b + best.size < bhi
-               && a[best.a + best.size] == b[best.b + best.size])
+        while (best.a + best.size < ahi && best.b + best.size < bhi && a[best.a + best.size] == b[best.b + best.size])
             ++best.size;
 
         return best;
@@ -97,13 +98,10 @@ double similarity (std::string_view a, std::string_view b)
     const auto length = a.size() + b.size();
     if (length == 0)
         return 1.0;
-    return 2.0 * static_cast<double> (SequenceMatcher (a, b).matchingCharacters())
-         / static_cast<double> (length);
+    return 2.0 * static_cast<double> (SequenceMatcher (a, b).matchingCharacters()) / static_cast<double> (length);
 }
 
-std::vector<std::string> closeMatches (std::string_view word,
-                                       std::span<const std::string_view> candidates,
-                                       int n,
+std::vector<std::string> closeMatches (std::string_view word, std::span<const std::string_view> candidates, int n,
                                        double cutoff)
 {
     std::vector<std::pair<double, std::string_view>> scored;
