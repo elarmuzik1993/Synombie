@@ -5,6 +5,7 @@ include(Catch)
 # no JUCE, so they build and run in seconds (verify.sh --quick). Link each module tested.
 add_executable(synombie_unit_tests
     unit/dsp/AdsrTests.cpp
+    unit/dsp/FilterTests.cpp
     unit/dsp/GainTests.cpp
     unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp

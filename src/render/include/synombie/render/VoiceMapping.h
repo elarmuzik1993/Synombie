@@ -9,8 +9,8 @@
 namespace synombie::render
 {
 
-/** Schema values to the voice pool's settings: the one place the oscillator and amp envelope
-    parameters meet `dsp` (ENG-01, ENG-03). The engine calls map() once per block on the audio
+/** Schema values to the voice pool's settings: the one place the oscillator, filter and amp
+    envelope parameters meet `dsp` (ENG-01 to ENG-03). The engine calls map() once per block on the audio
     thread with its parameter atomics' values; the offline render calls it with a patch's.
 
     Construct off the audio thread: the first construction in a process builds the built-in
@@ -31,6 +31,7 @@ private:
     };
 
     std::array<OscillatorIndices, 2> oscillators {};
+    std::size_t filterEnabled = 0, filterType = 0, cutoff = 0, resonance = 0;
     std::size_t attack = 0, decay = 0, sustain = 0, release = 0;
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };

@@ -47,10 +47,11 @@ void setVolumeDb (SynthProcessor& p, float db)
     setParameter (p, synombie::schema::ids::masterVolumeDb, db);
 }
 
-// A flat amp envelope with short ends, so a note's level is noteLevel from the first ms on and
-// a note-off is silent within 2 ms.
-void flatEnvelope (SynthProcessor& p)
+// No filter and a flat amp envelope with short ends, so a note's level is noteLevel from the
+// first ms on and a note-off is silent within 2 ms.
+void plainSound (SynthProcessor& p)
 {
+    setParameter (p, "filter.enabled", 0.0f);
     setParameter (p, "env1.attack_ms", 0.5f);
     setParameter (p, "env1.sustain", 1.0f);
     setParameter (p, "env1.release_ms", 1.0f);
@@ -221,7 +222,7 @@ TEST_CASE ("bus layouts: mono or stereo out, no input", "[engine][layout]")
     {
         REQUIRE (p.setBusesLayout (layout (Set::mono())));
         setVolumeDb (p, 0.0f);
-        flatEnvelope (p);
+        plainSound (p);
 
         RenderSettings settings;
         settings.midi = { noteOn (0, 69) };
@@ -244,7 +245,7 @@ TEST_CASE ("notes start on their exact sample and stop after note-off", "[engine
 {
     SynthProcessor p;
     setVolumeDb (p, 0.0f);
-    flatEnvelope (p);
+    plainSound (p);
 
     RenderSettings settings;
     settings.blockSizes = { 256 };
@@ -267,7 +268,7 @@ TEST_CASE ("processBlock is real-time safe and correct for any block size", "[en
 
     SynthProcessor p;
     setVolumeDb (p, -6.0f);
-    flatEnvelope (p);
+    plainSound (p);
 
     RenderSettings settings;
     settings.blockSizes = { blockSize };
@@ -301,7 +302,7 @@ TEST_CASE ("sample-rate changes re-prepare cleanly", "[engine][lifecycle]")
 {
     SynthProcessor p;
     setVolumeDb (p, -6.0f);
-    flatEnvelope (p);
+    plainSound (p);
 
     for (const auto rate : { 44100.0, 48000.0, 96000.0, 192000.0, 22050.0 })
     {

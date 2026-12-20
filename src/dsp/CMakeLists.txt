@@ -1,6 +1,7 @@
 # Pure C++20 DSP: no JUCE, no allocation after prepare(). Tested without any framework code.
 add_library(synombie_dsp STATIC
     Adsr.cpp
+    Filter.cpp
     Gain.cpp
     VoicePool.cpp
     Wavetable.cpp

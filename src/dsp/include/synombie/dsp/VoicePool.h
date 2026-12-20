@@ -1,6 +1,8 @@
 #pragma once
 
 #include "synombie/dsp/Adsr.h"
+#include "synombie/dsp/Filter.h"
+#include "synombie/dsp/LinearGlide.h"
 #include "synombie/dsp/WavetableOscillator.h"
 
 #include <array>
@@ -21,11 +23,13 @@ struct VoiceSettings
     };
 
     std::array<Oscillator, 2> oscillators {};
+    FilterSettings filter {};
     Adsr::Params amp {}; // env1, fixed to amplitude (ENG-03)
 };
 
-/** The instrument's voices (RDD ENG-01, ENG-03): maxVoices notes, each two wavetable oscillators
-    through the amp envelope, scaled by velocity as the prototype does (0.3 + 0.7 velocity).
+/** The instrument's voices (RDD ENG-01 to ENG-03): maxVoices notes, each two wavetable
+    oscillators through the filter and the amp envelope, scaled by velocity as the prototype does
+    (0.3 + 0.7 velocity).
 
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
     stolen voice out over 5 ms on its own slot while the new note starts on a spare one (R33).
@@ -66,7 +70,7 @@ public:
     [[nodiscard]] static double noteToHertz (int midiNote) noexcept;
 
 private:
-    static constexpr int chunk = 32; // samples between glide points; the glide itself is per sample
+    static constexpr int chunk = FilterControl::maxChunk; // samples between glide points; glides are per sample
     static constexpr int poolSize = 2 * maxVoices;
     static constexpr int numOscillators = 2;
 
@@ -79,19 +83,9 @@ private:
         float fade = 0.0f; // 1, or falling to 0 once stolen
         Adsr amp;
         std::array<WavetableOscillator, numOscillators> oscillators;
+        VoiceFilter filter;
 
         [[nodiscard]] bool isActive() const noexcept { return amp.isActive(); }
-    };
-
-    // One continuous setting on its way to a target: a straight line over glideSeconds.
-    struct Glide
-    {
-        double value = 0.0, target = 0.0, step = 0.0;
-        int remaining = 0;
-
-        void jump (double v) noexcept;
-        void aim (double newTarget, int glideSamples) noexcept;
-        void advance (int numSamples) noexcept;
     };
 
     enum GlideIndex
@@ -109,11 +103,12 @@ private:
     void aimGlides (const VoiceSettings& targets) noexcept;
     [[nodiscard]] WavetableOscillator::Settings glided (const VoiceSettings& targets, int osc) const noexcept;
     void renderVoice (Voice& v, const VoiceSettings& targets, const std::array<WavetableOscillator::Settings, 2>& from,
-                      const std::array<WavetableOscillator::Settings, 2>& to, const Adsr::Coefficients& amp,
-                      float* left, float* right, int numSamples) noexcept;
+                      const std::array<WavetableOscillator::Settings, 2>& to, const FilterControl::Plan& filter,
+                      const Adsr::Coefficients& amp, float* left, float* right, int numSamples) noexcept;
 
     std::array<Voice, poolSize> voices {};
-    std::array<std::array<Glide, numGlides>, numOscillators> glides {};
+    std::array<std::array<LinearGlide, numGlides>, numOscillators> glides {};
+    FilterControl filterControl;
     bool glidesSet = false; // false until the first block after prepare() or reset()
     double sampleRate = 48000.0;
     float fadeStep = 1.0f;

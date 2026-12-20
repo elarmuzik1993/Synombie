@@ -4,9 +4,10 @@ _Updated 2026-12-20_
 
 ## Now
 - M0 (shell and spikes) in progress: done and left in `docs/ROADMAP.md`.
-- Sound (ENG-01, ENG-03): `dsp::VoicePool`, 8 voices of two `WavetableOscillator`s through the
-  env1 `Adsr` (the prototype's shapes), knobs gliding 20 ms per sample (R13), then master volume.
-  Osc and env1 knobs play; filter, env2, LFOs, mod routes and FX are stored but not heard yet.
+- Sound (ENG-01 to ENG-03): `dsp::VoicePool`, 8 voices of two `WavetableOscillator`s through a
+  per-voice filter (`dsp::Filter.h`: lp12, lp24, hp12, bp12) and the env1 `Adsr`, knobs gliding
+  20 ms per sample (R13), then master volume. Osc, filter and env1 knobs play; env2, LFOs, mod
+  routes and FX are stored but not heard yet.
 - `schema`: the prototype's 40 parameters and value text (`8.00 kHz`); host parameters and the
   knob page are generated from it (SCH-01, SCH-06).
 - M1 started: `patch` ports `patch.py` (PAT-01 to PAT-06, SCH-04, SCH-05): `coerce`, `Patch`
@@ -18,7 +19,7 @@ _Updated 2026-12-20_
 - `render`: routes to indices, the modulation maths, `VoiceMapping` (schema values to voice
   settings; the engine maps its atomics with it once per block) and `renderNote`, through the
   same pool. Built-in tables (`tests/fixtures/render/`) are built once per process, ~17 MB.
-- CI green on `main` at 59496c7 (render and patch binding merged), 2026-12-20.
+- CI green on `main` at 17959f2 (voice pool and amp envelope merged), 2026-12-20.
 - Provider spike (PRV-01, PRV-02, CHT-03): `providers`, `agent`, `net::JuceHttpClient`,
   `engine::ProviderCall` and a test strip under the knobs. Presets OpenRouter, Ollama, Claude
   (Anthropic Messages, `claude-opus-5-5`, server-side fallbacks on) and Gemini (OpenAI endpoint,
@@ -36,8 +37,8 @@ _Updated 2026-12-20_
    replace the hand-written `claude_*.json` fixtures with recorded replies.
 3. Rest of M0: host matrix (HST-02).
 4. M1 engine port, block by block (ENG-01 to ENG-06), each with its `render` mapping; the mod
-   routes and wavetables go to the audio thread through the hand-over below. Next: the filter
-   (ENG-02), then env2 and LFOs with the mod matrix (ENG-03 to ENG-05), then drive and delay.
+   routes and wavetables go to the audio thread through the hand-over below. Next: env2 and the
+   LFOs with the mod matrix (ENG-03 to ENG-05, per voice), then drive and delay (ENG-06).
 5. Per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`); pitch bend,
    sustain (ENG-10, ENG-11), prototype too.
 
@@ -49,6 +50,9 @@ _Updated 2026-12-20_
 - Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
 - MCP token: `SYNOMBIE_MCP_TOKEN` (16+ chars), else new each run, until the M3 Connect panel.
 - `patch` reports refusals in result structs (`error` set, patch unchanged), never throws.
+- Filter: a trapezoidal SVF with the prototype's Q, the same response as its RBJ biquads but
+  safe to retune per sample. ENG-02's -3 dB check holds for lp12 and hp12; lp24 is the
+  prototype's two stages, -6 dB at the cutoff; bp12 peaks at 0 dB there.
 - Presets keep the prototype's format id `aisynth-preset`, version 1; a newer version loads with
   a warning (SCH-05), the prototype changed to match. Diff text: `8000 → 2100 Hz` (PAT-04).
 
@@ -61,8 +65,8 @@ _Updated 2026-12-20_
 - Not yet click-free: a unison count change (R15 fade) and a wavetable change (R25 crossfade);
   envelope times take a new value each block rather than gliding (R13; it changes a slope, not
   a level, so it does not click).
-- CPU (NFR-03 case, 8 voices, 7-voice unison) is 7.1% of a core on the Windows dev machine; the
-  filter and FX still have to fit in the 10%. Profile on the M1 Mac.
+- CPU (NFR-03 case, 8 voices, 7-voice unison, filter on) is 7.0% of a core on the Windows dev
+  machine; the mod matrix and FX still have to fit in the 10%. Profile on the M1 Mac.
 - macOS builds are arm64 only; universal is needed before any build leaves the M1 Mac.
 - Knob moves record no undo step yet (gesture-grouped steps come with the M2 UI), and undoing an
   AI turn puts back knobs moved after it.

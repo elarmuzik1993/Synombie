@@ -35,10 +35,12 @@ const Wavetable& sineTable()
     return table;
 }
 
-// One sine oscillator at full level, a flat envelope with short ends: a note is a plain sine.
+// One sine oscillator at full level, no filter, a flat envelope with short ends: a note is a
+// plain sine.
 VoiceSettings plainSine()
 {
     VoiceSettings s;
+    s.filter.enabled = false;
     s.oscillators[0].enabled = true;
     s.oscillators[0].table = &sineTable();
     s.oscillators[0].settings.level = 1.0;

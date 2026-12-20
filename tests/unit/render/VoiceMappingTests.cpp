@@ -22,6 +22,9 @@ TEST_CASE ("the default patch maps to the default sound", "[render][voices]")
     CHECK (s.oscillators[0].settings.unisonVoices == 1);
     CHECK (s.amp.attackMs == 5.0);
     CHECK (s.amp.sustain == 0.8);
+    CHECK (s.filter.enabled);
+    CHECK (s.filter.type == dsp::FilterMode::lp24);
+    CHECK (s.filter.cutoffHz == 8000.0);
 }
 
 TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][voices]")
@@ -32,7 +35,8 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
         { "osc2.level", 0.4 },       { "osc2.semitones", -12 },    { "osc2.fine", 7 },
         { "osc2.unison_voices", 5 }, { "osc2.unison_detune", 33 }, { "osc2.stereo_spread", 0.1 },
         { "env1.attack_ms", 12 },    { "env1.decay_ms", 900 },     { "env1.sustain", 0.3 },
-        { "env1.release_ms", 1500 },
+        { "env1.release_ms", 1500 }, { "filter.enabled", false },  { "filter.type", "bp12" },
+        { "filter.cutoff_hz", 640 }, { "filter.resonance", 0.9 },
     };
     REQUIRE (p.setParams (edits).error.empty());
 
@@ -51,6 +55,10 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
     CHECK (s.amp.decayMs == 900.0);
     CHECK (s.amp.sustain == 0.3);
     CHECK (s.amp.releaseMs == 1500.0);
+    CHECK_FALSE (s.filter.enabled);
+    CHECK (s.filter.type == dsp::FilterMode::bp12);
+    CHECK (s.filter.cutoffHz == 640.0);
+    CHECK (s.filter.resonance == 0.9);
 
     // The saw table is not the default basic_shapes one, and every instance shares it.
     CHECK (o.table != s.oscillators[0].table);

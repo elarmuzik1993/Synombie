@@ -45,6 +45,9 @@ result here as a dated line.
         20 ms glides, R13, R33) and `render::VoiceMapping`; the six built-in tables checked
         against the prototype (`tests/fixtures/render/`). Still to come: unison fades (R15), the
         table crossfade and hand-over for scripted tables (R21, R25)
+  - [x] Filter (ENG-02): lp12, lp24, hp12 and bp12 per voice, the prototype's biquad response
+        from a state-variable filter; cutoff glides in octaves under 0.01 octave a sample
+        (ENG-07), a mode change or on/off fades over 5 ms (R15)
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)

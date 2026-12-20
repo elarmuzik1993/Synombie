@@ -61,6 +61,10 @@ VoiceMapping::VoiceMapping()
                            id ("level"),         id ("semitones"),     id ("fine"),
                            id ("unison_voices"), id ("unison_detune"), id ("stereo_spread") };
     }
+    filterEnabled = indexFor ("filter.enabled");
+    filterType = indexFor ("filter.type");
+    cutoff = indexFor ("filter.cutoff_hz");
+    resonance = indexFor ("filter.resonance");
     attack = indexFor ("env1.attack_ms");
     decay = indexFor ("env1.decay_ms");
     sustain = indexFor ("env1.sustain");
@@ -89,6 +93,13 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noex
         osc.settings.unisonDetuneCents = at (values, i.unisonDetune);
         osc.settings.stereoSpread = at (values, i.stereoSpread);
     }
+    // filter.type's options in schema order: lp12, lp24, hp12, bp12 (FilterMode after `off`).
+    static constexpr std::array<dsp::FilterMode, 4> modes { dsp::FilterMode::lp12, dsp::FilterMode::lp24,
+                                                            dsp::FilterMode::hp12, dsp::FilterMode::bp12 };
+    s.filter.enabled = at (values, filterEnabled) >= 0.5;
+    s.filter.type = modes[static_cast<std::size_t> (std::clamp (whole (at (values, filterType)), 0, 3))];
+    s.filter.cutoffHz = at (values, cutoff);
+    s.filter.resonance = at (values, resonance);
     s.amp = { at (values, attack), at (values, decay), at (values, sustain), at (values, release) };
     return s;
 }
