@@ -37,7 +37,8 @@ struct ParamEdit
 
     A transaction is one chat turn: begin() before its tool calls, then commit() to accept it as
     one undo step, or reject() to put the patch back exactly as it was (PAT-03, PAT-05). Edits
-    made while it is open, a knob moved mid-turn included, are part of it (PAT-06). */
+    made through this class while it is open are part of it; a knob moved mid-turn comes in
+    through follow() and stands whatever the turn's fate (PAT-06). */
 class Patch
 {
 public:
@@ -74,6 +75,12 @@ public:
 
     /** Sets an oscillator's wavetable script and switches its wavetable to custom. */
     EditResult setWavetableScript (std::string_view osc, std::string script);
+
+    /** Takes a value that moved outside the patch model (a knob, host automation), in
+        ParamSpec's representation, snapped to the parameter. It records no undo step, and an
+        open transaction keeps it on reject and leaves it out of its diff (PAT-06). Returns
+        whether the value changed; an index past the schema changes nothing. */
+    bool follow (std::size_t index, double value);
 
 private:
     PatchState current;

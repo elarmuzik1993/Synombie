@@ -1,0 +1,51 @@
+#include "synombie/render/NoteRender.h"
+
+#include "synombie/dsp/Gain.h"
+#include "synombie/dsp/SineVoices.h"
+#include "synombie/schema/Schema.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+
+namespace synombie::render
+{
+
+StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
+{
+    constexpr std::size_t block = 32; // the prototype's BLOCK
+
+    const auto gate = static_cast<std::size_t> (std::max (0.0, note.holdSeconds * note.sampleRate));
+    const auto length = gate + static_cast<std::size_t> (std::max (0.0, note.tailSeconds * note.sampleRate));
+
+    StereoBuffer out;
+    out.left.assign (length, 0.0f);
+    out.right.assign (length, 0.0f);
+
+    dsp::SineVoices voices;
+    dsp::Gain volume;
+    voices.prepare (note.sampleRate);
+    volume.prepare (note.sampleRate);
+    volume.setGainDecibels (static_cast<float> (state.value (schema::ids::masterVolumeDb)));
+    volume.reset();
+    voices.noteOn (note.midiNote, note.velocity);
+    if (gate == 0)
+        voices.noteOff (note.midiNote);
+
+    for (std::size_t start = 0; start < length;)
+    {
+        // A block never crosses the gate, so the note-off lands on its exact sample.
+        const auto end = std::min (length, start < gate ? std::min (gate, start + block) : start + block);
+        std::array<float*, 2> channels { out.left.data() + start, out.right.data() + start };
+        const auto n = static_cast<int> (end - start);
+        voices.process (channels.data(), 2, n);
+        volume.process (channels.data(), 2, n);
+        start = end;
+        if (start == gate)
+            voices.noteOff (note.midiNote);
+    }
+    return out;
+}
+
+} // namespace synombie::render

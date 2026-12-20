@@ -126,15 +126,28 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
 void SynthProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    if (auto xml = state.copyState().createXml())
-        copyXmlToBinary (*xml, destData);
+    const auto preset = patchBinding.toPresetJson();
+    destData.replaceAll (preset.data(), preset.size());
 }
 
 void SynthProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+    if (data == nullptr || sizeInBytes <= 0)
+        return;
+
+    const std::string_view text (static_cast<const char*> (data), static_cast<size_t> (sizeInBytes));
+    if (text.front() == '{')
+    {
+        patchBinding.loadPresetJson (text); // a refused preset changes nothing
+        return;
+    }
+
+    if (auto xml = getXmlFromBinary (data, sizeInBytes)) // saved by an M0 build
         if (xml->hasTagName (state.state.getType()))
+        {
             state.replaceState (juce::ValueTree::fromXml (*xml));
+            patchBinding.pullFromHost();
+        }
 }
 
 } // namespace synombie::engine

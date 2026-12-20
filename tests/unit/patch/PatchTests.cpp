@@ -117,6 +117,36 @@ TEST_CASE ("a knob moved during a turn stands on accept", "[patch]") // PAT-06
     CHECK (p.state().value ("filter.cutoff_hz") == 12000.0);
 }
 
+TEST_CASE ("a followed value stands on reject and stays out of the diff", "[patch]") // PAT-06, TDD
+{
+    const auto drive = *indexOf ("fx.drive");
+    Patch p;
+    p.begin ("brighter");
+    set (p, { { "filter.cutoff_hz", 12000 } }); // the AI
+    CHECK (p.follow (drive, 0.5));              // the user's knob, mid-turn
+    CHECK_FALSE (p.follow (drive, 0.5));        // no change the second time
+
+    Patch accepted = p;
+    const auto d = accepted.commit();
+    REQUIRE (d.size() == 1);
+    CHECK (d[0].id == "filter.cutoff_hz");
+
+    p.reject();
+    CHECK (p.state().value ("fx.drive") == 0.5);
+    CHECK (p.state().value ("filter.cutoff_hz") == 8000.0);
+}
+
+TEST_CASE ("follow snaps, records no undo step, ignores a bad index", "[patch]")
+{
+    Patch p;
+    CHECK (p.follow (*indexOf ("osc1.unison_voices"), 6.5));
+    CHECK (p.state().value ("osc1.unison_voices") == 6.0);
+    CHECK (p.follow (*indexOf ("filter.cutoff_hz"), 1e9));
+    CHECK (p.state().value ("filter.cutoff_hz") == 20000.0);
+    CHECK_FALSE (p.undo().has_value());
+    CHECK_FALSE (p.follow (100000, 1.0));
+}
+
 TEST_CASE ("a new edit clears redo", "[patch]")
 {
     Patch p;

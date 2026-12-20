@@ -184,6 +184,21 @@ EditResult Patch::removeModulation (std::string_view source, std::string_view ta
     return result;
 }
 
+bool Patch::follow (std::size_t index, double value)
+{
+    const auto specs = schema::parameters();
+    if (index >= specs.size())
+        return false;
+
+    const auto snapped = specs[index].snap (value);
+    if (open)
+        open->second.values[index] = snapped; // part of what the turn started from, not of the turn
+    if (current.values[index] == snapped)
+        return false;
+    current.values[index] = snapped;
+    return true;
+}
+
 EditResult Patch::setWavetableScript (std::string_view osc, std::string script)
 {
     if (osc != "osc1" && osc != "osc2")

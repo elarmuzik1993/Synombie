@@ -4,6 +4,7 @@
 #include "synombie/dsp/SineVoices.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
+#include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ProviderCall.h"
 #include "synombie/net/McpServer.h"
 
@@ -50,10 +51,17 @@ public:
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
 
+    /** The patch as preset JSON (HST-03, SCH-04), so a DAW project keeps routes and scripts too.
+        Message thread, as the patch model is. */
     void getStateInformation (juce::MemoryBlock& destData) override;
+
+    /** Reads preset JSON, or the parameter XML that M0 builds saved. Anything else is ignored. */
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
+
+    /** The patch model and its host parameters (TDD "Patch model"). Message thread. */
+    PatchBinding& getPatchBinding() noexcept { return patchBinding; }
 
     /** The M0 provider spike: one prompt to OpenRouter or Ollama, off the audio and message
         threads (RDD PRV-02, CHT-03). Message thread. */
@@ -76,8 +84,9 @@ private:
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
     dsp::SineVoices voices;
     dsp::Gain volume;
-    ProviderCall providerCall; // composition root: the concrete HTTPS client is built here
-    McpTools mcpTools { state };
+    PatchBinding patchBinding { state }; // after `state`, whose parameters it holds
+    ProviderCall providerCall;           // composition root: the concrete HTTPS client is built here
+    McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;
 
