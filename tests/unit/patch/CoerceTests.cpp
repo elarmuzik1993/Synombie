@@ -11,14 +11,6 @@
 using synombie::patch::coerce;
 using Json = nlohmann::json;
 
-namespace
-{
-bool contains (const std::string& s, const std::string& part)
-{
-    return s.find (part) != std::string::npos;
-}
-} // namespace
-
 TEST_CASE ("an unknown id is refused with suggestions", "[patch]") // test_unknown_param_rejected_with_suggestion
 {
     const auto c = coerce ("filter.cutof_hz", 1000);
