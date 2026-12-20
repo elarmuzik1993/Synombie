@@ -2,6 +2,7 @@
 # modulation maths, and the offline note render. A port of the patch-to-engine half of
 # reference/synthproto/engine.py. Pure C++20: no JUCE.
 add_library(synombie_render STATIC
+    BuiltinWavetables.cpp
     Modulation.cpp
     NoteRender.cpp)
 add_library(synombie::render ALIAS synombie_render)
