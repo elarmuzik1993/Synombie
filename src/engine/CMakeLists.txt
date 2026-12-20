@@ -9,14 +9,16 @@ add_library(synombie::engine ALIAS synombie_engine)
 target_sources(synombie_engine INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/McpTools.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Parameters.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/PatchBinding.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ProviderCall.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SynthProcessor.cpp")
-synombie_add_own_sources(McpTools.cpp Parameters.cpp ProviderCall.cpp SynthProcessor.cpp)   # warnings as errors where it is compiled
+synombie_add_own_sources(McpTools.cpp Parameters.cpp PatchBinding.cpp ProviderCall.cpp SynthProcessor.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(synombie_engine INTERFACE
     synombie::dsp
     synombie::schema
+    synombie::patch
     synombie::providers
     synombie::agent
     synombie::net

@@ -35,6 +35,10 @@ result here as a dated line.
   - [x] Patch model (PAT-01 to PAT-06) and sparse JSON presets (SCH-04, SCH-05), reading the
         prototype's files: `patch` module, a port of `patch.py`; close-id suggestions checked
         against Python's difflib (`tests/fixtures/patch/`)
+  - [x] Plugin state saved and restored with the DAW project (HST-03): the patch as preset JSON;
+        the engine owns the patch model (`engine::PatchBinding`), MCP set_params goes through it
+  - [ ] `render`: mod routes resolved to indices, the modulation maths and the offline note
+        render are in; each engine block's mapping joins it with the block (ENG-01 to ENG-06)
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)

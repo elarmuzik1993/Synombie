@@ -8,9 +8,14 @@ _Updated 2026-12-20_
 - `schema`: the prototype's 40 parameters and value text (`8.00 kHz`); host parameters and the
   knob page are generated from it (SCH-01, SCH-06).
 - M1 started: `patch` ports `patch.py` (PAT-01 to PAT-06, SCH-04, SCH-05): `coerce`, `Patch`
-  (atomic batches, transactions, undo/redo, mod routes, scripts), `diff`/`describeDiff`, sparse
-  preset JSON. Not wired into `engine` yet: knobs still write host parameters directly.
-- CI green on `main` at 8d93717 (presets merged), 2026-12-20.
+  (atomic batches, transactions, undo/redo, mod routes, scripts, `follow` for knob moves),
+  `diff`/`describeDiff`, sparse preset JSON.
+- `engine::PatchBinding` owns each instance's `patch::Patch`: edits set the host parameters
+  that changed; knob and automation moves come back by a 30 Hz message-thread poll. MCP
+  set_params goes through it; plugin state is the preset JSON (HST-03), M0's XML still loads.
+- `render` (thin): routes to indices, the modulation maths, `renderNote` offline (today the M0
+  sound). Nothing in `engine` uses it yet; the audio thread still reads parameter atomics.
+- CI green on `main` at 9ee483c (patch merged), 2026-12-20.
 - Provider spike (PRV-01, PRV-02, CHT-03): `providers`, `agent`, `net::JuceHttpClient`,
   `engine::ProviderCall` and a test strip under the knobs. Presets OpenRouter, Ollama, Claude
   (Anthropic Messages, `claude-opus-5-5`, server-side fallbacks on) and Gemini (OpenAI endpoint,
@@ -27,9 +32,9 @@ _Updated 2026-12-20_
 2. With keys set: `synombie_engine_tests "[.live][hosted]"` (OpenRouter, Claude, Gemini); then
    replace the hand-written `claude_*.json` fixtures with recorded replies.
 3. Rest of M0: host matrix (HST-02).
-4. M1: `render` (patch to `dsp` settings), then the engine owns a `patch::Patch` and publishes
-   it to the audio thread; plugin state as preset JSON (HST-03).
-5. M1 engine port per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
+4. M1 engine port, block by block (ENG-01 to ENG-06), each with its `render` mapping; the mod
+   routes and wavetables go to the audio thread through the hand-over below.
+5. Per AUDIO-THREAD.md: Model 51 X's `LockFreeHandOver.h` (list in `NOTICE`),
    band-limited wavetable copies (R24); pitch bend, sustain (ENG-10, ENG-11), prototype too.
 
 ## Decisions
@@ -48,6 +53,10 @@ _Updated 2026-12-20_
   shell, `python3` is the Store stub. Run `python -m pytest` from `reference/` in a venv.
 - `scripts/test-checks.sh` takes about 35 min on Windows (55 cases, 45 s per boundary check).
 - macOS builds are arm64 only; universal is needed before any build leaves the M1 Mac.
+- Knob moves record no undo step yet (gesture-grouped steps come with the M2 UI), and undoing an
+  AI turn puts back knobs moved after it.
+- The patch model asserts the message thread; a host that restores state from another thread
+  trips it in debug builds. Check in the host matrix (HST-02).
 - The rule checks read text, not calls out of `processBlock`; RealtimeSanitizer (R91, M1) will.
 - Kit check: AGENTS.md's old Rules section; sessions load 13.7 KB of 9 KB. `/workflow:kit` fixes.
 - `docs/design/` is exported from the working documents; edit there and re-export, or edit

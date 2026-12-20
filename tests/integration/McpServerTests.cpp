@@ -242,7 +242,7 @@ TEST_CASE ("The endpoint serves MCP on 127.0.0.1 and refuses what NFR-07 refuses
 TEST_CASE ("set_params turns host parameters: all or none, clamped and reported", "[mcp][engine]")
 {
     engine::SynthProcessor p;
-    engine::McpTools tools (p.getState());
+    engine::McpTools tools (p.getPatchBinding());
 
     const auto list = tools.list();
     REQUIRE (list.size() == 1);

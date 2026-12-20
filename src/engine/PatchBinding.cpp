@@ -1,0 +1,93 @@
+#include "synombie/engine/PatchBinding.h"
+
+#include "synombie/engine/Parameters.h"
+#include "synombie/schema/Schema.h"
+
+#include <limits>
+
+namespace synombie::engine
+{
+
+PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state)
+{
+    for (const auto& spec : schema::parameters())
+    {
+        auto* parameter = state.getParameter (params::idFor (spec.id).getParamID());
+        jassert (parameter != nullptr); // the layout is made from the same table
+        parameters.push_back (parameter);
+    }
+
+    seenOnHost.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN());
+    pushed = model.state().values;
+    pullFromHost(); // whatever the host holds now becomes the patch
+    startTimerHz (30);
+}
+
+PatchBinding::~PatchBinding()
+{
+    stopTimer();
+}
+
+double PatchBinding::hostValue (std::size_t index) const
+{
+    const auto* parameter = parameters[index];
+    return parameter == nullptr ? model.state().values[index]
+                                : static_cast<double> (parameter->convertFrom0to1 (parameter->getValue()));
+}
+
+void PatchBinding::pullFromHost()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    for (std::size_t i = 0; i < parameters.size(); ++i)
+    {
+        const auto value = hostValue (i);
+        if (juce::exactlyEqual (value, seenOnHost[i])) // the host's own value: float rounding never loops
+            continue;
+        seenOnHost[i] = value;
+        model.follow (i, value);
+        pushed[i] = model.state().values[i];
+    }
+}
+
+void PatchBinding::pushToHost (bool asGesture)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    for (std::size_t i = 0; i < parameters.size(); ++i)
+    {
+        const auto value = model.state().values[i];
+        if (juce::exactlyEqual (value, pushed[i]) || parameters[i] == nullptr)
+            continue;
+
+        auto* parameter = parameters[i];
+        const auto normalised = parameter->convertTo0to1 (static_cast<float> (value));
+        if (asGesture)
+            parameter->beginChangeGesture();
+        parameter->setValueNotifyingHost (normalised);
+        if (asGesture)
+            parameter->endChangeGesture();
+
+        pushed[i] = value;
+        seenOnHost[i] = hostValue (i);
+    }
+}
+
+std::string PatchBinding::toPresetJson()
+{
+    pullFromHost();
+    return patch::toPresetJson (model.state());
+}
+
+patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    auto loaded = patch::fromPresetJson (text);
+    if (! loaded.ok())
+        return loaded;
+
+    model = patch::Patch (loaded.state);
+    pushed.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN()); // every one goes out
+    pushToHost (false);                                                          // restoring state is no user gesture
+    return loaded;
+}
+
+} // namespace synombie::engine

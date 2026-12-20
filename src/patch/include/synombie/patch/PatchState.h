@@ -23,7 +23,12 @@ struct ModRoute
     std::string target;
     double amount = 0.0;
 
-    bool operator== (const ModRoute&) const = default;
+    // Exact on purpose (equal means unchanged); spelled out so -Wfloat-equal, which JUCE's
+    // recommended flags turn on where this header is included, stays quiet.
+    bool operator== (const ModRoute& other) const
+    {
+        return source == other.source && target == other.target && std::equal_to<double>() (amount, other.amount);
+    }
 };
 
 /** Everything that makes a sound (TDD "Patch"): a value type, copied whole for undo and for
