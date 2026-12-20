@@ -58,8 +58,8 @@ TEST_CASE ("an edit on the patch sets the host parameters", "[engine][patch]")
     const auto r = setParams (p, { { "master.volume_db", -12 }, { "filter.type", "bp12" }, { "osc2.enabled", true } });
     REQUIRE (r.ok());
     CHECK_THAT (hostValue (p, "master.volume_db"), WithinAbs (-12.0, 1e-4));
-    CHECK (hostValue (p, "filter.type") == 3.0);
-    CHECK (hostValue (p, "osc2.enabled") == 1.0);
+    CHECK_THAT (hostValue (p, "filter.type"), WithinAbs (3.0, 1e-9));
+    CHECK_THAT (hostValue (p, "osc2.enabled"), WithinAbs (1.0, 1e-9));
 
     CHECK_FALSE (setParams (p, { { "master.volume_db", -3 }, { "nope", 1 } }).ok());
     CHECK_THAT (hostValue (p, "master.volume_db"), WithinAbs (-12.0, 1e-4)); // all or none

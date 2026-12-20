@@ -41,7 +41,7 @@ void PatchBinding::pullFromHost()
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = hostValue (i);
-        if (value == seenOnHost[i]) // compared with the host's own value: float rounding never loops
+        if (juce::exactlyEqual (value, seenOnHost[i])) // the host's own value: float rounding never loops
             continue;
         seenOnHost[i] = value;
         model.follow (i, value);
@@ -55,7 +55,7 @@ void PatchBinding::pushToHost (bool asGesture)
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = model.state().values[i];
-        if (value == pushed[i] || parameters[i] == nullptr)
+        if (juce::exactlyEqual (value, pushed[i]) || parameters[i] == nullptr)
             continue;
 
         auto* parameter = parameters[i];
