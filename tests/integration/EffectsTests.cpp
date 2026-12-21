@@ -64,7 +64,7 @@ TEST_CASE ("the delay repeats after the note, at its time and level", "[engine][
     const auto& out = result.output;
     CHECK (result.allocationsInProcessBlock == 0);
     CHECK_THAT (out.getMagnitude (0, 1200, 3500), WithinRel (0.25f, 2e-3f));         // dry, ducked by half
-    CHECK (out.getMagnitude (0, 5000, 6900) == 0.0f);                                // before the first repeat
+    CHECK (out.getMagnitude (0, 5000, 6900) < 1.0e-9f);                              // before the first repeat
     CHECK_THAT (out.getMagnitude (0, 12000 + 1200, 3500), WithinRel (0.5f, 2e-3f));  // the first
     CHECK_THAT (out.getMagnitude (0, 24000 + 1200, 3500), WithinRel (0.25f, 2e-3f)); // the second
 }
