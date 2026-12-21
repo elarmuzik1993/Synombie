@@ -19,7 +19,8 @@ result here as a dated line.
   - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
         prototype (40 parameters), host parameters and the knob page generated from it
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
-        `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19, OpenRouter waits
+        `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19 (cold 55 s, warm
+        3 s), OpenRouter waits
         for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
   - [ ] Ahead of M2: Claude (Anthropic Messages adapter, PRV-01) and Gemini (Google's OpenAI
         endpoint) presets in the same strip, fixture-tested; live check waits for
@@ -43,7 +44,8 @@ result here as a dated line.
         `dsp::Wavetable` (band-limited copies by harmonic count, R23a, R24),
         `dsp::WavetableOscillator`, `dsp::Adsr`, `dsp::VoicePool` (8 voices, steals with fades,
         20 ms glides, R13, R33) and `render::VoiceMapping`; the six built-in tables checked
-        against the prototype (`tests/fixtures/render/`). Still to come: unison fades (R15), the
+        against the prototype (`tests/fixtures/render/`), built once per process (about 17 MB).
+        Still to come: unison fades (R15), the
         table crossfade and hand-over for scripted tables (R21, R25)
   - [x] Filter (ENG-02): lp12, lp24, hp12 and bp12 per voice, the prototype's biquad response
         from a state-variable filter; cutoff glides in octaves under 0.01 octave a sample
