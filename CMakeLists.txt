@@ -28,6 +28,7 @@ include(Dependencies)
 
 # Production chain: dsp, schema -> patch -> render, providers -> agent -> net -> engine -> ui -> plugin. Nothing here links a test tool.
 add_subdirectory(src/dsp)
+add_subdirectory(src/ears)
 add_subdirectory(src/schema)
 add_subdirectory(src/patch)
 add_subdirectory(src/render)

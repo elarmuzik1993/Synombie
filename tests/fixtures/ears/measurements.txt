@@ -1,0 +1,14 @@
+peak_dbfs -5.5
+rms_db -12.7
+centroid_hz 300
+rolloff85_hz 445
+noisiness 0
+attack_ms 279
+release_ms 347
+release_truncated 0
+stereo_width 0.272
+brightness_movement 0.305
+level_movement 0.22
+movement_rate_hz 1.99
+pitch_hz 110
+clipping 0
