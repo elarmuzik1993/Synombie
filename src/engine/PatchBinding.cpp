@@ -4,6 +4,7 @@
 #include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
 
+#include <cmath>
 #include <limits>
 
 namespace synombie::engine
@@ -63,7 +64,13 @@ void PatchBinding::pullFromHost()
         if (juce::exactlyEqual (value, seenOnHost[i])) // the host's own value: float rounding never loops
             continue;
         seenOnHost[i] = value;
-        model.follow (i, value);
+        // A float through a range comes back a little off (300 ms as 299.99994). A knob at its
+        // default takes the default itself, or it would count as changed in get_patch and presets.
+        const auto initial = schema::parameters()[i].defaultValue;
+        const auto* parameter = parameters[i];
+        const auto atDefault = parameter != nullptr
+            && std::abs (parameter->getValue() - parameter->convertTo0to1 (static_cast<float> (initial))) < 1.0e-6f;
+        model.follow (i, atDefault ? initial : value);
         pushed[i] = model.state().values[i];
     }
 }

@@ -1,5 +1,5 @@
 # Everything on a socket: the HTTPS client behind agent::IHttpClient and the local MCP server
-# (M0 spike: set_params only). JUCE-dependent: INTERFACE, compiled into each binary that links it.
+# (its tools come from engine). JUCE-dependent: INTERFACE, compiled into each binary that links it.
 add_library(synombie_net INTERFACE)
 add_library(synombie::net ALIAS synombie_net)
 

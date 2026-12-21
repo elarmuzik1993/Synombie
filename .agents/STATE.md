@@ -6,10 +6,10 @@ _Updated 2026-12-21_
 - Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
 - Sound: 8 voices of two wavetable oscillators, filter, env1, and env2, LFOs, velocity and mod
   wheel through the mod matrix, then drive, delay and master volume (ENG-01 to ENG-06). Every
-  knob is heard; mod routes come only from presets and saved projects (no control, no MCP tool).
+  knob is heard; mod routes come from presets, saved projects and MCP (no control on screen yet).
 - Patch model, presets and plugin state (PAT-01 to PAT-06, HST-03) go through
-  `engine::PatchBinding`; MCP set_params too. Providers and MCP spikes: ROADMAP's M0.
-- CI green on `main` at 1374e8b, 2026-12-21. Windows 11 (MSVC Build Tools 2026) is a dev
+  `engine::PatchBinding`; the four MCP tools (`engine::McpTools`) too. Spikes: ROADMAP's M0.
+- CI green on `main` at ad54feb, 2026-12-21. Windows 11 (MSVC Build Tools 2026) is a dev
   machine: run builds, `verify.sh` and pushes (the pre-push hook builds) inside `vcvars64`.
 
 ## Next
@@ -37,7 +37,7 @@ _Updated 2026-12-21_
   `python -m pytest` from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there.
 - Wavetable copies go by octave: a note can lose up to half the prototype's harmonics (ENG-08).
 - Not yet click-free: unison count (R15), wavetable change (R25); envelope times step per block.
-- CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 7 to 8% of a core on Windows, budget
+- CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 6 to 9% of a core on Windows, budget
   10%, on a quiet machine (a busy one fails the test). Profile on the M1 Mac. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).

@@ -6,15 +6,17 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 
 namespace synombie::engine
 {
 
-/** The tools the MCP server serves, for one processor. M0 spike (MCP-01, MCP-05): set_params
-    only, as the prototype's tool takes it: a list of {id, value}, all applied or none, numbers
-    clamped and reported. The tool registry of M2 (`tools`, PRV-04) replaces it, and with it
-    the chat's instructions (MCP-02).
+/** The tools the MCP server serves, for one processor (MCP-01, MCP-05): the prototype's get_patch,
+    set_params, add_modulation and remove_modulation, with its arguments and replies. An edit is
+    applied whole or refused with the reason; numbers out of range are clamped and reported. The
+    tool registry of M2 (`tools`, PRV-04) replaces this, and with it the chat's instructions
+    (MCP-02).
 
     call() runs on the MCP worker: it checks the arguments' shape there, then edits the patch
     model on the message thread and waits for it; the binding sets the host parameters that
@@ -38,6 +40,9 @@ public:
     void resume();
 
 private:
+    using Job = std::function<net::McpToolResult (PatchBinding&)>;
+    net::McpToolResult onMessageThread (const Job& job);
+
     PatchBinding& binding;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
 
