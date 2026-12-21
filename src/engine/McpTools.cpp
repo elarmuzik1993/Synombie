@@ -1,11 +1,15 @@
 #include "synombie/engine/McpTools.h"
 
+#include "synombie/engine/SoundCheck.h"
 #include "synombie/engine/SoundGuide.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/schema/Schema.h"
 
 #include <nlohmann/json.hpp>
 
+#include <cmath>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -115,6 +119,38 @@ std::string routeSchema (bool withAmount)
     }.dump();
 }
 
+/** The note render_and_analyze asks for; nothing when an argument is wrong. */
+std::optional<render::Note> testNote (const json& args)
+{
+    if (! args.is_object())
+        return {};
+    const auto number = [&args] (const char* key, double fallback)
+    {
+        const auto it = args.find (key);
+        return it == args.end() ? fallback : it->is_number() ? it->get<double>() : std::nan ("");
+    };
+    render::Note note;
+    const auto midiNote = number ("note", note.midiNote), velocity = number ("velocity", 0.8),
+               hold = number ("hold_s", note.holdSeconds);
+    // Written so that a NaN fails each one.
+    if (! (midiNote >= 12.0 && midiNote <= 108.0) || std::floor (midiNote) < midiNote
+        || ! (velocity > 0.0 && velocity <= 1.0) || ! (hold >= 0.1 && hold <= 4.0))
+        return {};
+    note.midiNote = static_cast<int> (midiNote);
+    note.velocity = static_cast<float> (velocity);
+    note.holdSeconds = hold;
+    return note;
+}
+
+constexpr const char* renderSchema = R"json({
+  "type": "object",
+  "properties": {
+    "note": { "type": "integer", "minimum": 12, "maximum": 108, "description": "MIDI note, default 48 (C3)" },
+    "velocity": { "type": "number", "description": "Above 0, up to 1; default 0.8" },
+    "hold_s": { "type": "number", "minimum": 0.1, "maximum": 4, "description": "Seconds held, default 1" }
+  }
+})json";
+
 constexpr const char* setParamsSchema = R"({
   "type": "object",
   "properties": {
@@ -165,7 +201,8 @@ std::string McpTools::instructions() const
            "make it move with "
            "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
            "modulation route: for a slow filter wobble, set lfo1.rate_hz and add lfo1 to "
-           "filter.cutoff_hz. The custom wavetable is not built yet and plays a sine.\n\n"
+           "filter.cutoff_hz. Check your work with render_and_analyze. The custom wavetable is not built yet and plays "
+           "a sine.\n\n"
         + schema::compactSchema();
 }
 
@@ -185,7 +222,12 @@ std::vector<net::McpTool> McpTools::list() const
              { "get_sound_guide",
                "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
                "what words like warm, fat or squelchy mean on the knobs. Read it before building or changing a sound.",
-               R"({"type":"object","properties":{}})" } };
+               R"({"type":"object","properties":{}})" },
+             { "render_and_analyze",
+               "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
+               "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
+               "result matches the request. The user hears nothing.",
+               renderSchema } };
 }
 
 net::McpToolResult McpTools::call (const std::string& name, const std::string& arguments)
@@ -196,6 +238,23 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         return onMessageThread (getPatch);
     if (name == "get_sound_guide")
         return { false, soundGuide() }; // fixed text: no need of the message thread
+    if (name == "render_and_analyze")
+    {
+        const auto note = testNote (args);
+        if (! note)
+            return { true, "note must be a whole number 12..108, velocity above 0 and up to 1, hold_s 0.1..4." };
+        // A copy of the patch from the message thread; the work happens here, on the worker (R60).
+        // Shared, because the job may still be waiting when a shutdown ends this call.
+        const auto state = std::make_shared<patch::PatchState>();
+        const auto copied = onMessageThread (
+            [state] (PatchBinding& b)
+            {
+                b.pullFromHost(); // a knob moved a moment ago counts
+                *state = b.patch().state();
+                return net::McpToolResult {};
+            });
+        return copied.isError ? copied : net::McpToolResult { false, renderAndAnalyze (*state, *note) };
+    }
 
     if (name == "add_modulation" || name == "remove_modulation")
     {

@@ -13,7 +13,8 @@ constexpr const char* guide = R"json({
   "Call get_patch. For a new sound, set every listed knob the recipe does not name back to its default and remove the old routes: recipes assume defaults. To change the current sound, skip the recipe and move only the knobs the words ask for.",
   "Send the recipe's knobs in one set_params call, then one add_modulation call per route [source, target, amount].",
   "Adapt it to the description before you finish: a recipe is a starting point, not the answer.",
-  "Say in a sentence or two what you made and which notes to play. You cannot hear it: ask how it sounds and adjust."
+  "Call render_and_analyze on a note the sound is played at (a bass 36, a pad 60 with hold_s 3) and check the numbers fit: centroid_hz under 900 is dark, 900 to 1800 warm, over 1800 bright; attack_ms under 10 is instant, over 300 a swell; stereo_width under 0.05 is mono, over 0.3 wide. Adjust and check again, two or three rounds at most. Detuned unison voices beat, which can read as a slow attack or level movement: that is not a fault.",
+  "Say in a sentence or two what you made and which notes to play. Numbers are not ears: ask how it sounds and adjust."
 ],
 "words": {
   "dark, warm, mellow": "lower filter.cutoff_hz (300 to 1200) with lp24 and little resonance",
@@ -50,9 +51,9 @@ constexpr const char* guide = R"json({
     "routes": [ [ "lfo1", "filter.cutoff_hz", 0.25 ] ] },
   { "name": "Acid bass", "play": "C1 to C3",
     "knobs": { "osc1.wavetable": "saw", "filter.cutoff_hz": 200, "filter.resonance": 0.7, "env1.attack_ms": 2,
-               "env1.sustain": 0.6, "env1.release_ms": 60, "env2.attack_ms": 1, "env2.decay_ms": 600,
+               "env1.sustain": 0.6, "env1.release_ms": 60, "env2.attack_ms": 1, "env2.decay_ms": 1000,
                "fx.drive": 0.1 },
-    "routes": [ [ "env2", "filter.cutoff_hz", 0.45 ] ] },
+    "routes": [ [ "env2", "filter.cutoff_hz", 0.5 ] ] },
   { "name": "Warm pad", "play": "chords, C3 to C5",
     "knobs": { "osc1.wavetable": "saw", "osc1.level": 0.5, "osc1.unison_voices": 5, "osc1.unison_detune": 15,
                "osc1.stereo_spread": 1, "osc2.enabled": true, "osc2.wt_pos": 0.33, "osc2.semitones": -12,
@@ -68,8 +69,8 @@ constexpr const char* guide = R"json({
     "routes": [] },
   { "name": "Pluck", "play": "C3 to C6",
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 3, "osc1.unison_detune": 8, "osc1.stereo_spread": 0.4,
-               "filter.cutoff_hz": 500, "filter.resonance": 0.15, "env1.attack_ms": 1, "env1.decay_ms": 350,
-               "env1.sustain": 0, "env2.attack_ms": 0.5, "env2.decay_ms": 160 },
+               "filter.cutoff_hz": 900, "filter.resonance": 0.15, "env1.attack_ms": 1, "env1.decay_ms": 350,
+               "env1.sustain": 0, "env2.attack_ms": 0.5, "env2.decay_ms": 200 },
     "routes": [ [ "env2", "filter.cutoff_hz", 0.4 ], [ "velocity", "filter.cutoff_hz", 0.1 ] ] },
   { "name": "Mellow keys", "play": "chords, C3 to C5",
     "knobs": { "osc1.wt_pos": 0.3, "osc2.enabled": true, "osc2.wavetable": "sine", "osc2.semitones": 12,

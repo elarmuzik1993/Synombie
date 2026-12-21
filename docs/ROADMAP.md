@@ -62,9 +62,12 @@ result here as a dated line.
         off over 5 ms; its routes take the newest note's sources and hand over in 5 ms
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
-        ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)
+        four instances in M3 (R98). The never-list check (R99)
         and its self-test `scripts/test-checks.sh` are built
 - [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
+  - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
+        with known answers and against the prototype; served over MCP as render_and_analyze, with the
+        ears-while-playing test (R97)
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
         `engine::McpTools` until M2's `tools` module takes them over

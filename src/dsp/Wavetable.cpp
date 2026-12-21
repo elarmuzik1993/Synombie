@@ -1,6 +1,6 @@
 #include "synombie/dsp/Wavetable.h"
 
-#include "Fft.h"
+#include "synombie/dsp/Fft.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,7 +34,7 @@ Wavetable::Wavetable (std::span<const float> frames, int frameCount)
             const auto i = static_cast<std::size_t> (f) * frameSize + n;
             spectrum[n] = i < frames.size() ? static_cast<double> (frames[i]) : 0.0;
         }
-        detail::fft (spectrum, false);
+        fft (spectrum, false);
 
         for (int c = 0; c < numCopies; ++c)
         {
@@ -49,7 +49,7 @@ Wavetable::Wavetable (std::span<const float> frames, int frameCount)
                 copy[k] = spectrum[k] * scale;
                 copy[length - k] = spectrum[frameSize - k] * scale;
             }
-            detail::fft (copy, true);
+            fft (copy, true);
 
             auto* out =
                 data.data() + offsets[static_cast<std::size_t> (c)] + static_cast<std::size_t> (f) * (length + 1);

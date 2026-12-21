@@ -14,8 +14,8 @@ _Updated 2026-12-21_
 
 ## Next
 The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. The
-guide with recipes is in (`engine::soundGuide()`); step 1 is proposed next, not agreed yet: ask.
-1. Ears: port the prototype's `render_and_analyze` (module `ears`) and serve it over MCP.
+guide (`engine::soundGuide()`) and the ears (`engine::renderAndAnalyze()`) are in.
+1. Have the user judge the guide's recipes by ear, and fix the ones that sound wrong.
 2. M1 engine: pitch bend and sustain (ENG-10, ENG-11), prototype too; unison fades (R15).
 3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.

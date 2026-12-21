@@ -1,7 +1,7 @@
 #pragma once
 
-// Private to synombie_dsp: an in-place radix-2 FFT for building wavetables off the audio thread.
-// Not real-time code: callers allocate the buffer.
+// An in-place radix-2 FFT, for building wavetables and for the ears. Not real-time code: callers
+// allocate the buffer, off the audio thread.
 
 #include <cmath>
 #include <complex>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace synombie::dsp::detail
+namespace synombie::dsp
 {
 
 /** Transforms `x` in place; its size must be a power of two. Forward: X[k] = sum x[n] e^(-2 pi i kn/N).
@@ -47,4 +47,4 @@ inline void fft (std::vector<std::complex<double>>& x, bool inverse)
     }
 }
 
-} // namespace synombie::dsp::detail
+} // namespace synombie::dsp

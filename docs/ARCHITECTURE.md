@@ -56,8 +56,8 @@ comma-separated list of modules in backticks, or `-` for none.
 
 A row may name a module that does not exist yet: it is the plan, and the place a new module's
 code goes. A module is created with its first class and test, never empty ahead of time. Today
-`dsp`, `schema`, `patch`, `render`, `providers`, `agent`, `net`, `engine`, `ui` and `plugin`
-exist; M2 `ears`, `tools` and `storage`, M4 `wavescript`
+`dsp`, `ears`, `schema`, `patch`, `render`, `providers`, `agent`, `net`, `engine`, `ui` and `plugin`
+exist; M2 `tools` and `storage`, M4 `wavescript`
 ([design/PLAN.md](design/PLAN.md)).
 
 ### What no module may contain

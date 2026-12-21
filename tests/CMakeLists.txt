@@ -15,6 +15,7 @@ add_executable(synombie_unit_tests
     unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp
     unit/dsp/WavetableOscillatorTests.cpp
+    unit/ears/MeasurementsTests.cpp
     unit/schema/SchemaTests.cpp
     unit/schema/ValueTextTests.cpp
     unit/patch/CloseMatchesTests.cpp
@@ -31,7 +32,8 @@ add_executable(synombie_unit_tests
     unit/agent/PromptCallTests.cpp)
 target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
 target_link_libraries(synombie_unit_tests PRIVATE
-    synombie::dsp synombie::schema synombie::patch synombie::render synombie::providers synombie::agent
+    synombie::dsp synombie::ears synombie::schema synombie::patch synombie::render synombie::providers
+    synombie::agent
     nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 target_compile_definitions(synombie_unit_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
@@ -54,6 +56,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/PatchBindingTests.cpp
     integration/ProcessorTests.cpp
     integration/ProviderCallTests.cpp
+    integration/SoundCheckTests.cpp
     integration/SoundGuideTests.cpp
     audio/PerformanceTests.cpp
     audio/RenderRegressionTests.cpp)
