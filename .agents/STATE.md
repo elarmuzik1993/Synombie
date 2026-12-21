@@ -14,8 +14,8 @@ _Updated 2026-12-21_
 Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
 `docs/plans/2026-12-21-surprising-sounds.md`). Guide and ears are in (`engine::soundGuide()`,
 `engine::renderAndAnalyze()`).
-1. Ask the user which recipes sound wrong, and how the guide's techniques (SND-02) land by ear;
-   then word targets in the guide and make_variations over MCP (SND-01, SND-03).
+1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
+   (SND-01, SND-02); then make_variations over MCP (SND-03).
 2. M1 engine, not agreed yet: pitch bend, sustain (ENG-10, ENG-11), prototype too; fades (R15).
 3. Ask the user: a reverb in the MVP, beyond the RDD's scope? If yes, try `Reverb2` from
    surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`) and measure its CPU.
