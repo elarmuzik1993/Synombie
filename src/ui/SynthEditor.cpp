@@ -5,7 +5,7 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int editorWidth = 980;
+constexpr int mainWidth = 948; // the knobs and the strips below them
 constexpr int margin = 16;
 constexpr int headerHeight = 56;
 constexpr int gap = 8;
@@ -14,6 +14,7 @@ constexpr int gap = 8;
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
       knobs (p.getState()),
+      modulation (p.getPatchBinding()),
       providerPanel (p.getProviderCall()),
       mcpPanel (p)
 {
@@ -24,13 +25,14 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (title);
     addAndMakeVisible (hint);
     addAndMakeVisible (knobs);
+    addAndMakeVisible (modulation);
     addAndMakeVisible (providerPanel);
     addAndMakeVisible (mcpPanel);
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
-    setSize (editorWidth,
-             headerHeight + knobs.getHeightForWidth (editorWidth - 2 * margin) + gap + ProviderPanel::preferredHeight
-                 + gap + McpPanel::preferredHeight + 2 * margin);
+    setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin,
+             headerHeight + knobs.getHeightForWidth (mainWidth) + gap + ProviderPanel::preferredHeight + gap
+                 + McpPanel::preferredHeight + 2 * margin);
 }
 
 void SynthEditor::paint (juce::Graphics& g)
@@ -44,6 +46,8 @@ void SynthEditor::resized()
     auto header = area.removeFromTop (headerHeight);
     title.setBounds (header.removeFromTop (30));
     hint.setBounds (header.removeFromTop (20));
+    modulation.setBounds (area.removeFromRight (ModulationPanel::preferredWidth));
+    area.removeFromRight (gap);
     mcpPanel.setBounds (area.removeFromBottom (McpPanel::preferredHeight));
     area.removeFromBottom (gap);
     providerPanel.setBounds (area.removeFromBottom (ProviderPanel::preferredHeight));

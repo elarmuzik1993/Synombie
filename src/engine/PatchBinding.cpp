@@ -97,6 +97,17 @@ void PatchBinding::pushToHost (bool asGesture)
     }
 }
 
+patch::EditResult PatchBinding::addModulation (std::string_view source, std::string_view target,
+                                               const nlohmann::json& amount)
+{
+    return edit ([&] (patch::Patch& p) { return p.addModulation (source, target, amount); });
+}
+
+patch::EditResult PatchBinding::removeModulation (std::string_view source, std::string_view target)
+{
+    return edit ([&] (patch::Patch& p) { return p.removeModulation (source, target); });
+}
+
 std::string PatchBinding::toPresetJson()
 {
     pullFromHost();

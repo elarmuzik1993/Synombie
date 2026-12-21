@@ -72,7 +72,8 @@ target_link_libraries(synombie_engine_tests PRIVATE
     Catch2::Catch2WithMain)
 if(TARGET synombie::ui)
     # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
-    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp ui/ProviderPanelTests.cpp)
+    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp ui/ModulationPanelTests.cpp
+                                                         ui/ProviderPanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)

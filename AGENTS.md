@@ -83,6 +83,10 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   their own, and neither builds: Dependabot (Actions pins) and the weekly Pins workflow, each
   opening a PR that needs a CI run by hand before merging. Run CI on `main` after merging a
   build or pin change: its compiler cache is what every branch starts from.
+- **Always install after a build**: on the user's own machines (never cloud or CI), once a
+  `release` build passes `verify.sh`, copy its VST3 over the installed one without asking (Windows:
+  `C:\Program Files\Common Files\VST3\`; macOS: `~/Library/Audio/Plug-Ins/VST3/`), check that the
+  files match and say which commit it is. If a DAW holds the file, say so; never close the DAW.
 - **Presets are the commands**: CI, `verify.sh` and these docs configure, build and test only
   through `CMakePresets.json` (Ninja everywhere; on Windows from an MSVC Developer prompt).
   Personal variations go in the git-ignored `CMakeUserPresets.json`.
