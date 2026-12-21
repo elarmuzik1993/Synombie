@@ -33,6 +33,9 @@ void VoicePool::reset() noexcept
     seedState = 0x2545f491u;
     glidesSet = false;
     wheelTarget = 0.0;
+    drive = {};
+    driveBlend.jump (0.0);
+    driveFollowing = false;
     filterControl.reset();
 }
 
@@ -222,6 +225,44 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
                 current.routed = current.routed || std::abs (amount) > 0.0;
 }
 
+const VoicePool::Voice* VoicePool::newestVoice() const noexcept
+{
+    const Voice* newest = nullptr;
+    for (const auto& v : voices)
+        if (counts (v) && (newest == nullptr || v.age > newest->age))
+            newest = &v;
+    return newest;
+}
+
+void VoicePool::followDrive (const Voice* newest, int n) noexcept
+{
+    drive.routed = false;
+    for (const auto* end : { &current.from, &current.to })
+        for (const auto& source : end->routes.amounts)
+            drive.routed = drive.routed || std::abs (source[static_cast<std::size_t> (ModTarget::drive)]) > 0.0;
+
+    if (newest == nullptr)
+    {
+        drive.from = drive.to; // nothing drives it: it stays where the last note left it
+        driveFollowing = false;
+        return;
+    }
+
+    if (! driveFollowing)
+        driveBlend.jump (0.0); // from silence there is nothing to blend from
+    else if (newest->age != driveNote)
+    {
+        driveBlend.jump (drive.to - newest->driveStart);
+        driveBlend.aim (0.0, std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds))));
+    }
+    driveNote = newest->age;
+    driveFollowing = true;
+
+    drive.from = newest->driveStart + driveBlend.value;
+    driveBlend.advance (n);
+    drive.to = newest->offsets[static_cast<std::size_t> (ModTarget::drive)] + driveBlend.value;
+}
+
 VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings& targets, const Chunk::End& at) noexcept
 {
     const std::array<double, numModSources> sources { v.env2.value(), v.lfos[0].value (targets.lfos[0].shape),
@@ -243,12 +284,15 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
     current.amp = Adsr::coefficients (targets.amp, sampleRate);
     current.env2 = Adsr::coefficients (targets.env2, sampleRate);
 
-    for (int start = 0; start < numSamples; start += chunk)
+    for (int start = 0; start < numSamples; start += maxChunk)
     {
-        nextChunk (targets, std::min (chunk, numSamples - start));
+        const auto n = std::min (maxChunk, numSamples - start);
+        nextChunk (targets, n);
+        const auto* newest = newestVoice(); // before rendering, which may end it
         for (auto& v : voices)
             if (v.isActive())
                 renderVoice (v, targets, left + start, right + start);
+        followDrive (newest, n);
     }
 }
 
@@ -303,10 +347,11 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
     for (std::size_t i = 0; i < v.lfos.size(); ++i)
         v.lfos[i].advance (current.lfoCycles[i]);
     const auto to = current.routed ? offsetsOf (v, targets, current.to) : ModOffsets {};
+    v.driveStart = from[static_cast<std::size_t> (ModTarget::drive)];
     v.offsets = to;
     v.fresh = false;
 
-    std::array<float, chunk> l {}, r {};
+    std::array<float, maxChunk> l {}, r {};
     renderOscillators (v, targets, from, to, l.data(), r.data()); // the prototype's order: oscillators, filter, amp
     filterVoice (v, from, to, l.data(), r.data());
 

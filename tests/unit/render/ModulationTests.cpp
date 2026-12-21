@@ -46,7 +46,7 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     p.addModulation ("velocity", "filter.resonance", 1.0);
     p.addModulation ("modwheel", "osc1.level", 0.5);
     p.addModulation ("lfo1", "osc2.wt_pos", -1.0);
-    p.addModulation ("lfo1", "fx.drive", 0.9); // no voice has it
+    p.addModulation ("lfo1", "fx.drive", 0.9);
 
     const auto routes = render::voiceRoutes (p.state());
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc1Position), WithinRel (0.2, 1e-12));
@@ -54,6 +54,7 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     CHECK_THAT (routes.at (ModSource::velocity, ModTarget::resonance), WithinRel (1.0, 1e-12));
     CHECK_THAT (routes.at (ModSource::modWheel, ModTarget::osc1Level), WithinRel (0.5, 1e-12));
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc2Position), WithinRel (-1.0, 1e-12));
+    CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::drive), WithinRel (0.9, 1e-12));
 
     // Octaves on the cutoff land where the prototype's norm_array() does.
     const auto octaves = routes.at (ModSource::env2, ModTarget::cutoff);
@@ -64,7 +65,7 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     for (const auto& source : routes.amounts)
         for (const auto amount : source)
             set += std::abs (amount) > 0.0 ? 1 : 0;
-    CHECK (set == 6);
+    CHECK (set == 7);
 }
 
 TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
@@ -77,11 +78,11 @@ TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::velocity)] == "velocity");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::modWheel)] == "modwheel");
 
-    // Every modulatable parameter but fx.drive is a voice's, and dsp clamps the cutoff where the knob ends.
+    // Every modulatable parameter is a target, and dsp clamps the cutoff where the knob ends.
     std::size_t modulatable = 0;
     for (const auto& spec : schema::parameters())
         modulatable += spec.modulatable ? 1 : 0;
-    CHECK (modulatable == dsp::numModTargets + 1);
+    CHECK (modulatable == dsp::numModTargets);
     const auto& cutoff = *schema::find ("filter.cutoff_hz");
     CHECK_THAT (cutoff.minimum, WithinRel (dsp::minCutoffHz, 1e-12));
     CHECK_THAT (cutoff.maximum, WithinRel (dsp::maxCutoffHz, 1e-12));

@@ -26,7 +26,7 @@ struct Route
 std::vector<Route> resolveRoutes (const patch::PatchState& state);
 
 /** The patch's routes as the voices play them, amounts in each target's own units (octaves for
-    the cutoff). A target no voice has (fx.drive, until the effects arrive) is left out. */
+    the cutoff). */
 dsp::ModRoutes voiceRoutes (const patch::PatchState& state);
 
 /** A modulated value, as the prototype's norm_array(): the base value's knob position plus the

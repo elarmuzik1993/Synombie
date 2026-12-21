@@ -16,7 +16,7 @@ enum class ModSource
     modWheel
 };
 
-/** What a voice can modulate. */
+/** What a voice can modulate; the drive is shared, and takes the newest note's. */
 enum class ModTarget
 {
     osc1Position,
@@ -24,11 +24,12 @@ enum class ModTarget
     osc2Position,
     osc2Level,
     cutoff,
-    resonance
+    resonance,
+    drive
 };
 
 inline constexpr std::size_t numModSources = 5;
-inline constexpr std::size_t numModTargets = 6;
+inline constexpr std::size_t numModTargets = 7;
 
 /** The mod matrix a voice plays, built whole off the audio thread and handed over (R20, R21): one
     amount for every source and target pair, 0 where there is no route. Its size is fixed, so its

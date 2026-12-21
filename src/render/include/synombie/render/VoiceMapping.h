@@ -1,6 +1,6 @@
 #pragma once
 
-#include "synombie/dsp/VoicePool.h"
+#include "synombie/dsp/SignalPath.h"
 
 #include <array>
 #include <cstddef>
@@ -9,8 +9,8 @@
 namespace synombie::render
 {
 
-/** Schema values to the voice pool's settings: the one place the oscillator, filter, envelope and
-    LFO parameters meet `dsp` (ENG-01 to ENG-04). The engine calls map() once per block on the audio
+/** Schema values to the signal path's settings: the one place the oscillator, filter, envelope, LFO
+    and effect parameters meet `dsp` (ENG-01 to ENG-06). The engine calls these once per block on the audio
     thread with its parameter atomics' values; the offline render calls it with a patch's. The mod
     routes are not values: the caller adds them (voiceRoutes()).
 
@@ -24,6 +24,9 @@ public:
 
     /** `values` in schema order, as patch::PatchState holds them. Real-time safe. */
     [[nodiscard]] dsp::VoiceSettings map (std::span<const double> values) const noexcept;
+
+    /** The drive and delay, from the same values. Real-time safe. */
+    [[nodiscard]] dsp::EffectSettings mapEffects (std::span<const double> values) const noexcept;
 
 private:
     struct OscillatorIndices
@@ -44,6 +47,7 @@ private:
 
     std::array<EnvelopeIndices, 2> envelopes {};
     std::array<LfoIndices, 2> lfos {};
+    std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };
 

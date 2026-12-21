@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/Adsr.h"
+#include "synombie/dsp/Drive.h"
 #include "synombie/dsp/Filter.h"
 #include "synombie/dsp/Lfo.h"
 #include "synombie/dsp/LinearGlide.h"
@@ -49,7 +50,8 @@ struct VoiceSettings
 class VoicePool
 {
 public:
-    static constexpr int maxVoices = 8; // R30: the NFR-03 count
+    static constexpr int maxVoices = 8;                      // R30: the NFR-03 count
+    static constexpr int maxChunk = FilterControl::maxChunk; // samples between two looks at the mod matrix
     static constexpr double fadeSeconds = 0.005;
     static constexpr double glideSeconds = 0.02;
 
@@ -80,10 +82,14 @@ public:
     /** Adds numSamples of every voice into left and right, gliding towards `targets`. */
     void process (const VoiceSettings& targets, float* left, float* right, int numSamples) noexcept;
 
+    /** What the routes add to the shared drive over the last process() of at most maxChunk
+        samples: the newest sounding note's sources, so one note plays as the prototype does. When
+        another note takes over, the amount fades to its own over 5 ms. */
+    [[nodiscard]] const Drive::Modulation& driveModulation() const noexcept { return drive; }
+
     [[nodiscard]] static double noteToHertz (int midiNote) noexcept;
 
 private:
-    static constexpr int chunk = FilterControl::maxChunk; // samples between glide points; glides are per sample
     static constexpr int poolSize = 2 * maxVoices;
     static constexpr int numOscillators = 2;
 
@@ -104,6 +110,7 @@ private:
 
         // Where the last chunk's modulation ended, so the next goes on from there.
         ModOffsets offsets {};
+        double driveStart = 0.0; // the drive's offset where the last chunk began
         SvfGains gains {};
         bool fresh = false;     // a new note: its first offsets are its sources' at the start
         bool ownFilter = false; // `gains` is where its own filter plan ended
@@ -145,6 +152,8 @@ private:
     void aimGlides (const VoiceSettings& targets) noexcept;
     void readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept;
     void nextChunk (const VoiceSettings& targets, int numSamples) noexcept;
+    [[nodiscard]] const Voice* newestVoice() const noexcept;
+    void followDrive (const Voice* newest, int numSamples) noexcept;
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
                                                const Chunk::End& at) noexcept;
     void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
@@ -160,6 +169,10 @@ private:
     double wheelTarget = 0.0;
     Chunk current {};                 // reused, so nothing large goes on the stack
     FilterControl::Plan voicePlan {}; // a modulated voice's own
+    Drive::Modulation drive {};
+    LinearGlide driveBlend {};   // what is left of the previous note's drive
+    unsigned driveNote = 0;      // the age of the note the drive follows
+    bool driveFollowing = false; // some note sounded in the last chunk
     FilterControl filterControl;
     bool glidesSet = false; // false until the first block after prepare() or reset()
     double sampleRate = 48000.0;

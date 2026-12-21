@@ -71,10 +71,21 @@ VoiceMapping::VoiceMapping()
                      indexFor ("env2.release_ms") };
     lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz") };
     lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz") };
+    drive = indexFor ("fx.drive");
+    driveMix = indexFor ("fx.drive_mix");
+    delayMs = indexFor ("fx.delay_ms");
+    delayFeedback = indexFor ("fx.delay_feedback");
+    delayMix = indexFor ("fx.delay_mix");
 
     const auto* spec = schema::find ("osc1.wavetable");
     for (std::size_t i = 0; i < tables.size(); ++i)
         tables[i] = sharedBuiltin (spec != nullptr && i < spec->options.size() ? spec->options[i] : "sine");
+}
+
+dsp::EffectSettings VoiceMapping::mapEffects (std::span<const double> values) const noexcept
+{
+    return { { at (values, drive), at (values, driveMix) },
+             { at (values, delayMs), at (values, delayFeedback), at (values, delayMix) } };
 }
 
 dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noexcept

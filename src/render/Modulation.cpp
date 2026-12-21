@@ -12,9 +12,9 @@ namespace synombie::render
 namespace
 {
 // dsp::ModTarget's order.
-constexpr std::array<std::string_view, dsp::numModTargets> voiceTargets { "osc1.wt_pos",      "osc1.level",
-                                                                          "osc2.wt_pos",      "osc2.level",
-                                                                          "filter.cutoff_hz", "filter.resonance" };
+constexpr std::array<std::string_view, dsp::numModTargets> voiceTargets {
+    "osc1.wt_pos", "osc1.level", "osc2.wt_pos", "osc2.level", "filter.cutoff_hz", "filter.resonance", "fx.drive"
+};
 } // namespace
 
 std::vector<Route> resolveRoutes (const patch::PatchState& state)

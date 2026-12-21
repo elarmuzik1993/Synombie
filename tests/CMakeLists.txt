@@ -5,9 +5,12 @@ include(Catch)
 # no JUCE, so they build and run in seconds (verify.sh --quick). Link each module tested.
 add_executable(synombie_unit_tests
     unit/dsp/AdsrTests.cpp
+    unit/dsp/DelayTests.cpp
+    unit/dsp/DriveTests.cpp
     unit/dsp/FilterTests.cpp
     unit/dsp/GainTests.cpp
     unit/dsp/LfoTests.cpp
+    unit/dsp/SignalPathTests.cpp
     unit/dsp/VoiceModulationTests.cpp
     unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp
@@ -42,6 +45,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/EffectsTests.cpp
     integration/HandOverTests.cpp
     integration/HttpClientTests.cpp
     integration/LiveProviderTests.cpp
