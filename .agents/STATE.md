@@ -8,9 +8,9 @@ _Updated 2026-12-21_
   a mod route). Routes are made in the modulation panel, by presets, saved projects and MCP.
 - Patch model, presets and plugin state (PAT-01 to PAT-06, HST-03) go through
   `engine::PatchBinding`; the four MCP tools (`engine::McpTools`) too. Spikes: ROADMAP's M0.
-- The user made several sounds from the terminal over MCP and likes them (2026-12-21). cb4a595
-  is the VST3 installed on the Windows 11 dev machine (MSVC Build Tools 2026); there, run
-  builds, `verify.sh` and pushes (the pre-push hook builds) inside `vcvars64`.
+- The user made several sounds from the terminal over MCP and likes them (2026-12-21).
+- On the Windows 11 dev machine (MSVC Build Tools 2026), run builds, `verify.sh` and pushes (the
+  pre-push hook builds) inside `vcvars64`.
 
 ## Next
 The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. Steps 1 and
