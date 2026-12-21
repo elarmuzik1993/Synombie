@@ -1,5 +1,6 @@
 #include "synombie/engine/McpTools.h"
 
+#include "synombie/engine/SoundGuide.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/schema/Schema.h"
 
@@ -158,8 +159,10 @@ void McpTools::resume()
 
 std::string McpTools::instructions() const
 {
-    return "SYNOMBIE is a wavetable synth. Read the patch with get_patch, change its knobs with "
-           "set_params, using the exact ids below (id kind range default unit), and make it move with "
+    return "SYNOMBIE is a wavetable synth. Asked for a sound (a Reese bass, a warm pad, something "
+           "darker), call get_sound_guide first: it has recipes to start from. Read the patch with "
+           "get_patch, change its knobs with set_params, using the exact ids below (id kind range default unit), and "
+           "make it move with "
            "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
            "modulation route: for a slow filter wobble, set lfo1.rate_hz and add lfo1 to "
            "filter.cutoff_hz. The custom wavetable is not built yet and plays a sine.\n\n"
@@ -178,7 +181,11 @@ std::vector<net::McpTool> McpTools::list() const
              { "add_modulation",
                "Route a modulation source to a modulatable parameter (or update the amount of an existing route).",
                routeSchema (true) },
-             { "remove_modulation", "Remove a modulation route.", routeSchema (false) } };
+             { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
+             { "get_sound_guide",
+               "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
+               "what words like warm, fat or squelchy mean on the knobs. Read it before building or changing a sound.",
+               R"({"type":"object","properties":{}})" } };
 }
 
 net::McpToolResult McpTools::call (const std::string& name, const std::string& arguments)
@@ -187,6 +194,8 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
     const auto args = json::parse (arguments, nullptr, false);
     if (name == "get_patch")
         return onMessageThread (getPatch);
+    if (name == "get_sound_guide")
+        return { false, soundGuide() }; // fixed text: no need of the message thread
 
     if (name == "add_modulation" || name == "remove_modulation")
     {

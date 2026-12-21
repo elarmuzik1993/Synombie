@@ -54,6 +54,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/PatchBindingTests.cpp
     integration/ProcessorTests.cpp
     integration/ProviderCallTests.cpp
+    integration/SoundGuideTests.cpp
     audio/PerformanceTests.cpp
     audio/RenderRegressionTests.cpp)
 target_include_directories(synombie_engine_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
