@@ -24,7 +24,7 @@ The MVP is a working plugin for one tester on his own machines; it is for judgin
 
 | Area | MVP (M0 to M4) | Product (P1 to P3, only after go) |
 | --- | --- | --- |
-| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: more oscillators, filters, FX and mod sources |
+| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
 | Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
 | Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo; one switch turns it off | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
 | AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |
@@ -190,6 +190,9 @@ These are recorded now so the MVP design leaves room for them, but they are only
 | LIB-06 | Start a new chat from any saved preset | P2 |
 | LIB-07 | Export and share preset packs, including through MONOLITHUB | P2 |
 | ENG-09 | Larger engine; past about 150 parameters the LLM gets a group index and a describe\_params(group) tool | P2 |
+| ENG-12 | Noise generator per voice: on/off, level and colour, mixed before the filter; its level is a mod target | P2 |
+| ENG-13 | More mod sources: four LFOs in all (lfo3, lfo4) and a third envelope | P2 |
+| ENG-14 | A third wavetable oscillator like the first two, within the CPU budget (NFR-03) | P2 |
 | REL-01 | Signed and notarised macOS installer, signed Windows installer | P3 |
 | REL-02 | Licence activation, crash reporting and update check | P3 |
 | REL-03 | Factory presets in the Monolit Beatz style, made with the AI | P3 |

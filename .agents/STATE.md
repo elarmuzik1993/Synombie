@@ -42,4 +42,4 @@ The user wants to describe a sound (Reese bass, warm pad) and have the agent mak
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
 - `docs/design/` is exported from the working documents; edit there, or say so in the commit.
-  LIB-08 and MCP-07 were written here only: the working documents still need them (unverified).
+  LIB-08, MCP-07, ENG-12 to ENG-14 were written here only; the working documents need them too.

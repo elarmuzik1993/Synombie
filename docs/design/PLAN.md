@@ -107,6 +107,8 @@ Committed only after a go. Requirement IDs refer to the product-phase table in t
 - [ ] Plain-language replies, detail on tap, before/after switch (UX-04)
 - [ ] Vital-style editor (UX-05)
 - [ ] Larger engine with grouped schema and describe\_params (ENG-09)
+- [ ] Noise generator, four LFOs and a third envelope, a third oscillator (ENG-12 to ENG-14,
+      [design note](../plans/2026-12-21-engine-additions.md))
 - [ ] Sledge Distortion clip types in the drive module (PO-08)
 - [ ] Library search by words and by sound; continue from a preset; share packs (LIB-05 to LIB-07)
 
