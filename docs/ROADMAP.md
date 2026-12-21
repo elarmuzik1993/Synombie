@@ -68,6 +68,8 @@ result here as a dated line.
 - [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
         `engine::McpTools` until M2's `tools` module takes them over
+  - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
+        (`engine::soundGuide()`); the chat's system prompt should send the model to it too
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac
