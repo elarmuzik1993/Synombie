@@ -36,7 +36,10 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
         { "osc2.unison_voices", 5 }, { "osc2.unison_detune", 33 }, { "osc2.stereo_spread", 0.1 },
         { "env1.attack_ms", 12 },    { "env1.decay_ms", 900 },     { "env1.sustain", 0.3 },
         { "env1.release_ms", 1500 }, { "filter.enabled", false },  { "filter.type", "bp12" },
-        { "filter.cutoff_hz", 640 }, { "filter.resonance", 0.9 },
+        { "filter.cutoff_hz", 640 }, { "filter.resonance", 0.9 },  { "env2.attack_ms", 21 },
+        { "env2.decay_ms", 350 },    { "env2.sustain", 0.6 },      { "env2.release_ms", 80 },
+        { "lfo1.shape", "saw" },     { "lfo1.rate_hz", 0.5 },      { "lfo2.shape", "square" },
+        { "lfo2.rate_hz", 7 },
     };
     REQUIRE (p.setParams (edits).error.empty());
 
@@ -59,6 +62,14 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
     CHECK (s.filter.type == dsp::FilterMode::bp12);
     CHECK (s.filter.cutoffHz == 640.0);
     CHECK (s.filter.resonance == 0.9);
+    CHECK (s.env2.attackMs == 21.0);
+    CHECK (s.env2.decayMs == 350.0);
+    CHECK (s.env2.sustain == 0.6);
+    CHECK (s.env2.releaseMs == 80.0);
+    CHECK (s.lfos[0].shape == dsp::LfoShape::saw);
+    CHECK (s.lfos[0].rateHz == 0.5);
+    CHECK (s.lfos[1].shape == dsp::LfoShape::square);
+    CHECK (s.lfos[1].rateHz == 7.0);
 
     // The saw table is not the default basic_shapes one, and every instance shares it.
     CHECK (o.table != s.oscillators[0].table);

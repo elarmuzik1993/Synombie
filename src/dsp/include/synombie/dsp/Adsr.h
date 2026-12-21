@@ -3,7 +3,7 @@
 namespace synombie::dsp
 {
 
-/** One ADSR envelope (RDD ENG-03), the prototype's adsr() shapes run sample by sample: a linear
+/** One ADSR envelope (RDD ENG-03: env1 and env2), the prototype's adsr() shapes run sample by sample: a linear
     attack, a decay that falls as exp(-5 t / decay) towards the sustain level, and a release that
     falls as exp(-6.9 t / release) from wherever the note was let go (-60 dB at the release time).
     A note played again attacks from its current level. The envelope ends at -80 dB.
@@ -43,6 +43,16 @@ public:
 
     /** This sample's level, then a step on. */
     float next (const Coefficients& c) noexcept;
+
+    /** The level next() would give, without a step. */
+    [[nodiscard]] double value() const noexcept { return level; }
+
+    /** Steps numSamples on. */
+    void advance (const Coefficients& c, int numSamples) noexcept
+    {
+        for (int i = 0; i < numSamples && isActive(); ++i)
+            (void) next (c);
+    }
 
 private:
     enum class Stage

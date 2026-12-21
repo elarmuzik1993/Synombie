@@ -1,0 +1,53 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+
+namespace synombie::dsp
+{
+
+/** The mod matrix sources (RDD ENG-05), in the order of the schema's list. */
+enum class ModSource
+{
+    env2,
+    lfo1,
+    lfo2,
+    velocity,
+    modWheel
+};
+
+/** What a voice can modulate. */
+enum class ModTarget
+{
+    osc1Position,
+    osc1Level,
+    osc2Position,
+    osc2Level,
+    cutoff,
+    resonance
+};
+
+inline constexpr std::size_t numModSources = 5;
+inline constexpr std::size_t numModTargets = 6;
+
+/** The mod matrix a voice plays, built whole off the audio thread and handed over (R20, R21): one
+    amount for every source and target pair, 0 where there is no route. Its size is fixed, so its
+    cost does not depend on what the AI wrote (R07), and every amount can glide on its own (R26).
+
+    An amount is what a source at 1 adds to the target: octaves for the cutoff, 0 to 1 units for
+    the rest. */
+struct ModRoutes
+{
+    std::array<std::array<double, numModTargets>, numModSources> amounts {};
+
+    [[nodiscard]] double& at (ModSource s, ModTarget t) noexcept
+    {
+        return amounts[static_cast<std::size_t> (s)][static_cast<std::size_t> (t)];
+    }
+    [[nodiscard]] double at (ModSource s, ModTarget t) const noexcept
+    {
+        return amounts[static_cast<std::size_t> (s)][static_cast<std::size_t> (t)];
+    }
+};
+
+} // namespace synombie::dsp

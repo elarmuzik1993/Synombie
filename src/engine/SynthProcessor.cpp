@@ -93,6 +93,8 @@ void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
         voices.noteOff (message.getNoteNumber());
     else if (message.isAllNotesOff() || message.isAllSoundOff())
         voices.allNotesOff();
+    else if (message.isControllerOfType (1))
+        voices.setModWheel (static_cast<float> (message.getControllerValue()) / 127.0f);
 }
 
 void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
@@ -134,7 +136,15 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // Every knob's target, read once for the block (R10, R34); the voices glide to them (R13).
     for (size_t i = 0; i < parameterValues.size(); ++i)
         blockValues[i] = static_cast<double> (parameterValues[i]->load (std::memory_order_relaxed));
-    const auto settings = voiceMapping.map (blockValues);
+    auto settings = voiceMapping.map (blockValues);
+
+    // The newest mod routes, copied out so their object goes straight back to be freed (R21).
+    if (auto* newest = routesHandOver.takeNewest())
+    {
+        routes = *newest;
+        routesHandOver.retire (newest);
+    }
+    settings.routes = routes;
 
     // Split the block at each MIDI event, so notes start on their exact sample.
     int position = 0;

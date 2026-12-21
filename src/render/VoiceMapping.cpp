@@ -65,10 +65,12 @@ VoiceMapping::VoiceMapping()
     filterType = indexFor ("filter.type");
     cutoff = indexFor ("filter.cutoff_hz");
     resonance = indexFor ("filter.resonance");
-    attack = indexFor ("env1.attack_ms");
-    decay = indexFor ("env1.decay_ms");
-    sustain = indexFor ("env1.sustain");
-    release = indexFor ("env1.release_ms");
+    envelopes[0] = { indexFor ("env1.attack_ms"), indexFor ("env1.decay_ms"), indexFor ("env1.sustain"),
+                     indexFor ("env1.release_ms") };
+    envelopes[1] = { indexFor ("env2.attack_ms"), indexFor ("env2.decay_ms"), indexFor ("env2.sustain"),
+                     indexFor ("env2.release_ms") };
+    lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz") };
+    lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz") };
 
     const auto* spec = schema::find ("osc1.wavetable");
     for (std::size_t i = 0; i < tables.size(); ++i)
@@ -100,7 +102,18 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noex
     s.filter.type = modes[static_cast<std::size_t> (std::clamp (whole (at (values, filterType)), 0, 3))];
     s.filter.cutoffHz = at (values, cutoff);
     s.filter.resonance = at (values, resonance);
-    s.amp = { at (values, attack), at (values, decay), at (values, sustain), at (values, release) };
+
+    const auto envelope = [&] (const EnvelopeIndices& e) -> dsp::Adsr::Params
+    { return { at (values, e.attack), at (values, e.decay), at (values, e.sustain), at (values, e.release) }; };
+    s.amp = envelope (envelopes[0]);
+    s.env2 = envelope (envelopes[1]);
+
+    // lfo*.shape's options in schema order.
+    static constexpr std::array<dsp::LfoShape, 4> shapes { dsp::LfoShape::sine, dsp::LfoShape::triangle,
+                                                           dsp::LfoShape::saw, dsp::LfoShape::square };
+    for (std::size_t i = 0; i < lfos.size(); ++i)
+        s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 3))],
+                      at (values, lfos[i].rate) };
     return s;
 }
 

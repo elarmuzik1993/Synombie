@@ -80,7 +80,7 @@ A structure is patch state larger than one number. SYNOMBIE has two:
 
 | Structure | Holds | Built by | Fixed size |
 | --- | --- | --- | --- |
-| `ModRoutes` | Each route as (source index, target index, amount), resolved to schema indices | Message thread, on any route change | At most one route per source and target pair: 5 sources × the modulatable parameters |
+| `ModRoutes` | One amount for every source and target pair a voice has, 0 where there is no route, in the target's own units (octaves for the cutoff) | Message thread, on any route change | At most one route per source and target pair: 5 sources × the modulatable parameters |
 | `Wavetable` (one per oscillator) | 64 frames × 2,048 samples (512 KB) and its band-limited copies, one per octave (1 to 1,024 harmonics; a copy of few harmonics stored shorter, 256 samples at least) | Build worker, from the expression (WT-01, WT-03) | About 2.8 MB with the copies |
 
 A third is added here first, with its reason, if the engine ever needs one.

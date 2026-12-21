@@ -2,6 +2,7 @@
 
 #include "synombie/dsp/Gain.h"
 #include "synombie/dsp/VoicePool.h"
+#include "synombie/render/Modulation.h"
 #include "synombie/render/VoiceMapping.h"
 #include "synombie/schema/Schema.h"
 
@@ -25,7 +26,8 @@ StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
     out.right.assign (length, 0.0f);
 
     const VoiceMapping mapping;
-    const auto settings = mapping.map (state.values);
+    auto settings = mapping.map (state.values);
+    settings.routes = voiceRoutes (state);
     dsp::VoicePool voices;
     dsp::Gain volume;
     voices.prepare (note.sampleRate);

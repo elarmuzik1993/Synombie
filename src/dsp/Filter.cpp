@@ -13,16 +13,25 @@ double filterQ (FilterMode mode, double resonance) noexcept
     return 0.707 + std::clamp (resonance, 0.0, 1.0) * (mode == FilterMode::lp24 ? 8.0 : 14.0);
 }
 
-SvfCoefficients SvfCoefficients::make (double cutoffHz, double q, double sampleRate) noexcept
+SvfGains SvfGains::make (double cutoffHz, double q, double sampleRate) noexcept
 {
     const auto fc = std::clamp (cutoffHz, 1.0, 0.45 * sampleRate); // the prototype's min(fc, 0.45 sr)
-    const auto g = std::tan (std::numbers::pi * fc / sampleRate);
+    return { std::tan (std::numbers::pi * fc / sampleRate), 1.0 / std::max (q, 0.01) };
+}
+
+SvfCoefficients SvfGains::coefficients() const noexcept
+{
     SvfCoefficients c;
-    c.k = 1.0 / std::max (q, 0.01);
-    c.a1 = 1.0 / (1.0 + g * (g + c.k));
+    c.k = k;
+    c.a1 = 1.0 / (1.0 + g * (g + k));
     c.a2 = g * c.a1;
     c.a3 = g * c.a2;
     return c;
+}
+
+SvfCoefficients SvfCoefficients::make (double cutoffHz, double q, double sampleRate) noexcept
+{
+    return SvfGains::make (cutoffHz, q, sampleRate).coefficients();
 }
 
 void FilterControl::prepare (double rate) noexcept
@@ -36,8 +45,9 @@ void FilterControl::prepare (double rate) noexcept
 void FilterControl::aim (const FilterSettings& s) noexcept
 {
     const auto mode = s.enabled ? s.type : FilterMode::off;
-    const auto targetOctaves = std::log2 (std::clamp (s.cutoffHz, 20.0, 20000.0));
+    const auto targetOctaves = std::log2 (std::clamp (s.cutoffHz, minCutoffHz, maxCutoffHz));
     const auto targetQ = filterQ (s.type, s.resonance);
+    qRange = filterQ (s.type, 1.0) - filterQ (s.type, 0.0);
 
     if (! started)
     {
@@ -63,6 +73,7 @@ void FilterControl::plan (Plan& out, int numSamples) noexcept
 {
     out.from = from;
     out.to = to;
+    out.start = { octaves.value, q.value };
     const auto n = std::clamp (numSamples, 0, maxChunk);
     for (std::size_t i = 0; i < static_cast<std::size_t> (n); ++i)
     {
@@ -77,8 +88,31 @@ void FilterControl::plan (Plan& out, int numSamples) noexcept
         else
             out.toWeight[i] = 1.0f;
     }
+    out.end = { octaves.value, q.value };
     if (fadeRemaining == 0)
         from = to;
+}
+
+SvfGains FilterControl::modulated (const Plan::Point& point, double octaveOffset, double resonanceOffset) const noexcept
+{
+    const auto lowest = std::log2 (minCutoffHz), highest = std::log2 (maxCutoffHz);
+    const auto fc = std::exp2 (std::clamp (point.octaves + octaveOffset, lowest, highest));
+    // A Q still gliding from a mode with a wider range may start above this mode's.
+    const auto lowestQ = filterQ (to, 0.0);
+    const auto highestQ = std::max (point.q, lowestQ + qRange);
+    return SvfGains::make (fc, std::clamp (point.q + resonanceOffset * qRange, lowestQ, highestQ), sampleRate);
+}
+
+void FilterControl::planVoice (Plan& out, const Plan& shared, const SvfGains& a, const SvfGains& b,
+                               int numSamples) noexcept
+{
+    out.from = shared.from;
+    out.to = shared.to;
+    out.toWeight = shared.toWeight;
+    const auto n = std::clamp (numSamples, 1, maxChunk);
+    const auto gStep = (b.g - a.g) / n, kStep = (b.k - a.k) / n;
+    for (int i = 0; i < n; ++i)
+        out.coefficients[static_cast<std::size_t> (i)] = SvfGains { a.g + gStep * i, a.k + kStep * i }.coefficients();
 }
 
 void VoiceFilter::reset() noexcept

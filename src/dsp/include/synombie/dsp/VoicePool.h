@@ -2,7 +2,9 @@
 
 #include "synombie/dsp/Adsr.h"
 #include "synombie/dsp/Filter.h"
+#include "synombie/dsp/Lfo.h"
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/ModRoutes.h"
 #include "synombie/dsp/WavetableOscillator.h"
 
 #include <array>
@@ -25,11 +27,19 @@ struct VoiceSettings
     std::array<Oscillator, 2> oscillators {};
     FilterSettings filter {};
     Adsr::Params amp {}; // env1, fixed to amplitude (ENG-03)
+    Adsr::Params env2 { 5.0, 400.0, 0.0, 300.0 };
+    std::array<LfoSettings, 2> lfos {};
+    ModRoutes routes {};
 };
 
-/** The instrument's voices (RDD ENG-01 to ENG-03): maxVoices notes, each two wavetable
+/** The instrument's voices (RDD ENG-01 to ENG-05): maxVoices notes, each two wavetable
     oscillators through the filter and the amp envelope, scaled by velocity as the prototype does
     (0.3 + 0.7 velocity).
+
+    Each voice has its own env2, LFOs (from phase 0 at the note) and velocity, which with the mod
+    wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
+    worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
+    targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
 
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
     stolen voice out over 5 ms on its own slot while the new note starts on a spare one (R33).
@@ -60,6 +70,9 @@ public:
     /** Releases every note. */
     void allNotesOff() noexcept;
 
+    /** The mod wheel, 0 to 1 (CC 1): a mod source, gliding like a knob. */
+    void setModWheel (float value) noexcept;
+
     /** Notes sounding, held or releasing, at most maxVoices; stolen voices fading out are not
         counted. */
     [[nodiscard]] int getNumActiveVoices() const noexcept;
@@ -74,16 +87,26 @@ private:
     static constexpr int poolSize = 2 * maxVoices;
     static constexpr int numOscillators = 2;
 
+    using ModOffsets = std::array<double, numModTargets>;
+
     struct Voice
     {
         int note = -1;
         bool stolen = false; // fading out after a steal: no longer counts as a voice
         unsigned age = 0;    // order of noteOn calls, for stealing the oldest
         float velocityGain = 0.0f;
-        float fade = 0.0f; // 1, or falling to 0 once stolen
-        Adsr amp;
+        double velocity = 0.0; // the mod source, 0 to 1
+        float fade = 0.0f;     // 1, or falling to 0 once stolen
+        Adsr amp, env2;
+        std::array<Lfo, 2> lfos;
         std::array<WavetableOscillator, numOscillators> oscillators;
         VoiceFilter filter;
+
+        // Where the last chunk's modulation ended, so the next goes on from there.
+        ModOffsets offsets {};
+        SvfGains gains {};
+        bool fresh = false;     // a new note: its first offsets are its sources' at the start
+        bool ownFilter = false; // `gains` is where its own filter plan ended
 
         [[nodiscard]] bool isActive() const noexcept { return amp.isActive(); }
     };
@@ -95,19 +118,48 @@ private:
         tuneCents,
         detuneCents,
         spread,
+        on, // osc*.enabled, 0 or 1: apart from the level, so a route cannot wake a disabled oscillator
         numGlides
+    };
+
+    /** What every voice shares for one chunk: each glide at its start and end. */
+    struct Chunk
+    {
+        struct End
+        {
+            std::array<WavetableOscillator::Settings, numOscillators> oscillators {};
+            std::array<double, numOscillators> on {};
+            ModRoutes routes {};
+            double wheel = 0.0;
+        };
+        End from {}, to {};
+        FilterControl::Plan filter {};
+        std::array<double, 2> lfoCycles {};
+        Adsr::Coefficients amp {}, env2 {};
+        bool routed = false; // some amount is not 0
+        int numSamples = 0;
     };
 
     [[nodiscard]] bool counts (const Voice& v) const noexcept { return v.isActive() && ! v.stolen; }
     [[nodiscard]] std::uint32_t nextSeed() noexcept;
     void aimGlides (const VoiceSettings& targets) noexcept;
-    [[nodiscard]] WavetableOscillator::Settings glided (const VoiceSettings& targets, int osc) const noexcept;
-    void renderVoice (Voice& v, const VoiceSettings& targets, const std::array<WavetableOscillator::Settings, 2>& from,
-                      const std::array<WavetableOscillator::Settings, 2>& to, const FilterControl::Plan& filter,
-                      const Adsr::Coefficients& amp, float* left, float* right, int numSamples) noexcept;
+    void readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept;
+    void nextChunk (const VoiceSettings& targets, int numSamples) noexcept;
+    [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
+                                               const Chunk::End& at) noexcept;
+    void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
+    void renderOscillators (Voice& v, const VoiceSettings& targets, const ModOffsets& from, const ModOffsets& to,
+                            float* left, float* right) noexcept;
+    void filterVoice (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
 
     std::array<Voice, poolSize> voices {};
     std::array<std::array<LinearGlide, numGlides>, numOscillators> glides {};
+    std::array<LinearGlide, 2> lfoOctaves {};                                     // log2 of the rates
+    std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
+    LinearGlide wheel {};
+    double wheelTarget = 0.0;
+    Chunk current {};                 // reused, so nothing large goes on the stack
+    FilterControl::Plan voicePlan {}; // a modulated voice's own
     FilterControl filterControl;
     bool glidesSet = false; // false until the first block after prepare() or reset()
     double sampleRate = 48000.0;

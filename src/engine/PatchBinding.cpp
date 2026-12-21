@@ -1,6 +1,7 @@
 #include "synombie/engine/PatchBinding.h"
 
 #include "synombie/engine/Parameters.h"
+#include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
 
 #include <limits>
@@ -8,7 +9,8 @@
 namespace synombie::engine
 {
 
-PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state)
+PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHandOver& routes)
+    : handOver (routes)
 {
     for (const auto& spec : schema::parameters())
     {
@@ -26,6 +28,23 @@ PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state)
 PatchBinding::~PatchBinding()
 {
     stopTimer();
+}
+
+void PatchBinding::timerCallback()
+{
+    pullFromHost();
+    publishRoutes();
+}
+
+void PatchBinding::publishRoutes()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    handOver.freeRetired();
+    if (model.state().mods == published)
+        return;
+    auto next = std::make_unique<dsp::ModRoutes> (render::voiceRoutes (model.state()));
+    if (handOver.publish (next))
+        published = model.state().mods;
 }
 
 double PatchBinding::hostValue (std::size_t index) const
@@ -87,6 +106,7 @@ patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
     model = patch::Patch (loaded.state);
     pushed.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN()); // every one goes out
     pushToHost (false);                                                          // restoring state is no user gesture
+    publishRoutes();
     return loaded;
 }
 
