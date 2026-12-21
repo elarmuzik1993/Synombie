@@ -37,7 +37,7 @@ Out of scope for both phases: generating whole songs or MIDI, audio-to-preset ma
 
 ## MVP functional requirements
 
-There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
+There are 60 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
 
 ### Plugin and hosting (HST)
 
@@ -110,12 +110,13 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 
 | ID | Requirement | Acceptance test |
 | --- | --- | --- |
-| MCP-01 | Streamable HTTP endpoint at http://127.0.0.1:&#60;port>/mcp serving the same 7 tools | MCP client lists exactly the chat's tools |
+| MCP-01 | Streamable HTTP endpoint at http://127.0.0.1:&#60;port>/mcp serving the chat's tools | MCP client lists exactly the chat's tools, plus list\_instances and undo |
 | MCP-02 | Server instructions carry the same schema and workflow as the chat's system prompt | Text equality test |
 | MCP-03 | One endpoint per process; list\_instances tool and an instance id on every call | Two instances addressed separately from Claude Code |
 | MCP-04 | MCP edits appear live in the plugin and can be undone | Edit from Codex, Undo in the plugin restores |
 | MCP-05 | Connect panel shows copy-ready setup lines for Claude Code, Codex and Antigravity | Each line, pasted as shown, connects |
 | MCP-06 | MCP can be switched off; it is off until the user turns it on | Fresh install: port closed |
+| MCP-07 | An agent can undo its own last edit with an undo tool; it never undoes a change the user made | Undo after an MCP edit restores the patch bytes; after a later knob move it is refused with a hint and the patch is unchanged |
 
 ### AI ears (EAR)
 
@@ -142,6 +143,7 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | LIB-02 | One click loads any History entry back | Load entry 3 of 10: patch identical to that result |
 | LIB-03 | One click saves an entry as a preset with prompt, model, measurements, auto-tags, parent preset and a 4 s audio preview | Saved folder holds JSON plus preview file with all fields |
 | LIB-04 | The library is plain files in a user-owned folder | Copy folder to another machine: presets load |
+| LIB-08 | The chat and agents can list saved presets and load one by name | Save, change the patch, list, load: patch identical to the saved one; one undo brings back the patch from before the load; an unknown name is refused with close matches |
 
 ### Evaluation and logging (EVL)
 
@@ -206,7 +208,7 @@ These are recorded now so the MVP design leaves room for them, but they are only
 - Boris has access to the five test DAWs on at least one Mac and one Windows machine, and to Bitwig and Reaper on one Linux machine.
 - Logic, Ableton, Bitwig, Reaper and FL Studio allow a plugin to make outbound HTTPS calls and open a localhost port.
 - A C++ MCP SDK (cxxmcp or cpp-mcp) can run inside a plugin, or a small hand-written Streamable HTTP server is enough for 8 tools.
-- At least one model on Ollama with tool support handles the 7 tools well enough to be worth testing.
+- At least one model on Ollama with tool support handles the tools well enough to be worth testing.
 
 ## Open decisions
 

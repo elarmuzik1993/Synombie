@@ -61,7 +61,9 @@ Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo wo
 
 Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instances stay separate.
 
-- [ ] All 7 tools over Streamable HTTP, with the chat's instructions (MCP-01, MCP-02)
+- [ ] All the chat's tools over Streamable HTTP, with its instructions (MCP-01, MCP-02)
+- [ ] list\_presets and load\_preset beside save\_preset, in the chat and over MCP (LIB-08)
+- [ ] undo tool for an agent's own last edit (MCP-07)
 - [ ] Origin check, per-install token, off by default (MCP-06, NFR-07)
 - [ ] One endpoint per process with list\_instances (MCP-03, HST-04)
 - [ ] Connect panel with copy-ready lines and a self-test (MCP-05)

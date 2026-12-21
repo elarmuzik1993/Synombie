@@ -65,7 +65,7 @@ result here as a dated line.
         ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)
         and its self-test `scripts/test-checks.sh` are built
 - [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
-- [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
+- [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
         `engine::McpTools` until M2's `tools` module takes them over
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
