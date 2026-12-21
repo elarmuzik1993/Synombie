@@ -1,6 +1,7 @@
 // Schema values to voice settings: every oscillator and amp envelope parameter reaches the pool.
 #include "synombie/patch/Patch.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/schema/Schema.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -74,6 +75,26 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
     // The saw table is not the default basic_shapes one, and every instance shares it.
     CHECK (o.table != s.oscillators[0].table);
     CHECK (render::VoiceMapping().map (p.state().values).oscillators[1].table == o.table);
+}
+
+TEST_CASE ("every effect knob reaches the drive and delay, inside dsp's limits", "[render][effects]")
+{
+    patch::Patch p;
+    const std::vector<patch::ParamEdit> edits { { "fx.drive", 0.3 },
+                                                { "fx.drive_mix", 0.6 },
+                                                { "fx.delay_ms", 250 },
+                                                { "fx.delay_feedback", 0.5 },
+                                                { "fx.delay_mix", 0.2 } };
+    REQUIRE (p.setParams (edits).error.empty());
+    const auto e = render::VoiceMapping().mapEffects (p.state().values);
+    CHECK (e.drive.amount == 0.3);
+    CHECK (e.drive.mix == 0.6);
+    CHECK (e.delay.timeMs == 250.0);
+    CHECK (e.delay.feedback == 0.5);
+    CHECK (e.delay.mix == 0.2);
+
+    CHECK (schema::find ("fx.delay_ms")->maximum == dsp::maxDelayMs);
+    CHECK (schema::find ("fx.delay_feedback")->maximum == dsp::maxDelayFeedback);
 }
 
 TEST_CASE ("custom plays the sine table until scripts arrive", "[render][voices]")

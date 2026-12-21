@@ -1,0 +1,109 @@
+// Drive and delay through the whole engine (ENG-06): the knobs are heard, echoes outlive the notes
+// and the host is told, in stereo and mono, with no allocation in processBlock.
+#include "support/OfflineRenderer.h"
+#include "synombie/engine/SynthProcessor.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <vector>
+
+using synombie::engine::SynthProcessor;
+namespace patch = synombie::patch;
+using namespace synombie::test;
+using Catch::Matchers::WithinRel;
+
+namespace
+{
+void set (SynthProcessor& p, std::vector<patch::ParamEdit> edits)
+{
+    REQUIRE (p.getPatchBinding().edit ([&] (patch::Patch& model) { return model.setParams (edits); }).ok());
+}
+
+// A plain sine peaking at 0.5, silent 2 ms after its note-off.
+void plainSound (SynthProcessor& p)
+{
+    set (p,
+         { { "filter.enabled", false },
+           { "env1.attack_ms", 0.5 },
+           { "env1.sustain", 1.0 },
+           { "env1.release_ms", 1 },
+           { "osc1.level", 0.5 },
+           { "master.volume_db", 0 } });
+}
+
+RenderSettings shortNote()
+{
+    RenderSettings settings;
+    settings.blockSizes = { 128, 33 };
+    settings.midi = { { 0, juce::MidiMessage::noteOn (1, 81, 1.0f) }, { 4800, juce::MidiMessage::noteOff (1, 81) } };
+    return settings;
+}
+} // namespace
+
+TEST_CASE ("the drive knobs are heard", "[engine][effects]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    set (p, { { "fx.drive", 1.0 } });
+    const auto driven = renderOffline (p, silence (4800), shortNote());
+    CHECK (driven.allocationsInProcessBlock == 0);
+    CHECK_THAT (driven.output.getMagnitude (0, 1200, 3600), WithinRel (1.0f, 2e-3f)); // tanh (10.5) / tanh (21)
+
+    set (p, { { "fx.drive_mix", 0 } });
+    CHECK_THAT (renderOffline (p, silence (4800), shortNote()).output.getMagnitude (0, 1200, 3600),
+                WithinRel (0.5f, 2e-3f));
+}
+
+TEST_CASE ("the delay repeats after the note, at its time and level", "[engine][effects]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    set (p, { { "fx.delay_ms", 250 }, { "fx.delay_feedback", 0.5 }, { "fx.delay_mix", 1.0 } });
+    const auto result = renderOffline (p, silence (48000), shortNote());
+    const auto& out = result.output;
+    CHECK (result.allocationsInProcessBlock == 0);
+    CHECK_THAT (out.getMagnitude (0, 1200, 3500), WithinRel (0.25f, 2e-3f));         // dry, ducked by half
+    CHECK (out.getMagnitude (0, 5000, 6900) == 0.0f);                                // before the first repeat
+    CHECK_THAT (out.getMagnitude (0, 12000 + 1200, 3500), WithinRel (0.5f, 2e-3f));  // the first
+    CHECK_THAT (out.getMagnitude (0, 24000 + 1200, 3500), WithinRel (0.25f, 2e-3f)); // the second
+}
+
+TEST_CASE ("the host hears how long the echoes last", "[engine][effects]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    const auto dry = p.getTailLengthSeconds();
+    set (p, { { "fx.delay_ms", 500 }, { "fx.delay_feedback", 0.5 } });
+    CHECK_THAT (p.getTailLengthSeconds(), WithinRel (dry, 1e-6)); // no mix, no echoes
+    set (p, { { "fx.delay_mix", 0.5 } });
+    // 0.5^14 is the first below -80 dB; one repeat comes before any feedback.
+    CHECK_THAT (p.getTailLengthSeconds() - dry, WithinRel (15 * 0.5, 1e-3));
+}
+
+TEST_CASE ("the effects play in mono too", "[engine][effects]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    set (p, { { "fx.delay_ms", 250 }, { "fx.delay_feedback", 0 }, { "fx.delay_mix", 1.0 } });
+    juce::AudioProcessor::BusesLayout mono;
+    mono.outputBuses.add (juce::AudioChannelSet::mono());
+    REQUIRE (p.setBusesLayout (mono));
+    p.setRateAndBufferSizeDetails (48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+
+    juce::AudioBuffer<float> buffer (1, 256);
+    float echo = 0.0f;
+    for (int block = 0; block < 64; ++block)
+    {
+        juce::MidiBuffer midi;
+        if (block == 0)
+            midi.addEvent (juce::MidiMessage::noteOn (1, 81, 1.0f), 0);
+        if (block == 19)
+            midi.addEvent (juce::MidiMessage::noteOff (1, 81), 0);
+        p.processBlock (buffer, midi);
+        if (block >= 52 && block < 60)
+            echo = juce::jmax (echo, buffer.getMagnitude (0, 0, 256));
+    }
+    CHECK_THAT (echo, WithinRel (0.5f, 2e-3f));
+}

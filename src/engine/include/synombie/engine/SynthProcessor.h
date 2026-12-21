@@ -1,7 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/Gain.h"
-#include "synombie/dsp/VoicePool.h"
+#include "synombie/dsp/SignalPath.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
@@ -20,8 +20,8 @@ namespace synombie::engine
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
-    Sound: the voice pool (oscillators, filter, envelopes, LFOs and mod matrix per note) through
-    the master volume; drive and delay (RDD ENG-06) join it in M1. */
+    Sound: the signal path (the voices, drive and delay, RDD ENG-01 to ENG-06) through the master
+    volume. */
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
@@ -45,7 +45,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    /** The amp envelope's release to -80 dB. */
+    /** The amp envelope's release to -80 dB, then the delay's repeats to the same level. */
     double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }
@@ -80,8 +80,8 @@ public:
 
 private:
     void handleMidi (const juce::MidiMessage& message) noexcept;
-    void renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
-                       int numSamples) noexcept;
+    void renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,
+                      const dsp::EffectSettings& effects, int start, int numSamples) noexcept;
 
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
@@ -89,7 +89,7 @@ private:
     std::vector<std::atomic<float>*> parameterValues; // every schema row's atomic, in schema order
     std::vector<double> blockValues;                  // their values, read once per block (R10)
     render::VoiceMapping voiceMapping;
-    dsp::VoicePool voices;
+    dsp::SignalPath path;
     dsp::Gain volume;
     RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
     dsp::ModRoutes routes;                               // the audio thread's copy of the newest

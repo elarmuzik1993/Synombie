@@ -4,6 +4,7 @@
 #include "synombie/schema/Schema.h"
 
 #include <array>
+#include <cmath>
 
 namespace synombie::engine
 {
@@ -31,9 +32,21 @@ SynthProcessor::SynthProcessor()
 
 double SynthProcessor::getTailLengthSeconds() const
 {
-    const auto* release = state.getRawParameterValue (params::idFor ("env1.release_ms").getParamID());
+    const auto value = [this] (std::string_view id)
+    {
+        const auto* parameter = state.getRawParameterValue (params::idFor (id).getParamID());
+        return parameter != nullptr ? static_cast<double> (parameter->load()) : 0.0;
+    };
+
     // -80 dB is 80 / 60 of the release time, which is to -60 dB.
-    return release != nullptr ? static_cast<double> (release->load()) / 1000.0 * 80.0 / 60.0 : 0.0;
+    auto seconds = value ("env1.release_ms") / 1000.0 * 80.0 / 60.0;
+    if (value ("fx.delay_mix") > 0.0)
+    {
+        const auto feedback = juce::jlimit (0.0, dsp::maxDelayFeedback, value ("fx.delay_feedback"));
+        const auto repeats = feedback > 1.0e-4 ? 1.0 + std::ceil (std::log (1.0e-4) / std::log (feedback)) : 1.0;
+        seconds += repeats * value ("fx.delay_ms") / 1000.0;
+    }
+    return seconds;
 }
 
 SynthProcessor::~SynthProcessor()
@@ -62,7 +75,7 @@ void SynthProcessor::stopMcp()
 
 void SynthProcessor::prepareToPlay (double sampleRate, int)
 {
-    voices.prepare (sampleRate);
+    path.prepare (sampleRate);
     volume.prepare (sampleRate);
     reset();
 }
@@ -71,7 +84,7 @@ void SynthProcessor::releaseResources() {}
 
 void SynthProcessor::reset()
 {
-    voices.reset();
+    path.reset();
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
     volume.reset();
 }
@@ -87,6 +100,7 @@ bool SynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
 {
+    auto& voices = path.voices();
     if (message.isNoteOn())
         voices.noteOn (message.getNoteNumber(), message.getFloatVelocity());
     else if (message.isNoteOff())
@@ -97,8 +111,8 @@ void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
         voices.setModWheel (static_cast<float> (message.getControllerValue()) / 127.0f);
 }
 
-void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
-                                   int numSamples) noexcept
+void SynthProcessor::renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,
+                                  const dsp::EffectSettings& effects, int start, int numSamples) noexcept
 {
     if (numSamples <= 0)
         return;
@@ -106,20 +120,21 @@ void SynthProcessor::renderVoices (juce::AudioBuffer<float>& buffer, const dsp::
     const auto numChannels = juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels(), 2);
     if (numChannels == 2)
     {
-        voices.process (settings, buffer.getWritePointer (0, start), buffer.getWritePointer (1, start), numSamples);
+        path.process (settings, effects, buffer.getWritePointer (0, start), buffer.getWritePointer (1, start),
+                      numSamples);
         return;
     }
     if (numChannels < 1)
         return;
 
-    // Mono: the voices render in stereo, in short pieces on the stack, and are summed at -6 dB.
+    // Mono: the sound renders in stereo, in short pieces on the stack, and is summed at -6 dB.
     auto* out = buffer.getWritePointer (0, start);
     for (int done = 0; done < numSamples;)
     {
         constexpr int piece = 64;
         std::array<float, piece> left {}, right {};
         const auto n = juce::jmin (piece, numSamples - done);
-        voices.process (settings, left.data(), right.data(), n);
+        path.process (settings, effects, left.data(), right.data(), n);
         for (int i = 0; i < n; ++i)
             out[done + i] += 0.5f * (left[static_cast<size_t> (i)] + right[static_cast<size_t> (i)]);
         done += n;
@@ -137,6 +152,7 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     for (size_t i = 0; i < parameterValues.size(); ++i)
         blockValues[i] = static_cast<double> (parameterValues[i]->load (std::memory_order_relaxed));
     auto settings = voiceMapping.map (blockValues);
+    const auto effects = voiceMapping.mapEffects (blockValues);
 
     // The newest mod routes, copied out so their object goes straight back to be freed (R21).
     if (auto* newest = routesHandOver.takeNewest())
@@ -152,12 +168,12 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     for (const auto metadata : midi)
     {
         const auto eventPosition = juce::jlimit (0, numSamples, metadata.samplePosition);
-        renderVoices (buffer, settings, position, eventPosition - position);
+        renderSound (buffer, settings, effects, position, eventPosition - position);
         handleMidi (metadata.getMessage());
         position = eventPosition;
     }
 
-    renderVoices (buffer, settings, position, numSamples - position);
+    renderSound (buffer, settings, effects, position, numSamples - position);
 
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
     volume.process (buffer.getArrayOfWritePointers(), juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels()),
