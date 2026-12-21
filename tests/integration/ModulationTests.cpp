@@ -19,8 +19,10 @@ namespace
 // Unfiltered, a flat envelope, osc1 at level 0.2, 0 dB: a note at full velocity peaks at 0.2.
 void plainSound (SynthProcessor& p)
 {
-    const std::vector<patch::ParamEdit> edits { { "filter.enabled", false }, { "env1.attack_ms", 0.5 },
-                                                { "env1.sustain", 1.0 },     { "osc1.level", 0.2 },
+    const std::vector<patch::ParamEdit> edits { { "filter.enabled", false },
+                                                { "env1.attack_ms", 0.5 },
+                                                { "env1.sustain", 1.0 },
+                                                { "osc1.level", 0.2 },
                                                 { "master.volume_db", 0 } };
     REQUIRE (p.getPatchBinding().edit ([&] (patch::Patch& model) { return model.setParams (edits); }).ok());
 }
@@ -34,9 +36,8 @@ void addRoute (SynthProcessor& p, const char* source, const char* target, double
 
 void removeRoute (SynthProcessor& p, const char* source, const char* target)
 {
-    REQUIRE (p.getPatchBinding()
-                 .edit ([&] (patch::Patch& model) { return model.removeModulation (source, target); })
-                 .ok());
+    REQUIRE (
+        p.getPatchBinding().edit ([&] (patch::Patch& model) { return model.removeModulation (source, target); }).ok());
 }
 
 RenderSettings oneNote()
