@@ -40,7 +40,7 @@ if(SYNOMBIE_BUILD_TESTS)
     CPMAddPackage(
         NAME Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG v3.16.0
+        GIT_TAG v3.16.1
         GIT_SHALLOW TRUE
         SYSTEM TRUE
         OPTIONS "CATCH_INSTALL_DOCS OFF" "CATCH_INSTALL_EXTRAS OFF")
