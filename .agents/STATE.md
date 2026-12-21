@@ -8,18 +8,21 @@ _Updated 2026-12-21_
   a mod route). Routes are made in the modulation panel, by presets, saved projects and MCP.
 - Patch model, presets and plugin state (PAT-01 to PAT-06, HST-03) go through
   `engine::PatchBinding`; the MCP tools (`engine::McpTools`) too. Spikes: ROADMAP's M0.
-- The user made several sounds from the terminal over MCP and likes them (2026-12-21).
 - On the Windows 11 dev machine (MSVC Build Tools 2026), run builds, `verify.sh` and pushes (the
   pre-push hook builds) inside `vcvars64`.
 
 ## Next
-The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. The
-guide (`engine::soundGuide()`) and the ears (`engine::renderAndAnalyze()`) are in.
-1. Have the user judge the guide's recipes by ear, and fix the ones that sound wrong.
-2. M1 engine: pitch bend and sustain (ENG-10, ENG-11), prototype too; unison fades (R15).
-3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
+The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. The guide
+(`engine::soundGuide()`) and the ears (`engine::renderAndAnalyze()`) are in.
+1. Ask the user which recipes sound wrong: they are tuned by measurement, not yet by ear.
+2. M1 engine, proposed next, not agreed yet: pitch bend and sustain (ENG-10, ENG-11), prototype
+   too; unison fades (R15).
+3. Ask the user: a reverb in the MVP, beyond the RDD's scope? If yes, try `Reverb2` from
+   surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`) and measure its CPU.
+4. Preset list and load, and undo, for agents (LIB-08, MCP-07).
+5. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-4. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
+6. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
    R96. Scripted wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
@@ -37,5 +40,6 @@ guide (`engine::soundGuide()`) and the ears (`engine::renderAndAnalyze()`) are i
   10%, on a quiet machine (a busy one fails the test). Profile on the M1 Mac. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
-- Kit check: AGENTS.md's old Rules section; sessions load 13.8 KB of 9 KB. `/workflow:kit` fixes.
+- Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
 - `docs/design/` is exported from the working documents; edit there, or say so in the commit.
+  LIB-08 and MCP-07 were written here only: the working documents still need them (unverified).
