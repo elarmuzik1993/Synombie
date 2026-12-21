@@ -139,6 +139,37 @@ TEST_CASE ("hand-over: a full return ring parks the old ones", "[engine][handove
     }
 }
 
+TEST_CASE ("hand-over: a producer that never frees is refused before anything is lost", "[engine][handover]")
+{
+    alive = 0;
+    int published = 0;
+    {
+        LockFreeHandOver<Counted, 4> handOver;
+        Counted* playing = nullptr;
+        for (int i = 0; i < 100; ++i)
+        {
+            auto item = std::make_unique<Counted> (i);
+            published += handOver.publish (item) ? 1 : 0;
+            if (i % 3 == 0)
+                if (auto* next = handOver.takeNewest())
+                {
+                    CHECK (handOver.retire (playing));
+                    playing = next;
+                }
+        }
+        CHECK (alive == published); // all still somewhere, none lost
+        CHECK (handOver.retire (playing));
+
+        // Freeing makes room again.
+        while (handOver.freeRetired() > 0)
+            (void) handOver.takeNewest();
+        auto item = std::make_unique<Counted> (100);
+        CHECK (handOver.publish (item));
+    }
+    CHECK (published == 8); // what the return ring and the parking hold
+    CHECK (alive == 0);
+}
+
 TEST_CASE ("hand-over: two threads pass 100000 objects without the consumer allocating", "[engine][handover]")
 {
     alive = 0;

@@ -17,8 +17,10 @@ namespace synombie::engine
 
     Two single-producer, single-consumer rings of `Capacity` pointers, with acquire/release counters.
     When the way back is full, the consumer parks items in its own fixed array and passes them on as
-    room appears: nothing is dropped. The forward ring never holds more than `Capacity`, so neither
-    does the parking. Destroying it, once neither thread uses it, frees everything still inside. */
+    room appears. Those two hold 2 * `Capacity`, and publish() refuses while that many objects are
+    out (published and not yet freed), so there is always room and nothing is dropped. (Changed from
+    Model 51 X, which had no such limit and could lose an object.) Destroying it, once neither thread
+    uses it, frees everything still inside. */
 template<typename T, std::size_t Capacity = 8>
 class LockFreeHandOver
 {
@@ -37,15 +39,17 @@ public:
             delete item;
     }
 
-    /** Producer. On success takes `item` (it becomes null); when the ring is full, leaves it. */
+    /** Producer. On success takes `item` (it becomes null); when the ring is full, or too many
+        objects wait to be freed (freeRetired()), leaves it. */
     bool publish (std::unique_ptr<T>& item) noexcept
     {
         const auto w = forwardWrite.load (std::memory_order_relaxed);
-        if (w - forwardRead.load (std::memory_order_acquire) == Capacity)
+        if (out == 2 * Capacity || w - forwardRead.load (std::memory_order_acquire) == Capacity)
             return false;
 
         forward[w % Capacity] = item.release();
         forwardWrite.store (w + 1, std::memory_order_release);
+        ++out;
         return true;
     }
 
@@ -69,7 +73,7 @@ public:
     }
 
     /** Consumer. Gives an object back to be freed. False only if both the way back and the parking are
-        full, which the capacity rules out for objects that came through takeNewest(). */
+        full, which publish()'s limit rules out for objects that came through takeNewest(). */
     bool retire (T* item) noexcept
     {
         if (item == nullptr)
@@ -90,6 +94,7 @@ public:
             delete back[i % Capacity];
 
         backRead.store (w, std::memory_order_release);
+        out -= w - r;
         return freed;
     }
 
@@ -134,6 +139,7 @@ private:
     std::atomic<std::size_t> backWrite { 0 }, backRead { 0 };
 
     std::array<T*, Capacity> parked {}; // the consumer's alone
+    std::size_t out = 0;                // the producer's alone: published and not yet freed
 };
 
 } // namespace synombie::engine
