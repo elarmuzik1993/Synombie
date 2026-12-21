@@ -8,6 +8,8 @@ SYNOMBIE is a wavetable synth plugin where you find a sound by describing it in 
 
 **Positioning:** "Stop scrolling. Start describing." The chat sits where the preset browser usually is, and every AI change shows on the knobs and can be undone. The chat is optional: one switch turns it off, and SYNOMBIE is then a plain synth with knobs and presets.
 
+**Vision:** a synth that learns its user's taste and surprises them. Every result is measured with the ears, tries something beyond the literal request, and teaches SYNOMBIE what this user keeps (Sound design, SND).
+
 | User | Need | Phase |
 | --- | --- | --- |
 | Boris (tester and developer) | Compare OpenRouter, Ollama, Claude Code, Codex and Antigravity on the same prompts | MVP |
@@ -37,7 +39,7 @@ Out of scope for both phases: generating whole songs or MIDI, audio-to-preset ma
 
 ## MVP functional requirements
 
-There are 60 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
+There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
 
 ### Plugin and hosting (HST)
 
@@ -126,6 +128,18 @@ There are 60 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | EAR-02 | Timing is measured on a second render with LFO routes muted | 5 ms attack with filter LFO reads under 20 ms |
 | EAR-03 | Analysis of one note takes under 1 s on the reference machine | Timed test |
 | EAR-04 | Analysis never touches the live audio path | No allocation or lock on the audio thread during analysis |
+
+### Sound design (SND)
+
+The aim: results that surprise the user with something better than they imagined ([design note](../plans/2026-12-21-surprising-sounds.md)).
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| SND-01 | Listen and fix: the guide gives each descriptive word a measurement target; after an edit the agent renders it with the ears, compares it with the targets and adjusts, up to 3 rounds within the turn budgets (CHT-02) | Scripted model whose first try at "darker" misses: corrected to brightness at least 30% below the start; a target it cannot reach stops after 3 rounds and is reported |
+| SND-02 | The guide teaches creative techniques beyond the recipes, and asks for one deliberate move beyond the literal request per answer, named in the reply | Guide test: at least 8 techniques, each naming valid parameter ids and mod routes; the move is judged in blind listening |
+| SND-03 | make\_variations returns 2 to 8 versions of the current patch nudged within musical ranges, each with its measurements and a note of what changed; nothing changes until one is applied, as one undo step | Same seed, same variations; each valid and distinct; live patch bytes unchanged until apply; apply is one undo step |
+| SND-04 | Taste is learnt from what the user does as well as from ratings: each result records whether it was kept, undone, rejected, tweaked (the knob changes made after it), saved or loaded again, plus an optional thumbs up or down with a note; all of it is saved with its History entry and library preset, with the prompt, patch and measurements | Rate, tweak, save: the preset holds the rating, the note and the tweak's diff; a rejected or undone result is recorded as disliked, a saved or reloaded one as liked, without any rating |
+| SND-05 | Each request gives the model up to 3 of the user's favourite presets closest to it as examples (from ratings and what the user did), and what they disliked to avoid; the user sees which were used and can clear what was learnt | With liked presets: the 3 closest are sent, none disliked sent as examples; after clearing, none are sent |
 
 ### Wavetables (WT)
 

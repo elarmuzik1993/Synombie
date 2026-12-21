@@ -6,17 +6,17 @@ _Updated 2026-12-21_
 - Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
 - Sound: the whole ENG-01 to ENG-06 path plays and every knob is heard (env2 and the LFOs through
   a mod route). Routes are made in the modulation panel, by presets, saved projects and MCP.
-- Patch model, presets and plugin state (PAT-01 to PAT-06, HST-03) go through
-  `engine::PatchBinding`; the MCP tools (`engine::McpTools`) too. Spikes: ROADMAP's M0.
+- Patch model, presets, plugin state (PAT-01 to 06, HST-03), MCP tools: `engine::PatchBinding`.
 - On the Windows 11 dev machine (MSVC Build Tools 2026), run builds, `verify.sh` and pushes (the
   pre-push hook builds) inside `vcvars64`.
 
 ## Next
-The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. The guide
-(`engine::soundGuide()`) and the ears (`engine::renderAndAnalyze()`) are in.
-1. Ask the user which recipes sound wrong: they are tuned by measurement, not yet by ear.
-2. M1 engine, proposed next, not agreed yet: pitch bend and sustain (ENG-10, ENG-11), prototype
-   too; unison fades (R15).
+Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
+`docs/plans/2026-12-21-surprising-sounds.md`). Guide and ears are in (`engine::soundGuide()`,
+`engine::renderAndAnalyze()`).
+1. Ask the user which recipes sound wrong, then the PLAN's "ahead of M2" SND tasks over MCP:
+   techniques and word targets in the guide, make_variations (SND-01 to SND-03).
+2. M1 engine, not agreed yet: pitch bend, sustain (ENG-10, ENG-11), prototype too; fades (R15).
 3. Ask the user: a reverb in the MVP, beyond the RDD's scope? If yes, try `Reverb2` from
    surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`) and measure its CPU.
 4. Preset list and load, and undo, for agents (LIB-08, MCP-07).
@@ -41,5 +41,5 @@ The user wants to describe a sound (Reese bass, warm pad) and have the agent mak
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
-- `docs/design/` is exported from the working documents; edit there, or say so in the commit.
-  LIB-08, MCP-07, ENG-12 to ENG-14 were written here only; the working documents need them too.
+- `docs/design/` is exported from the working documents (edit there, or say so in the commit);
+  they still need LIB-08, MCP-07, ENG-12 to 14 and SND-01 to 05, written here only.

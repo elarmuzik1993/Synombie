@@ -64,7 +64,8 @@ result here as a dated line.
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         four instances in M3 (R98). The never-list check (R99)
         and its self-test `scripts/test-checks.sh` are built
-- [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
+- [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library;
+  sound design that surprises: listen and fix, techniques, variations, taste learnt from ratings and use (SND-01 to SND-05)
   - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
         with known answers and against the prototype; served over MCP as render_and_analyze, with the
         ears-while-playing test (R97)

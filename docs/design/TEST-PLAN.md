@@ -38,6 +38,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
 | ears | EAR-01 to EAR-03 | Cutoff, attack and LFO sweeps; 5 ms attack with filter LFO reads under 20 ms; under 1 s per call |
 | ears accuracy | EAR-01, golden-prompt targets | Each measure on synthetic signals with a known answer: linear attack within 5% of 90% of its length; release to −40 dB within 5%; pure-tone centroid within 3%; pitch within 1% from 41 Hz to 1.76 kHz; AM rate within 10%; width ratio within 1%. Python version in `reference/tests/test_ears_accuracy.py`, pitch from 41 Hz to 1.76 kHz at 44.1 and 48 kHz; the C++ port must pass the same cases |
+| sound design | SND-01 to SND-05 | Scripted model corrects a missed "darker" within 3 rounds and reports a target it cannot reach; guide techniques name only valid ids and routes; same seed gives the same variations, the live patch is unchanged until apply, apply is one undo step; rating, note and tweak diff saved with the preset; rejected or undone results recorded as disliked and saved or reloaded ones as liked, unrated; the 3 closest liked presets are sent as examples, none after clearing |
 | wavescript | WT-01, WT-02 | 6 valid scripts render normalised; 11 hostile scripts rejected |
 | realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Today: the prototype's `rt_handoff.cpp` as ctest `stress:`, until the engine's own handoff replaces it |
 | performance | NFR-03 | Every voice sounding, 128 frames at 48 kHz, best of three 10 s renders under 10% of one core in optimised builds; reported, not enforced, under sanitizers. Today: `tests/audio/PerformanceTests.cpp` on the M0 sine voices; grows with the engine to 8 voices with 7-voice unison |
@@ -125,7 +126,7 @@ Boris scores every result by ear without knowing which model made it (EVL-03).
 1. Run each of the 20 prompts once per model, from the default patch, through the eval harness (EVL-02). Prompt 20 runs as a follow-up to that model's prompt 3.
 2. Repeat prompts 1, 3, 6, 11 and 14 a second time on each model, to see how much results vary between runs.
 3. The harness renders a 4 s preview of each result at MIDI 48 and a short phrase at MIDI 36 to 60, then shuffles them under random ids.
-4. Listen on the same monitors at the same level. Score each result with the rubric below and answer one extra question: would this have been faster than scrolling presets?
+4. Listen on the same monitors at the same level. Score each result with the rubric below and answer two extra questions: would this have been faster than scrolling presets? Is it better than I imagined (the aim of SND-01 to SND-05)?
 5. Lock the sheet, then unblind and join scores with the logs for cost and time (EVL-04).
 
 | Score | Meaning |
@@ -148,6 +149,8 @@ Go to the product phase only if all four hold. These are the recommended thresho
 | Quality, affordable model | One model you could pay for on users' behalf is kept on at least 14 of 20 | Blind listening sheet and cost report |
 | Speed | Median turn under 30 s on that affordable model | Turn logs |
 | Faster than scrolling | Yes on at least 12 of 20 | Extra question on the sheet |
+
+"Better than I imagined" is counted and reported beside these; whether it gets a threshold of its own is decided with the others (PO-05).
 
 **If no-go:** look at which prompts failed and why (wrong tool use, engine limits, poor targets), improve the system prompt, tools or engine, and run the evaluation again. Nothing built in the MVP is thrown away.
 

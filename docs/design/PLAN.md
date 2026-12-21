@@ -43,7 +43,15 @@ Gate: reference test passes on 10 presets, real-time suite and sanitizers are cl
 
 ### M2 · Built-in chat and ears (3 to 4 weeks)
 
-Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo work; saved presets carry measurements and tags.
+Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo work; saved presets carry measurements and tags; a rating shapes the next answer.
+
+Ahead of M2, over MCP ([design note](../plans/2026-12-21-surprising-sounds.md)):
+
+- [ ] Creative techniques in the guide, and one named move beyond the request per answer (SND-02)
+- [ ] Measurement targets for descriptive words in the guide, for agents to check against (SND-01)
+- [ ] make\_variations tool (SND-03)
+
+In M2:
 
 - [ ] Chat panel with provider picker, model name and editable base URL (CHT-01, PRV-02)
 - [ ] Both adapters with recorded fixtures; non-streaming tool steps; text tool-call fallback; basic schema level (PRV-01, PRV-03 to PRV-05)
@@ -56,6 +64,9 @@ Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo wo
 - [ ] History of every result; load any entry (LIB-01, LIB-02)
 - [ ] Save to library with prompt, model, measurements, auto-tags and preview (LIB-03, LIB-04)
 - [ ] Turn log (EVL-01)
+- [ ] Listen-and-fix rounds in the agent loop; make\_variations in the chat (SND-01, SND-03)
+- [ ] Taste signals: kept, undone, rejected, tweaked, saved, reloaded, and thumbs with notes, saved with History and the library (SND-04)
+- [ ] Favourite close presets sent as examples, shown to the user, clearable (SND-05)
 
 ### M3 · MCP for agents (1 to 2 weeks)
 
@@ -78,7 +89,7 @@ Gate: the go/no-go decision is made and written down.
 - [ ] set\_wavetable with the sandbox rules (WT-01 to WT-03)
 - [ ] Calibrate golden-prompt targets on hand-made patches
 - [ ] Eval harness: 20 prompts per model, saving patch, audio and measurements (EVL-02)
-- [ ] Blind listening sheet (EVL-03)
+- [ ] Blind listening sheet (EVL-03), with the "better than I imagined" question
 - [ ] Cost and time report per model (EVL-04, NFR-04, NFR-05)
 - [ ] Run the evaluation, score blind, unblind
 
