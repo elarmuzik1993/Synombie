@@ -74,6 +74,8 @@ result here as a dated line.
         `engine::McpTools` until M2's `tools` module takes them over
   - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
         (`engine::soundGuide()`); the chat's system prompt should send the model to it too
+  - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
+        per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac

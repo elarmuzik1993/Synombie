@@ -36,6 +36,124 @@ TEST_CASE ("agents are sent to the sound guide, in text Claude Code does not cut
     CHECK (guide["steps"].size() > 0);
     CHECK (guide["words"].size() > 0);
     CHECK (guide["recipes"].size() >= 10);
+    CHECK (guide["techniques"].size() >= 8); // SND-02
+}
+
+namespace
+{
+// Applies a recipe or technique through the tools, as an agent would, checking each call.
+void applyThroughTools (engine::McpTools& tools, const json& entry)
+{
+    if (! entry["knobs"].empty())
+    {
+        auto changes = json::array();
+        for (const auto& [id, value] : entry["knobs"].items())
+            changes.push_back ({ { "id", id }, { "value", value } });
+        const auto set = tools.call ("set_params", json { { "changes", changes } }.dump());
+        INFO (set.text);
+        REQUIRE_FALSE (set.isError);
+        CHECK (json::parse (set.text)["warnings"].empty());
+    }
+
+    for (const auto& route : entry["routes"])
+    {
+        const auto added = tools.call (
+            "add_modulation", json { { "source", route[0] }, { "target", route[1] }, { "amount", route[2] } }.dump());
+        INFO (added.text);
+        REQUIRE_FALSE (added.isError);
+        CHECK (json::parse (added.text)["warnings"].empty());
+    }
+}
+
+render::StereoBuffer renderAt (engine::SynthProcessor& p, int midiNote)
+{
+    render::Note note;
+    note.midiNote = midiNote;
+    return render::renderNote (p.getPatchBinding().patch().state(), note);
+}
+
+float peakOf (const render::StereoBuffer& audio)
+{
+    float peak = 0.0f;
+    for (const auto* channel : { &audio.left, &audio.right })
+        for (const auto sample : *channel)
+            peak = std::isfinite (sample) ? std::max (peak, std::abs (sample)) : 2.0f; // non-finite fails
+    return peak;
+}
+} // namespace
+
+TEST_CASE ("every creative technique applies on its own and over every recipe, and is heard", "[mcp][engine][guide]")
+{
+    // SND-02: techniques are moves to combine, each naming only valid knobs and routes. They use
+    // lfo2, never lfo1, so a recipe's lfo1 movement survives the move.
+    const auto guide = json::parse (engine::soundGuide());
+    std::set<std::string> names;
+
+    const auto steps = guide["steps"].dump();
+    CHECK_THAT (steps, ContainsSubstring ("technique"));
+    CHECK_THAT (steps, ContainsSubstring ("name it in your reply"));
+
+    for (const auto& technique : guide["techniques"])
+    {
+        const auto name = technique["name"].get<std::string>();
+        INFO (name);
+        CHECK (names.insert (name).second);
+        CHECK_FALSE (technique["hear"].get<std::string>().empty());
+        CHECK_FALSE (technique["when"].get<std::string>().empty());
+        CHECK (technique["knobs"].size() + technique["routes"].size() > 0);
+        for (const auto& [id, value] : technique["knobs"].items())
+            CHECK (id.rfind ("lfo1.", 0) != 0);
+        bool onlyModWheel = ! technique["routes"].empty();
+        for (const auto& route : technique["routes"])
+        {
+            CHECK (route[0] != "lfo1");
+            onlyModWheel = onlyModWheel && route[0] == "modwheel";
+        }
+
+        // Over the default patch and over every recipe: a technique is added to a sound, not a sound.
+        auto bases =
+            json::array ({ json { { "name", "default" }, { "knobs", json::object() }, { "routes", json::array() } } });
+        for (const auto& recipe : guide["recipes"])
+            bases.push_back (recipe);
+
+        // A technique's "when" says where it fits (a filter move is silent with the filter off or
+        // its cutoff high), so it must be heard over more than half the sounds, not all.
+        size_t heard = 0;
+        for (const auto& base : bases)
+        {
+            const auto baseName = base["name"].get<std::string>();
+            INFO ("over " << baseName);
+            const int midiNote = baseName.find ("bass") != std::string::npos ? 36 : 60;
+
+            engine::SynthProcessor p;
+            engine::McpTools tools (p.getPatchBinding());
+            applyThroughTools (tools, base);
+            const auto before = renderAt (p, midiNote);
+            applyThroughTools (tools, technique);
+            const auto after = renderAt (p, midiNote);
+
+            const auto peak = peakOf (after);
+            CHECK (peak > 0.05f);
+            CHECK (peak < 1.0f); // one note never clips
+
+            // Heard: the note changes. The offline note leaves the mod wheel down, so a technique
+            // played only from the wheel is silent here by design.
+            REQUIRE (before.left.size() == after.left.size());
+            float difference = 0.0f;
+            for (size_t i = 0; i < after.left.size(); ++i)
+                difference = std::max ({ difference, std::abs (after.left[i] - before.left[i]),
+                                         std::abs (after.right[i] - before.right[i]) });
+            if (difference > 0.01f)
+                ++heard;
+        }
+
+        // The offline note leaves the mod wheel down, so a technique played only from the wheel
+        // is silent here by design.
+        if (onlyModWheel)
+            CHECK (heard == 0);
+        else
+            CHECK (heard * 2 > bases.size());
+    }
 }
 
 TEST_CASE ("every recipe in the sound guide applies cleanly and is heard", "[mcp][engine][guide]")
