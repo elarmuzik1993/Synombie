@@ -70,9 +70,9 @@ public:
         threads (RDD PRV-02, CHT-03). Message thread. */
     ProviderCall& getProviderCall() noexcept { return providerCall; }
 
-    /** The M0 MCP spike: a local endpoint serving set_params, off until started (RDD MCP-01,
-        MCP-06). The token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run.
-        Message thread. */
+    /** The local MCP endpoint serving McpTools, off until started (RDD MCP-01, MCP-06). The
+        token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run. Message
+        thread. */
     bool startMcp();
     void stopMcp();
     const net::McpServer& getMcpServer() const noexcept { return mcpServer; }

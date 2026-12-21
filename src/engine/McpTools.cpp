@@ -35,6 +35,85 @@ net::McpToolResult setParams (PatchBinding& binding, const std::vector<patch::Pa
                  .dump() };
 }
 
+/** The patch as the prototype's get_patch shows it: what differs from the defaults. Message thread. */
+net::McpToolResult getPatch (PatchBinding& binding)
+{
+    binding.pullFromHost(); // a knob moved a moment ago counts
+    const auto& state = binding.patch().state();
+    const patch::PatchState defaults;
+
+    auto values = json::object();
+    for (const auto& change : patch::diff (defaults, state))
+        if (change.kind == patch::Change::Kind::param)
+            values[change.id] = change.to;
+    auto routes = json::array();
+    for (const auto& route : state.mods)
+        routes.push_back ({ { "source", route.source }, { "target", route.target }, { "amount", route.amount } });
+
+    return { false,
+             json { { "name", state.meta.value ("name", "") },
+                    { "non_default_values", std::move (values) },
+                    { "modulation", std::move (routes) },
+                    { "wavetable_scripts", state.wavetableScripts },
+                    { "note", "Parameters not listed are at their defaults (see the schema in the instructions)." } }
+                 .dump() };
+}
+
+net::McpToolResult addModulation (PatchBinding& binding, const std::string& source, const std::string& target,
+                                  const json& amount)
+{
+    const auto result = binding.edit ([&] (patch::Patch& p) { return p.addModulation (source, target, amount); });
+    if (! result.ok())
+        return { true, result.error };
+
+    json route { { "source", source }, { "target", target } };
+    if (! result.changes.empty() && result.changes[0].from.is_null())
+    {
+        route["amount"] = result.changes[0].to;
+        return { false, json { { "added", std::move (route) }, { "warnings", result.warnings } }.dump() };
+    }
+
+    // The route was there: its old amount and its new one, equal when nothing changed.
+    for (const auto& r : binding.patch().state().mods)
+        if (r.source == source && r.target == target)
+        {
+            route["from"] = result.changes.empty() ? json (r.amount) : result.changes[0].from;
+            route["to"] = r.amount;
+        }
+    return { false, json { { "updated", std::move (route) }, { "warnings", result.warnings } }.dump() };
+}
+
+net::McpToolResult removeModulation (PatchBinding& binding, const std::string& source, const std::string& target)
+{
+    const auto result = binding.edit ([&] (patch::Patch& p) { return p.removeModulation (source, target); });
+    if (! result.ok())
+        return { true, result.error };
+    return { false, json { { "removed", { { "source", source }, { "target", target } } } }.dump() };
+}
+
+/** The input schema of a route tool, its sources and targets listed from the parameter table. */
+std::string routeSchema (bool withAmount)
+{
+    auto sources = json::array(), targets = json::array(), required = json::array ({ "source", "target" });
+    for (const auto source : schema::modSources())
+        sources.push_back (std::string (source));
+    for (const auto& spec : schema::parameters())
+        if (spec.modulatable)
+            targets.push_back (std::string (spec.id));
+
+    json properties { { "source", { { "type", "string" }, { "enum", std::move (sources) } } },
+                      { "target", { { "type", "string" }, { "enum", std::move (targets) } } } };
+    if (withAmount)
+    {
+        properties["amount"] = { { "type", "number" },
+                                 { "description", "-1..1, fraction of the target's knob travel" } };
+        required.push_back ("amount");
+    }
+    return json {
+        { "type", "object" }, { "properties", std::move (properties) }, { "required", std::move (required) }
+    }.dump();
+}
+
 constexpr const char* setParamsSchema = R"({
   "type": "object",
   "properties": {
@@ -79,31 +158,61 @@ void McpTools::resume()
 
 std::string McpTools::instructions() const
 {
-    return "SYNOMBIE is a wavetable synth. Change its sound with set_params, using the exact ids "
-           "below (id kind range default unit). This is an early build: only master.volume_db "
-           "changes the sound yet; every other parameter moves its knob only.\n\n"
+    return "SYNOMBIE is a wavetable synth. Read the patch with get_patch, change its knobs with "
+           "set_params, using the exact ids below (id kind range default unit), and make it move with "
+           "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
+           "modulation route: for a slow filter wobble, set lfo1.rate_hz and add lfo1 to "
+           "filter.cutoff_hz. The custom wavetable is not built yet and plays a sine.\n\n"
         + schema::compactSchema();
 }
 
 std::vector<net::McpTool> McpTools::list() const
 {
-    return { { "set_params",
+    return { { "get_patch",
+               "Read the current patch: non-default parameter values, modulation routes and wavetable scripts.",
+               R"({"type":"object","properties":{}})" },
+             { "set_params",
                "Set one or more parameters atomically. Use exact ids from the schema. Out-of-range numbers "
                "are clamped and reported.",
-               setParamsSchema } };
+               setParamsSchema },
+             { "add_modulation",
+               "Route a modulation source to a modulatable parameter (or update the amount of an existing route).",
+               routeSchema (true) },
+             { "remove_modulation", "Remove a modulation route.", routeSchema (false) } };
 }
 
 net::McpToolResult McpTools::call (const std::string& name, const std::string& arguments)
 {
+    // The arguments' shape is checked here; their values by the patch model, on the message thread.
+    const auto args = json::parse (arguments, nullptr, false);
+    if (name == "get_patch")
+        return onMessageThread (getPatch);
+
+    if (name == "add_modulation" || name == "remove_modulation")
+    {
+        const auto text = [&args] (const char* key) -> std::string
+        {
+            const auto it = args.is_object() ? args.find (key) : args.end();
+            return args.is_object() && it != args.end() && it->is_string() ? it->get<std::string>() : std::string();
+        };
+        const auto source = text ("source"), target = text ("target");
+        if (source.empty() || target.empty())
+            return { true, "source and target must be strings, as get_patch and the tool's schema name them." };
+        if (name == "remove_modulation")
+            return onMessageThread ([source, target] (PatchBinding& b)
+                                    { return removeModulation (b, source, target); });
+        const auto amount = args.value ("amount", json());
+        return onMessageThread ([source, target, amount] (PatchBinding& b)
+                                { return addModulation (b, source, target, amount); });
+    }
+
     if (name != "set_params")
         return { true, "Unknown tool: " + name };
 
-    const auto args = json::parse (arguments, nullptr, false);
     const auto list = args.is_object() ? args.find ("changes") : args.end();
     if (! args.is_object() || list == args.end() || ! list->is_array() || list->empty())
         return { true, "changes must be a non-empty list of {id, value}." };
 
-    // The shape is checked here; the values by the patch model, on the message thread.
     std::vector<patch::ParamEdit> edits;
     for (const auto& item : *list)
     {
@@ -114,37 +223,42 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         edits.push_back ({ id->get<std::string>(), *value });
     }
 
+    return onMessageThread ([edits] (PatchBinding& b) { return setParams (b, edits); });
+}
+
+net::McpToolResult McpTools::onMessageThread (const Job& job)
+{
     // The patch model lives on the message thread (TDD "Tool layer"): run there and wait.
     if (juce::MessageManager::existsAndIsCurrentThread())
-        return setParams (binding, edits);
+        return job (binding);
 
-    struct Job
+    struct Call
     {
         juce::WaitableEvent done { true }; // manual reset: stays signalled once set
         bool ran = false;
         net::McpToolResult result;
     };
-    auto job = std::make_shared<Job>();
+    auto call = std::make_shared<Call>();
     auto token = alive;
 
     juce::MessageManager::callAsync (
-        [this, job, token, edits]
+        [this, call, token, job]
         {
             if (token->load()) // checked on the message thread, where shutdown() runs
             {
-                job->result = setParams (binding, edits);
-                job->ran = true;
+                call->result = job (binding);
+                call->ran = true;
             }
-            job->done.signal();
+            call->done.signal();
         });
 
-    while (! job->done.wait (50))
+    while (! call->done.wait (50))
         if (! alive->load())
             break;
 
-    if (! job->done.wait (0) || ! job->ran)
+    if (! call->done.wait (0) || ! call->ran)
         return { true, "SYNOMBIE is closing; nothing was changed." };
-    return job->result;
+    return call->result;
 }
 
 } // namespace synombie::engine

@@ -37,7 +37,7 @@ result here as a dated line.
         prototype's files: `patch` module, a port of `patch.py`; close-id suggestions checked
         against Python's difflib (`tests/fixtures/patch/`)
   - [x] Plugin state saved and restored with the DAW project (HST-03): the patch as preset JSON;
-        the engine owns the patch model (`engine::PatchBinding`), MCP set_params goes through it
+        the engine owns the patch model (`engine::PatchBinding`), the MCP tools go through it
   - [ ] `render`: mod routes resolved to indices, the modulation maths and the offline note
         render are in; each engine block's mapping joins it with the block (ENG-01 to ENG-06)
   - [ ] Oscillators and amp envelope (ENG-01, ENG-03 env1), played by the engine:
@@ -63,6 +63,8 @@ result here as a dated line.
         and its self-test `scripts/test-checks.sh` are built
 - [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
 - [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
+  - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
+        `engine::McpTools` until M2's `tools` module takes them over
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac

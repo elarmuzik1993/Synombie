@@ -2,6 +2,7 @@
 // step both ways, AI turns over knob moves (PAT-06), and plugin state as preset JSON (HST-03).
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/patch/Diff.h"
 #include "synombie/patch/Preset.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -77,6 +78,28 @@ TEST_CASE ("a knob or automation move reaches the patch", "[engine][patch]")
     setParams (p, { { "master.volume_db", -6 } });
     CHECK_THAT (p.getPatchBinding().patch().state().value ("fx.delay_mix"), WithinAbs (0.5, 1e-6));
     CHECK_THAT (hostValue (p, "fx.delay_mix"), WithinAbs (0.5, 1e-6));
+}
+
+TEST_CASE ("a knob at its default is no change, whatever the host's floats make of it", "[engine][patch]")
+{
+    SynthProcessor p;
+    const auto changes = [&]
+    {
+        p.getPatchBinding().pullFromHost();
+        return patch::diff (patch::PatchState {}, p.getPatchBinding().patch().state()).size();
+    };
+    CHECK (changes() == 0);
+
+    // Every knob moved away and set back, as a double-click does.
+    for (auto* parameter : p.getParameters())
+        parameter->setValueNotifyingHost (parameter->getDefaultValue() < 0.5f ? 1.0f : 0.0f);
+    CHECK (changes() > 0);
+    for (auto* parameter : p.getParameters())
+        parameter->setValueNotifyingHost (parameter->getDefaultValue());
+    CHECK (changes() == 0);
+
+    moveKnob (p, "env1.decay_ms", 301.0f); // a small move still counts
+    CHECK (changes() == 1);
 }
 
 TEST_CASE ("a knob moved during an AI turn stands when the turn is rejected", "[engine][patch]") // PAT-06
