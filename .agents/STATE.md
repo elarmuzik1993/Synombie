@@ -5,7 +5,7 @@ _Updated 2026-12-21_
 ## Now
 - Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
 - Sound: the whole ENG-01 to ENG-06 path plays and every knob is heard (env2 and the LFOs through
-  a mod route). Routes come from presets, saved projects and MCP, with no control on screen yet.
+  a mod route). Routes are made in the modulation panel, by presets, saved projects and MCP.
 - Patch model, presets and plugin state (PAT-01 to PAT-06, HST-03) go through
   `engine::PatchBinding`; the four MCP tools (`engine::McpTools`) too. Spikes: ROADMAP's M0.
 - The user made several sounds from the terminal over MCP and likes them (2026-12-21). cb4a595
@@ -13,17 +13,15 @@ _Updated 2026-12-21_
   builds, `verify.sh` and pushes (the pre-push hook builds) inside `vcvars64`.
 
 ## Next
-The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. Steps 1 to
-3 are proposed for that, ahead of the rest of M1; the order is not agreed yet: ask first.
-1. Modulation panel in `src/ui`: a row per route (source, target, amount, remove) and an Add,
-   through `PatchBinding::edit`, agents' routes included. The user looked for one.
-2. Sound-design guide in `McpTools::instructions()`: short recipes (Reese, pad, pluck, lead, sub,
+The user wants to describe a sound (Reese bass, warm pad) and have the agent make it. Steps 1 and
+2 are proposed for that, ahead of the rest of M1; the order is not agreed yet: ask first.
+1. Sound-design guide in `McpTools::instructions()`: short recipes (Reese, pad, pluck, lead, sub,
    keys); the prototype's `REFERENCE_PATCH` (`reference/synthproto/tools.py`) is a start.
-3. Ears: port the prototype's `render_and_analyze` (module `ears`) and serve it over MCP.
-4. M1 engine: pitch bend and sustain (ENG-10, ENG-11), prototype too; unison fades (R15).
-5. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
+2. Ears: port the prototype's `render_and_analyze` (module `ears`) and serve it over MCP.
+3. M1 engine: pitch bend and sustain (ENG-10, ENG-11), prototype too; unison fades (R15).
+4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-6. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
+5. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
    R96. Scripted wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions

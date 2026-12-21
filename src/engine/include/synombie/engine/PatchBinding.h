@@ -6,6 +6,7 @@
 #include "synombie/patch/Preset.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <nlohmann/json.hpp>
 
 #include <memory>
 #include <string>
@@ -48,6 +49,11 @@ public:
         publishRoutes();
         return result;
     }
+
+    /** Adds a mod route or changes its amount, and removes one, as Patch's own do. For the MCP
+        tools and the editor, which never edits a patch itself. */
+    patch::EditResult addModulation (std::string_view source, std::string_view target, const nlohmann::json& amount);
+    patch::EditResult removeModulation (std::string_view source, std::string_view target);
 
     /** Takes in every host parameter that moved since it was last seen. */
     void pullFromHost();

@@ -62,7 +62,7 @@ net::McpToolResult getPatch (PatchBinding& binding)
 net::McpToolResult addModulation (PatchBinding& binding, const std::string& source, const std::string& target,
                                   const json& amount)
 {
-    const auto result = binding.edit ([&] (patch::Patch& p) { return p.addModulation (source, target, amount); });
+    const auto result = binding.addModulation (source, target, amount);
     if (! result.ok())
         return { true, result.error };
 
@@ -85,7 +85,7 @@ net::McpToolResult addModulation (PatchBinding& binding, const std::string& sour
 
 net::McpToolResult removeModulation (PatchBinding& binding, const std::string& source, const std::string& target)
 {
-    const auto result = binding.edit ([&] (patch::Patch& p) { return p.removeModulation (source, target); });
+    const auto result = binding.removeModulation (source, target);
     if (! result.ok())
         return { true, result.error };
     return { false, json { { "removed", { { "source", source }, { "target", target } } } }.dump() };

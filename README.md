@@ -7,8 +7,9 @@ LM Studio, Claude or Gemini. Coding agents (Claude Code, Codex, Antigravity) can
 through a local MCP endpoint. Every AI change shows on the knobs, can be undone, and can be saved
 to your own preset library.
 
-> **Status: early development (milestone M0).** The plugin is an instrument skeleton that plays a
-> plain sine test tone. Not usable for music yet. See the [plan](docs/design/PLAN.md).
+> **Status: early development (milestone M1).** The synth plays, with its knobs and modulation on
+> screen, and coding agents can shape its sound over MCP. The built-in chat is still to come. See
+> the [roadmap](docs/ROADMAP.md).
 
 ## What the MVP will do
 
