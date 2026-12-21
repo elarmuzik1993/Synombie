@@ -18,7 +18,7 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | --- | --- | --- | --- |
 | Parameter schema | Defines every parameter once; generates the knob page, the LLM schema and preset keys | Build time and message | SCH-01 to SCH-06 |
 | Patch model | Holds the current patch; validates, applies batches, records transactions, diffs and undo | Message | PAT-01 to PAT-06 |
-| Tool registry | The 7 tools; same handlers for chat and MCP | Worker, marshalled to message | MCP-01, PRV-04 |
+| Tool registry | The tools; same handlers for chat and MCP | Worker, marshalled to message | MCP-01, PRV-04 |
 | Agent loop | Runs one chat turn with budgets; leaves the transaction open for Accept or Reject | Worker | CHT-02, CHT-04 |
 | Provider adapters | Build and parse OpenAI Chat Completions and Anthropic Messages requests | Worker | PRV-01 to PRV-05 |
 | MCP server | Streamable HTTP on 127.0.0.1; routes calls to an instance's tool registry | Network worker | MCP-01 to MCP-06, NFR-07 |
@@ -88,7 +88,7 @@ The patch model lives on the message thread and is the only writer of patch stat
 
 ## Tool layer
 
-Seven tools, one registry, two front doors: the built-in chat and MCP. MCP adds an eighth, list\_instances, and an instance\_id argument on every tool (MCP-03).
+One registry, two front doors: the built-in chat and MCP. The table below is the list of shared tools. MCP adds two of its own, list\_instances and undo, and an instance\_id argument on every tool (MCP-03).
 
 | Tool | Arguments | Returns | Changes the patch |
 | --- | --- | --- | --- |
@@ -99,6 +99,10 @@ Seven tools, one registry, two front doors: the built-in chat and MCP. MCP adds 
 | set\_wavetable | osc (osc1 or osc2), expression | Render status, peak, or the sandbox error | Yes |
 | render\_and\_analyze | note (MIDI 12 to 108, default 48), velocity (default 0.8), hold\_s (0.1 to 4, default 1.0) | Measurements and one-line summary | No |
 | save\_preset | name, tags (up to 8) | Saved path | No |
+| list\_presets | none | Name and tags of each saved preset | No |
+| load\_preset | name | The loaded patch, as get\_patch returns it, or an error with close matches | Yes, as one undo step |
+
+**undo (MCP only, MCP-07)** takes no arguments, reverts the newest undo step and returns its diff. It runs only when that step is an MCP edit; if the user has changed anything since, it is refused with a hint and the patch stays as it is. The chat does not need it: its diff card has Reject and Undo (PAT-05).
 
 **Contract rules**
 

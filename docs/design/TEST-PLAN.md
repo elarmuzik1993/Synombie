@@ -30,10 +30,10 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | schema | SCH-01 to SCH-03, SCH-06 | Every id valid and unit-suffixed; LLM schema and knob page generated from the table |
 | presets | SCH-04, SCH-05, WT-03 | Round trip; sparse output; newer file with unknown keys loads with a warning |
 | patch | PAT-01 to PAT-06 | Unknown id with suggestions; clamp report; all-or-nothing batch; one undo per turn; Reject restores bytes; manual move survives Reject |
-| tools | MCP-01, MCP-02, PRV-04 | Same 7 tools in chat and MCP; same instructions text; basic-schema coercion |
+| tools | MCP-01, MCP-02, PRV-04 | Same tools in chat and MCP, which adds list\_instances and undo; same instructions text; basic-schema coercion |
 | adapters | PRV-01, PRV-03, PRV-05, CHT-05 | Recorded fixtures for both wire formats; stream off on tool steps; text tool call recovered; each HTTP error mapped |
 | agent | CHT-02, CHT-04, CHT-06, LIB-01 | Scripted model that loops stops at each budget; follow-up edits the current patch; every turn lands in History; chat off refuses prompts, and switching off mid-turn cancels it and restores the patch bytes |
-| mcp | MCP-03, MCP-04, MCP-06, NFR-07 | Two instances addressed separately; MCP edit undoable; port closed by default; no token, web Origin or non-local request refused |
+| mcp | MCP-03, MCP-04, MCP-06, MCP-07, NFR-07 | Two instances addressed separately; MCP edit undoable; undo tool restores the patch bytes, and is refused after a later knob move; port closed by default; no token, web Origin or non-local request refused |
 | engine | ENG-01 to ENG-07, ENG-10, ENG-11 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample; full bend within 1 cent, bend step under 0.01 semitone per sample; sustain hold, release and replay |
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
 | ears | EAR-01 to EAR-03 | Cutoff, attack and LFO sweeps; 5 ms attack with filter LFO reads under 20 ms; under 1 s per call |
@@ -44,7 +44,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | responsiveness | CHT-03 | A scripted provider that takes 5 s per reply runs a full turn while a timer on the message thread records its gaps: no gap over 50 ms, and no network call on the audio or message thread |
 | network | NFR-08 | Every HTTP request goes through one client; a test turn with each provider preset records the hosts contacted: only the configured base URL, nothing with MCP off, and no provider request with chat off (CHT-06). Checked again by a network capture in host check 4 |
 | platforms | NFR-09 | CI builds and tests on macOS, Windows and Linux. Not yet covered: Intel Macs (needs the universal build, with `lipo -archs` in CI) and Ubuntu 22.04 (its CMake 3.22 is older than the 3.25 the presets need, so the job must install CMake first) |
-| library | LIB-02 to LIB-04 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere |
+| library | LIB-02 to LIB-04, LIB-08 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere; list and load by name, one undo step, unknown name refused with close matches |
 | logging | EVL-01, NFR-06 | Every field present; no key patterns in presets, projects or logs |
 
 ## Host matrix
