@@ -7,6 +7,8 @@ add_executable(synombie_unit_tests
     unit/dsp/AdsrTests.cpp
     unit/dsp/FilterTests.cpp
     unit/dsp/GainTests.cpp
+    unit/dsp/LfoTests.cpp
+    unit/dsp/VoiceModulationTests.cpp
     unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp
     unit/dsp/WavetableOscillatorTests.cpp
@@ -40,9 +42,11 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/HandOverTests.cpp
     integration/HttpClientTests.cpp
     integration/LiveProviderTests.cpp
     integration/McpServerTests.cpp
+    integration/ModulationTests.cpp
     integration/PatchBindingTests.cpp
     integration/ProcessorTests.cpp
     integration/ProviderCallTests.cpp

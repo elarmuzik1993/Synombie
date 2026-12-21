@@ -10,6 +10,10 @@ nlohmann/json (https://github.com/nlohmann/json): MIT. Fetched at configure time
 
 Borrowed code
 -------------
-None yet. When code from another project is reused (for example from Vital, Surge XT or
-Odin 2, all GPLv3), list it here in the same commit: project, licence, upstream files and
-where it lives in this repository.
+When code from another project is reused (for example from Vital, Surge XT or Odin 2, all
+GPLv3), list it here in the same commit: project, licence, upstream files and where it lives in
+this repository.
+
+Model 51 X: GPL-3.0-or-later.
+  src/engine/include/model51x/engine/LockFreeHandOver.h -> src/engine/include/synombie/engine/LockFreeHandOver.h
+  tests/integration/HandOverTests.cpp                   -> tests/integration/HandOverTests.cpp

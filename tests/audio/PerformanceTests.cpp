@@ -7,7 +7,9 @@
 #include "synombie/engine/SynthProcessor.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 
@@ -36,6 +38,20 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
     REQUIRE (unison != nullptr);
     unison->setValueNotifyingHost (unison->convertTo0to1 (7.0f)); // NFR-03: 7-voice unison
 
+    // Without the mod matrix, then with every source at work and every voice filtering on its own.
+    const auto modulated = GENERATE (false, true);
+    if (modulated)
+    {
+        using Route = std::array<const char*, 2>;
+        for (const auto& [source, target] :
+             { Route { "env2", "filter.cutoff_hz" }, Route { "lfo1", "osc1.wt_pos" }, Route { "lfo2", "osc1.level" },
+               Route { "velocity", "filter.resonance" }, Route { "modwheel", "filter.cutoff_hz" } })
+            REQUIRE (
+                p.getPatchBinding()
+                    .edit ([&] (synombie::patch::Patch& model) { return model.addModulation (source, target, 0.2); })
+                    .ok());
+    }
+
     RenderSettings settings;
     settings.sampleRate = sampleRate;
     settings.blockSizes = { 128 };
@@ -57,8 +73,8 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
     }
 
     const auto cpu = best / seconds;
-    std::printf ("cpu: %d voices, 7-voice unison, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
-                 VoicePool::maxVoices, 100.0 * cpu, 100.0 * cpuBudget,
+    std::printf ("cpu: %d voices, 7-voice unison%s, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
+                 VoicePool::maxVoices, modulated ? ", 5 mod routes" : "", 100.0 * cpu, 100.0 * cpuBudget,
                  enforceBudget ? "" : ", not enforced in this build");
 
     if constexpr (enforceBudget)

@@ -20,8 +20,8 @@ namespace synombie::engine
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
-    Sound: the voice pool (two wavetable oscillators and the amp envelope per note) through the
-    master volume; the rest of the engine (RDD ENG-02, ENG-04 to ENG-06) joins it in M1. */
+    Sound: the voice pool (oscillators, filter, envelopes, LFOs and mod matrix per note) through
+    the master volume; drive and delay (RDD ENG-06) join it in M1. */
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
@@ -91,8 +91,10 @@ private:
     render::VoiceMapping voiceMapping;
     dsp::VoicePool voices;
     dsp::Gain volume;
-    PatchBinding patchBinding { state }; // after `state`, whose parameters it holds
-    ProviderCall providerCall;           // composition root: the concrete HTTPS client is built here
+    RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
+    dsp::ModRoutes routes;                               // the audio thread's copy of the newest
+    PatchBinding patchBinding { state, routesHandOver }; // after `state`, whose parameters it holds
+    ProviderCall providerCall;                           // composition root: the concrete HTTPS client is built here
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;
