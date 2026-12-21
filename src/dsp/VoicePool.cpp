@@ -6,38 +6,6 @@
 namespace synombie::dsp
 {
 
-void VoicePool::Glide::jump (double v) noexcept
-{
-    value = target = v;
-    step = 0.0;
-    remaining = 0;
-}
-
-void VoicePool::Glide::aim (double newTarget, int numSamples) noexcept
-{
-    if (! (newTarget < target || newTarget > target))
-        return; // the same target: a glide under way carries on
-    target = newTarget;
-    remaining = std::max (1, numSamples);
-    step = (target - value) / remaining;
-}
-
-void VoicePool::Glide::advance (int numSamples) noexcept
-{
-    if (remaining <= 0)
-        return;
-    if (numSamples >= remaining)
-    {
-        value = target;
-        remaining = 0;
-    }
-    else
-    {
-        value += step * numSamples;
-        remaining -= numSamples;
-    }
-}
-
 void VoicePool::prepare (double rate) noexcept
 {
     sampleRate = rate > 0.0 ? rate : 48000.0;
@@ -46,6 +14,7 @@ void VoicePool::prepare (double rate) noexcept
     for (auto& v : voices)
         for (auto& osc : v.oscillators)
             osc.prepare (sampleRate);
+    filterControl.prepare (sampleRate);
     reset();
 }
 
@@ -54,6 +23,7 @@ void VoicePool::reset() noexcept
     for (auto& v : voices)
     {
         v.amp.reset();
+        v.filter.reset();
         v.note = -1;
         v.stolen = false;
         v.fade = 0.0f;
@@ -61,6 +31,7 @@ void VoicePool::reset() noexcept
     nextAge = 0;
     seedState = 0x2545f491u;
     glidesSet = false;
+    filterControl.reset();
 }
 
 std::uint32_t VoicePool::nextSeed() noexcept
@@ -119,6 +90,7 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
     if (! chosen->isActive() || chosen->note != midiNote || chosen->stolen)
     {
         chosen->amp.reset();
+        chosen->filter.reset();
         for (auto& osc : chosen->oscillators)
             osc.start (noteToHertz (midiNote), nextSeed());
     }
@@ -191,7 +163,9 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
         return;
 
     aimGlides (targets);
+    filterControl.aim (targets.filter);
     const auto amp = Adsr::coefficients (targets.amp, sampleRate);
+    FilterControl::Plan filter;
 
     for (int start = 0; start < numSamples; start += chunk)
     {
@@ -204,22 +178,24 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
                 g.advance (n);
             to[static_cast<std::size_t> (o)] = glided (targets, o);
         }
+        filterControl.plan (filter, n);
 
         for (auto& v : voices)
             if (v.isActive())
-                renderVoice (v, targets, from, to, amp, left + start, right + start, n);
+                renderVoice (v, targets, from, to, filter, amp, left + start, right + start, n);
     }
 }
 
 void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets,
                              const std::array<WavetableOscillator::Settings, 2>& from,
-                             const std::array<WavetableOscillator::Settings, 2>& to, const Adsr::Coefficients& amp,
-                             float* left, float* right, int numSamples) noexcept
+                             const std::array<WavetableOscillator::Settings, 2>& to, const FilterControl::Plan& filter,
+                             const Adsr::Coefficients& amp, float* left, float* right, int numSamples) noexcept
 {
     std::array<float, chunk> l {}, r {};
     for (std::size_t o = 0; o < numOscillators; ++o)
         if (from[o].level > 0.0 || to[o].level > 0.0)
             v.oscillators[o].process (targets.oscillators[o].table, from[o], to[o], l.data(), r.data(), numSamples);
+    v.filter.process (l.data(), r.data(), numSamples, filter); // the prototype's order: oscillators, filter, amp
 
     float sum = 0.0f;
     for (std::size_t i = 0; i < static_cast<std::size_t> (numSamples); ++i)
@@ -239,6 +215,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets,
     if (! std::isfinite (sum))
     {
         v.amp.reset(); // R36: a voice gone non-finite is silenced, never passed on
+        v.filter.reset();
         sum = 0.0f;
     }
     else
