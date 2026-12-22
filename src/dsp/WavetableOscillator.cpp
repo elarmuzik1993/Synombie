@@ -40,23 +40,44 @@ WavetableOscillator::UnisonVoice WavetableOscillator::voiceAt (const Settings& s
              gain * std::cos (pan * std::numbers::pi / 2.0), gain * std::cos ((1.0 - pan) * std::numbers::pi / 2.0) };
 }
 
-void WavetableOscillator::process (const Wavetable* table, const Settings& from, const Settings& to, float* left,
+WavetableOscillator::UnisonVoice WavetableOscillator::fadedVoice (const Settings& s, int v, const Fade& fade,
+                                                                  double at) const noexcept
+{
+    const auto before = std::clamp (fade.from.unisonVoices, 1, maxUnison);
+    const auto after = std::clamp (fade.to.unisonVoices, 1, maxUnison);
+    if (before == after)
+        return voiceAt (s, v, after);
+
+    // A voice only one count has keeps that one's pitch and pan, and fades.
+    auto a = voiceAt (s, v, v < before ? before : after);
+    auto b = voiceAt (s, v, v < after ? after : before);
+    if (v >= before)
+        a.toLeft = a.toRight = 0.0;
+    if (v >= after)
+        b.toLeft = b.toRight = 0.0;
+    const auto mix = [at] (double x, double y) { return x + (y - x) * at; };
+    return { mix (a.increment, b.increment), mix (a.toLeft, b.toLeft), mix (a.toRight, b.toRight) };
+}
+
+void WavetableOscillator::process (const Fade& fade, const Settings& from, const Settings& to, float* left,
                                    float* right, int numSamples) noexcept
 {
-    if (table == nullptr || numSamples <= 0)
+    if ((fade.from.table == nullptr && fade.to.table == nullptr) || numSamples <= 0)
         return;
 
     // Every continuous setting moves in a straight line from `from` to `to` across the call, so a
     // knob glide is smooth per sample (R13) while pitch and pan maths run once per call.
-    const auto voices = std::clamp (to.unisonVoices, 1, maxUnison);
+    const auto voices = std::clamp (std::max (fade.from.unisonVoices, fade.to.unisonVoices), 1, maxUnison);
     const auto steps = static_cast<double> (numSamples);
     const auto positionFrom = std::clamp (from.position, 0.0, 1.0);
     const auto positionStep = (std::clamp (to.position, 0.0, 1.0) - positionFrom) / steps;
+    const auto twoTables = fade.from.table != fade.to.table;
+    const auto fadeStep = (fade.end - fade.start) / steps;
 
     for (int v = 0; v < voices; ++v)
     {
-        const auto a = voiceAt (from, v, voices);
-        const auto b = voiceAt (to, v, voices);
+        const auto a = fadedVoice (from, v, fade, fade.start);
+        const auto b = fadedVoice (to, v, fade, fade.end);
         const auto copy = Wavetable::copyFor (std::max (a.increment, b.increment));
         const auto incrementStep = (b.increment - a.increment) / steps;
         const auto leftStep = (b.toLeft - a.toLeft) / steps;
@@ -65,18 +86,33 @@ void WavetableOscillator::process (const Wavetable* table, const Settings& from,
         auto& phase = phases[static_cast<std::size_t> (v)];
         auto increment = a.increment;
         auto toLeft = a.toLeft, toRight = a.toRight, position = positionFrom;
-        for (int i = 0; i < numSamples; ++i)
+        const auto play = [&] (auto&& sampleAt)
         {
-            const auto x = static_cast<double> (table->sample (copy, position, phase));
-            left[i] += static_cast<float> (x * toLeft);
-            right[i] += static_cast<float> (x * toRight);
-            phase += increment;
-            phase -= std::floor (phase);
-            increment += incrementStep;
-            toLeft += leftStep;
-            toRight += rightStep;
-            position += positionStep;
-        }
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const auto x = sampleAt (i);
+                left[i] += static_cast<float> (x * toLeft);
+                right[i] += static_cast<float> (x * toRight);
+                phase += increment;
+                phase -= std::floor (phase);
+                increment += incrementStep;
+                toLeft += leftStep;
+                toRight += rightStep;
+                position += positionStep;
+            }
+        };
+        const auto read = [&] (const Wavetable* table)
+        { return table != nullptr ? static_cast<double> (table->sample (copy, position, phase)) : 0.0; };
+
+        if (twoTables)
+            play (
+                [&] (int i)
+                {
+                    const auto weight = fade.start + fadeStep * i;
+                    return read (fade.from.table) * (1.0 - weight) + read (fade.to.table) * weight;
+                });
+        else
+            play ([&] (int) { return static_cast<double> (fade.to.table->sample (copy, position, phase)); });
     }
 }
 
