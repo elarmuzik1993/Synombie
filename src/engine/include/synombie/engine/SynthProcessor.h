@@ -20,7 +20,8 @@ namespace synombie::engine
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
-    Sound: the signal path (the voices, drive and delay, RDD ENG-01 to ENG-06) through the master
+    Sound: the signal path (the voices, drive, delay and reverb, RDD ENG-01 to
+    ENG-06, ENG-15) through the master
     volume. */
 class SynthProcessor : public juce::AudioProcessor
 {
@@ -45,7 +46,8 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    /** The amp envelope's release to -80 dB, then the delay's repeats to the same level. */
+    /** The amp envelope's release to -80 dB, then the delay's repeats and the reverb to
+        the same level. */
     double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }

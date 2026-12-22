@@ -39,11 +39,13 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
     unison->setValueNotifyingHost (unison->convertTo0to1 (7.0f)); // NFR-03: 7-voice unison
 
     // Without the mod matrix and effects, then with every source at work, every voice filtering on
-    // its own, and drive and delay on.
+    // its own, and drive, delay and reverb on.
     const auto modulated = GENERATE (false, true);
     if (modulated)
     {
-        const std::vector<synombie::patch::ParamEdit> effects { { "fx.drive", 0.4 }, { "fx.delay_mix", 0.5 } };
+        const std::vector<synombie::patch::ParamEdit> effects { { "fx.drive", 0.4 },
+                                                                { "fx.delay_mix", 0.5 },
+                                                                { "fx.reverb_mix", 0.3 } };
         REQUIRE (
             p.getPatchBinding().edit ([&] (synombie::patch::Patch& model) { return model.setParams (effects); }).ok());
         using Route = std::array<const char*, 2>;
@@ -78,8 +80,8 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
 
     const auto cpu = best / seconds;
     std::printf ("cpu: %d voices, 7-voice unison%s, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
-                 VoicePool::maxVoices, modulated ? ", 5 mod routes, drive, delay" : "", 100.0 * cpu, 100.0 * cpuBudget,
-                 enforceBudget ? "" : ", not enforced in this build");
+                 VoicePool::maxVoices, modulated ? ", 5 mod routes, drive, delay, reverb" : "", 100.0 * cpu,
+                 100.0 * cpuBudget, enforceBudget ? "" : ", not enforced in this build");
 
     if constexpr (enforceBudget)
         CHECK (cpu < cpuBudget);

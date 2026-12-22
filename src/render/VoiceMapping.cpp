@@ -76,6 +76,10 @@ VoiceMapping::VoiceMapping()
     delayMs = indexFor ("fx.delay_ms");
     delayFeedback = indexFor ("fx.delay_feedback");
     delayMix = indexFor ("fx.delay_mix");
+    reverbDecay = indexFor ("fx.reverb_decay_ms");
+    reverbSize = indexFor ("fx.reverb_size");
+    reverbDamping = indexFor ("fx.reverb_damping");
+    reverbMix = indexFor ("fx.reverb_mix");
     bendRange = indexFor ("voice.bend_range_st");
 
     const auto* spec = schema::find ("osc1.wavetable");
@@ -86,7 +90,9 @@ VoiceMapping::VoiceMapping()
 dsp::EffectSettings VoiceMapping::mapEffects (std::span<const double> values) const noexcept
 {
     return { { at (values, drive), at (values, driveMix) },
-             { at (values, delayMs), at (values, delayFeedback), at (values, delayMix) } };
+             { at (values, delayMs), at (values, delayFeedback), at (values, delayMix) },
+             { at (values, reverbDecay), at (values, reverbSize), at (values, reverbDamping),
+               at (values, reverbMix) } };
 }
 
 dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noexcept

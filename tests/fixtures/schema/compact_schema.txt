@@ -37,6 +37,10 @@ fx.drive_mix [0..1] Distortion dry/wet
 fx.delay_ms [1..2000 ms log] Delay time
 fx.delay_feedback [0..0.95] Delay feedback
 fx.delay_mix [0..1] Delay dry/wet (0 = off)
+fx.reverb_decay_ms [100..20000 ms log] Reverb time to -60 dB; a large size rings 2 s at least
+fx.reverb_size [0..1] Room size
+fx.reverb_damping [0..1] Reverb highs die faster
+fx.reverb_mix [0..1] Reverb dry/wet (0 = off)
 voice.bend_range_st [0..24 st] Pitch bend range, up and down
 master.volume_db [-60..6 dB] Master volume
 Mod sources: env2, lfo1, lfo2, velocity, modwheel. Amount -1..1 in normalised target units.

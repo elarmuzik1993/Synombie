@@ -122,6 +122,10 @@ PARAMS: list[Param] = [
     Param("fx.delay_ms", "float", 375.0, 1, 2000, "ms", "log", desc="Delay time"),
     Param("fx.delay_feedback", "float", 0.35, 0, 0.95, desc="Delay feedback"),
     Param("fx.delay_mix", "float", 0.0, 0, 1, desc="Delay dry/wet (0 = off)"),
+    Param("fx.reverb_decay_ms", "float", 2000.0, 100, 20000, "ms", "log", desc="Reverb time to -60 dB; a large size rings 2 s at least"),
+    Param("fx.reverb_size", "float", 0.5, 0, 1, desc="Room size"),
+    Param("fx.reverb_damping", "float", 0.3, 0, 1, desc="Reverb highs die faster"),
+    Param("fx.reverb_mix", "float", 0.0, 0, 1, desc="Reverb dry/wet (0 = off)"),
     Param("voice.bend_range_st", "int", 2, 0, 24, "st", desc="Pitch bend range, up and down"),
     Param("master.volume_db", "float", -6.0, -60, 6, "dB", desc="Master volume"),
 ]

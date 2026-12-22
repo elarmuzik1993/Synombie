@@ -42,7 +42,8 @@ patch::PatchState richPatch()
           { "env2.sustain", 0.3 },
           { "lfo1.rate_hz", 4.67 },
           { "fx.drive", 0.2 },
-          { "fx.delay_mix", 0.2 } },
+          { "fx.delay_mix", 0.2 },
+          { "fx.reverb_mix", 0.2 } },
         { { "lfo1", "filter.cutoff_hz", 0.2 }, { "env2", "osc1.wt_pos", -0.3 }, { "lfo2", "osc2.wt_pos", 0.3 } });
 }
 

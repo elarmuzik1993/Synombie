@@ -81,6 +81,31 @@ TEST_CASE ("the host hears how long the echoes last", "[engine][effects]")
     CHECK_THAT (p.getTailLengthSeconds() - dry, WithinRel (15 * 0.5, 1e-3));
 }
 
+TEST_CASE ("the reverb rings after the note, on both sides differently, and the host hears how long",
+           "[engine][effects]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    const auto dry = p.getTailLengthSeconds();
+    set (p, { { "fx.reverb_decay_ms", 3000 } });
+    CHECK_THAT (p.getTailLengthSeconds(), WithinRel (dry, 1e-6)); // no mix, no room
+    set (p, { { "fx.reverb_mix", 1.0 } });
+    CHECK_THAT (p.getTailLengthSeconds() - dry, WithinRel (4.02, 1e-3)); // to -80 dB, after the pre-delay
+    set (p, { { "fx.reverb_decay_ms", 100 }, { "fx.reverb_size", 1.0 } });
+    CHECK (p.getTailLengthSeconds() - dry > 3.0); // a large room's own ring
+
+    set (p, { { "fx.reverb_decay_ms", 3000 }, { "fx.reverb_size", 0.5 } });
+    const auto result = renderOffline (p, silence (96000), shortNote());
+    const auto& out = result.output;
+    CHECK (result.allocationsInProcessBlock == 0);
+    CHECK (out.getMagnitude (0, 24000, 4800) > 0.01f);
+    CHECK (out.getMagnitude (0, 86400, 4800) < out.getMagnitude (0, 24000, 4800));
+    float apart = 0.0f;
+    for (int i = 24000; i < 28800; ++i)
+        apart = juce::jmax (apart, std::abs (out.getSample (0, i) - out.getSample (1, i)));
+    CHECK (apart > 0.01f);
+}
+
 TEST_CASE ("the effects play in mono too", "[engine][effects]")
 {
     SynthProcessor p;

@@ -14,6 +14,11 @@ When code from another project is reused (for example from Vital, Surge XT or Od
 GPLv3), list it here in the same commit: project, licence, upstream files and where it lives in
 this repository.
 
+sst-effects (https://github.com/surge-synthesizer/sst-effects), Surge Synth Team: GPL-3.0-or-later.
+Copyright 2018-2023, various authors, as described in its GitHub transaction log.
+  include/sst/effects/Reverb2.h (commit 13c4827) -> src/dsp/Reverb.cpp, src/dsp/include/synombie/dsp/Reverb.h
+                                                    and reverb() in reference/synthproto/engine.py, rewritten
+
 Model 51 X: GPL-3.0-or-later.
   src/engine/include/model51x/engine/LockFreeHandOver.h -> src/engine/include/synombie/engine/LockFreeHandOver.h
   tests/integration/HandOverTests.cpp                   -> tests/integration/HandOverTests.cpp
