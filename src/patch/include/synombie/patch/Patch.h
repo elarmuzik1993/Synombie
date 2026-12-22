@@ -5,6 +5,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -63,6 +65,13 @@ public:
     std::optional<std::string> undo();
     std::optional<std::string> redo();
 
+    /** The number of the step undo() would take back, nothing when there is none. No two steps
+        share one, so whoever made a step can tell whether it is still the newest (MCP-07). */
+    std::optional<std::uint64_t> newestStep() const noexcept;
+
+    /** Steps kept; the oldest goes first (TDD "Patch model"). */
+    static constexpr std::size_t maxUndoSteps = 100;
+
     /** Sets values, all or none (PAT-02): one refused value refuses the batch, every reason in
         the error. Out-of-range numbers are clamped with a warning (PAT-01). */
     EditResult setParams (std::span<const ParamEdit> edits);
@@ -84,7 +93,16 @@ public:
 
 private:
     PatchState current;
-    std::vector<std::pair<std::string, PatchState>> undoSteps, redoSteps;
+    struct Step
+    {
+        std::string label;
+        PatchState state; // the patch on the other side of the step
+        std::uint64_t number = 0;
+    };
+    void addUndoStep (std::string label, PatchState before);
+
+    std::vector<Step> undoSteps, redoSteps;
+    std::uint64_t stepsMade = 0;
     std::optional<std::pair<std::string, PatchState>> open;
 };
 

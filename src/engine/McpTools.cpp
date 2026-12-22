@@ -26,10 +26,27 @@ using json = nlohmann::json;
 
 constexpr const char* closing = "SYNOMBIE is closing; nothing was changed.";
 
+/** One edit of the patch model as one undo step, or none when it is refused. Message thread. */
+template<typename Change>
+patch::EditResult asOneStep (PatchBinding& binding, std::string label, Change&& change)
+{
+    return binding.edit (
+        [&] (patch::Patch& p)
+        {
+            p.begin (std::move (label));
+            auto result = change (p);
+            if (result.ok())
+                p.commit();
+            else
+                p.reject();
+            return result;
+        });
+}
+
 /** One set_params call on the patch model, as the prototype's tool answers it. Message thread. */
 net::McpToolResult setParams (PatchBinding& binding, const std::vector<patch::ParamEdit>& edits)
 {
-    const auto result = binding.edit ([&] (patch::Patch& p) { return p.setParams (edits); });
+    const auto result = asOneStep (binding, "set_params", [&] (patch::Patch& p) { return p.setParams (edits); });
     if (! result.ok())
         return { true, result.error };
 
@@ -72,7 +89,8 @@ net::McpToolResult getPatch (PatchBinding& binding)
 net::McpToolResult addModulation (PatchBinding& binding, const std::string& source, const std::string& target,
                                   const json& amount)
 {
-    const auto result = binding.addModulation (source, target, amount);
+    const auto result = asOneStep (binding, "add_modulation",
+                                   [&] (patch::Patch& p) { return p.addModulation (source, target, amount); });
     if (! result.ok())
         return { true, result.error };
 
@@ -95,7 +113,8 @@ net::McpToolResult addModulation (PatchBinding& binding, const std::string& sour
 
 net::McpToolResult removeModulation (PatchBinding& binding, const std::string& source, const std::string& target)
 {
-    const auto result = binding.removeModulation (source, target);
+    const auto result =
+        asOneStep (binding, "remove_modulation", [&] (patch::Patch& p) { return p.removeModulation (source, target); });
     if (! result.ok())
         return { true, result.error };
     return { false, json { { "removed", { { "source", source }, { "target", target } } } }.dump() };
@@ -335,7 +354,53 @@ std::vector<net::McpTool> McpTools::list() const
              { "apply_variation",
                "Turn the patch into one of the versions make_variations returned last, as one undo step. Call it again "
                "to hear another; variation 0 goes back to the sound they were made from.",
-               applyVariationSchema } };
+               applyVariationSchema },
+             { "undo",
+               "Take back your own last edit, and call it again for the one before. It never undoes what the user did: "
+               "it is refused when the patch was changed after your edit.",
+               R"({"type":"object","properties":{}})" } };
+}
+
+net::McpToolResult McpTools::editOnMessageThread (const Job& job)
+{
+    return onMessageThread (
+        [this, job] (PatchBinding& b)
+        {
+            const auto before = b.patch().newestStep();
+            auto result = job (b);
+            if (const auto made = b.patch().newestStep(); made && made != before)
+            {
+                if (agentSteps.size() >= patch::Patch::maxUndoSteps)
+                    agentSteps.erase (agentSteps.begin());
+                agentSteps.push_back ({ *made, b.patch().state() });
+            }
+            return result;
+        });
+}
+
+net::McpToolResult McpTools::undo()
+{
+    return onMessageThread (
+        [this] (PatchBinding& b) -> net::McpToolResult
+        {
+            b.pullFromHost(); // a knob moved a moment ago counts
+            const auto now = b.patch().state();
+            if (agentSteps.empty())
+                return { true, "You have no edit to undo." };
+            const auto& last = agentSteps.back();
+            if (b.patch().newestStep() != last.number || now != last.after)
+            {
+                const auto since = patch::describeDiff (patch::diff (last.after, now));
+                return { true,
+                         "Not undone: the patch was changed after your last edit"
+                             + (since.empty() ? std::string() : " (" + since + ")")
+                             + ". Read it with get_patch and set what you want back with set_params." };
+            }
+
+            b.edit ([] (patch::Patch& p) { return p.undo(); });
+            agentSteps.pop_back();
+            return { false, json { { "undone", patch::describeDiff (patch::diff (now, b.patch().state())) } }.dump() };
+        });
 }
 
 net::McpToolResult McpTools::copyPatch (const std::shared_ptr<patch::PatchState>& into)
@@ -410,7 +475,7 @@ net::McpToolResult McpTools::applyVariation (const std::string& arguments)
                  "seed must be the one make_variations returned, variation a whole number: 1 is the first, 0 the "
                  "sound they were made from." };
 
-    return onMessageThread (
+    return editOnMessageThread (
         [this, wantedSeed = static_cast<std::uint32_t> (seed),
          index = static_cast<std::size_t> (choice)] (PatchBinding& b) -> net::McpToolResult
         {
@@ -444,6 +509,8 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         return makeVariations (arguments);
     if (name == "apply_variation")
         return applyVariation (arguments);
+    if (name == "undo")
+        return undo();
 
     if (name == "add_modulation" || name == "remove_modulation")
     {
@@ -456,11 +523,11 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         if (source.empty() || target.empty())
             return { true, "source and target must be strings, as get_patch and the tool's schema name them." };
         if (name == "remove_modulation")
-            return onMessageThread ([source, target] (PatchBinding& b)
-                                    { return removeModulation (b, source, target); });
+            return editOnMessageThread ([source, target] (PatchBinding& b)
+                                        { return removeModulation (b, source, target); });
         const auto amount = args.value ("amount", json());
-        return onMessageThread ([source, target, amount] (PatchBinding& b)
-                                { return addModulation (b, source, target, amount); });
+        return editOnMessageThread ([source, target, amount] (PatchBinding& b)
+                                    { return addModulation (b, source, target, amount); });
     }
 
     if (name != "set_params")
@@ -480,7 +547,7 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         edits.push_back ({ id->get<std::string>(), *value });
     }
 
-    return onMessageThread ([edits] (PatchBinding& b) { return setParams (b, edits); });
+    return editOnMessageThread ([edits] (PatchBinding& b) { return setParams (b, edits); });
 }
 
 net::McpToolResult McpTools::onMessageThread (const Job& job)

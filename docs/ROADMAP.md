@@ -82,6 +82,8 @@ result here as a dated line.
   - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the
         patch, one applied as one undo step; checked over every recipe: clean, and nearly all still
         meet the recipe's words. The chat gets them in M2
+  - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
+        the agent's own, newest first, and is refused once anything else has changed
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac

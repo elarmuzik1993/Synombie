@@ -213,3 +213,30 @@ TEST_CASE ("a wavetable script switches the oscillator to custom", "[patch]")
                                     { Change::Kind::wavetable, "osc1", nullptr, "sin(tau*x)" } });
     CHECK (p.setWavetableScript ("osc3", "x").error == "osc must be osc1 or osc2");
 }
+
+TEST_CASE ("undo steps are numbered, and the oldest go after a hundred", "[patch]")
+{
+    Patch p;
+    CHECK_FALSE (p.newestStep().has_value());
+    const auto turn = [&p] (double value)
+    {
+        p.begin ("turn");
+        REQUIRE (p.setParams (std::vector<ParamEdit> { { "fx.drive", value } }).ok());
+        p.commit();
+        return p.newestStep();
+    };
+
+    const auto first = turn (0.001), second = turn (0.002);
+    REQUIRE (first.has_value());
+    CHECK (second != first);
+    p.undo();
+    CHECK (p.newestStep() == first);
+    CHECK (turn (0.003) != second); // a number is never used again
+
+    for (int i = 0; i < 150; ++i)
+        turn (0.1 + i * 0.001);
+    std::size_t steps = 0;
+    while (p.undo())
+        ++steps;
+    CHECK (steps == Patch::maxUndoSteps);
+}
