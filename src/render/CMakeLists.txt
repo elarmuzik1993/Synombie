@@ -5,6 +5,7 @@ add_library(synombie_render STATIC
     BuiltinWavetables.cpp
     Modulation.cpp
     NoteRender.cpp
+    Variations.cpp
     VoiceMapping.cpp)
 add_library(synombie::render ALIAS synombie_render)
 

@@ -46,6 +46,7 @@ The schema is a single C++ table compiled into the plugin. Everything else is ge
 | unit | Hz | Shown on the knob and in diffs |
 | options | lp12, lp24, hp12, bp12 | Enums only |
 | modulatable | true | Allowed as a mod matrix target |
+| nudge, rhythmic | 0.2, false | The furthest a variation moves it, in knob travel (0: never); rhythmic ones move by simple ratios (SND-03). Not in the LLM schema |
 | desc | Cutoff frequency | One short phrase; goes into the LLM schema |
 
 Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod sources: env2, lfo1, lfo2, velocity, modwheel.
@@ -98,6 +99,8 @@ One registry, two front doors: the built-in chat and MCP. The table below is the
 | remove\_modulation | source, target | Confirmation or error | Yes |
 | set\_wavetable | osc (osc1 or osc2), expression | Render status, peak, or the sandbox error | Yes |
 | render\_and\_analyze | note (MIDI 12 to 108, default 48), velocity (default 0.8), hold\_s (0.1 to 4, default 1.0) | Measurements and one-line summary | No |
+| make\_variations | count (2 to 8, default 4), strength (above 0, up to 1, default 0.5), seed (default random), and render\_and\_analyze's note, velocity and hold\_s | The seed, the original's measurements, and per variation what changed and its measurements | No |
+| apply\_variation | seed, variation (1 is the first, 0 the sound they were made from) | What changed; a warning when the patch was changed since | Yes, as one undo step |
 | save\_preset | name, tags (up to 8) | Saved path | No |
 | list\_presets | none | Name and tags of each saved preset | No |
 | load\_preset | name | The loaded patch, as get\_patch returns it, or an error with close matches | Yes, as one undo step |

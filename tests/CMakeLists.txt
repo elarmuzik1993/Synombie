@@ -26,6 +26,7 @@ add_executable(synombie_unit_tests
     unit/render/BuiltinWavetablesTests.cpp
     unit/render/ModulationTests.cpp
     unit/render/NoteRenderTests.cpp
+    unit/render/VariationsTests.cpp
     unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
@@ -58,6 +59,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/ProviderCallTests.cpp
     integration/SoundCheckTests.cpp
     integration/SoundGuideTests.cpp
+    integration/VariationToolsTests.cpp
     audio/PerformanceTests.cpp
     audio/RenderRegressionTests.cpp)
 target_include_directories(synombie_engine_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")

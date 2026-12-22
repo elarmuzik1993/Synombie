@@ -79,6 +79,9 @@ result here as a dated line.
   - [x] Ahead of M2: word targets for listen and fix (SND-01): 15 words with ranges on the ears'
         measures; every recipe lists the words it meets and is measured against them, so each
         target is proven reachable. The automatic loop in the chat waits for M2
+  - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the
+        patch, one applied as one undo step; checked over every recipe: clean, and nearly all still
+        meet the recipe's words. The chat gets them in M2
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac
