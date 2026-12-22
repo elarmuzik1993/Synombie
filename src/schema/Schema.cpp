@@ -40,59 +40,75 @@ constexpr ParamSpec choice (std::string_view id, double defIndex, std::span<cons
              {}, Scale::linear, options,  desc, false };
 }
 
+/** A row that variations may move, by up to `nudge` of its travel (SND-03). */
+constexpr ParamSpec varied (double nudge, ParamSpec spec)
+{
+    spec.nudge = nudge;
+    return spec;
+}
+
+/** The same for a rate or a time that plays in tempo: moved by simple ratios only. */
+constexpr ParamSpec rhythmic (double nudge, ParamSpec spec)
+{
+    spec.nudge = nudge;
+    spec.rhythmic = true;
+    return spec;
+}
+
 constexpr auto lin = Scale::linear;
 constexpr auto lg = Scale::log;
 
 // A port of reference/synthproto/schema.py, row for row and in its order. Ids are saved state and
 // host automation (SCH-02): never rename one. A new parameter is one row here; host parameters,
-// the knob page and the LLM schema pick it up with no other change (SCH-06).
+// the knob page and the LLM schema pick it up with no other change (SCH-06). The nudges are ours:
+// 0.2 on the cutoff, 0.14 on an envelope time and 0.17 on a rate are about two octaves.
 // clang-format off
 constexpr std::array table {
     boolean  ("osc1.enabled", true, "Oscillator on/off"),
     choice   ("osc1.wavetable", 0, wavetables, "Wavetable. basic_shapes morphs sine>triangle>saw>square across position"),
-    floating ("osc1.wt_pos", 0.0, 0, 1, {}, lin, "Wavetable position (frame)", true),
-    floating ("osc1.level", 0.7, 0, 1, {}, lin, "Output level", true),
+    varied (0.5, floating ("osc1.wt_pos", 0.0, 0, 1, {}, lin, "Wavetable position (frame)", true)),
+    varied (0.4, floating ("osc1.level", 0.7, 0, 1, {}, lin, "Output level", true)),
     integer  ("osc1.semitones", 0, -36, 36, "st", "Coarse tune"),
     floating ("osc1.fine", 0.0, -100, 100, "cents", lin, "Fine tune"),
-    integer  ("osc1.unison_voices", 1, 1, 16, {}, "Unison voice count"),
-    floating ("osc1.unison_detune", 20.0, 0, 100, "cents", lin, "Max detune of outer unison voices"),
-    floating ("osc1.stereo_spread", 0.8, 0, 1, {}, lin, "Pan spread of unison voices"),
+    varied (0.27, integer  ("osc1.unison_voices", 1, 1, 16, {}, "Unison voice count")),
+    varied (0.3, floating ("osc1.unison_detune", 20.0, 0, 100, "cents", lin, "Max detune of outer unison voices")),
+    varied (0.5, floating ("osc1.stereo_spread", 0.8, 0, 1, {}, lin, "Pan spread of unison voices")),
 
     boolean  ("osc2.enabled", false, "Oscillator on/off"),
     choice   ("osc2.wavetable", 0, wavetables, "Wavetable. basic_shapes morphs sine>triangle>saw>square across position"),
-    floating ("osc2.wt_pos", 0.0, 0, 1, {}, lin, "Wavetable position (frame)", true),
-    floating ("osc2.level", 0.7, 0, 1, {}, lin, "Output level", true),
+    varied (0.5, floating ("osc2.wt_pos", 0.0, 0, 1, {}, lin, "Wavetable position (frame)", true)),
+    varied (0.4, floating ("osc2.level", 0.7, 0, 1, {}, lin, "Output level", true)),
     integer  ("osc2.semitones", 0, -36, 36, "st", "Coarse tune"),
     floating ("osc2.fine", 0.0, -100, 100, "cents", lin, "Fine tune"),
-    integer  ("osc2.unison_voices", 1, 1, 16, {}, "Unison voice count"),
-    floating ("osc2.unison_detune", 20.0, 0, 100, "cents", lin, "Max detune of outer unison voices"),
-    floating ("osc2.stereo_spread", 0.8, 0, 1, {}, lin, "Pan spread of unison voices"),
+    varied (0.27, integer  ("osc2.unison_voices", 1, 1, 16, {}, "Unison voice count")),
+    varied (0.3, floating ("osc2.unison_detune", 20.0, 0, 100, "cents", lin, "Max detune of outer unison voices")),
+    varied (0.5, floating ("osc2.stereo_spread", 0.8, 0, 1, {}, lin, "Pan spread of unison voices")),
 
     boolean  ("filter.enabled", true, "Filter on/off"),
     choice   ("filter.type", 1, filterTypes, "Filter mode"),
-    floating ("filter.cutoff_hz", 8000.0, 20, 20000, "Hz", lg, "Cutoff frequency", true),
-    floating ("filter.resonance", 0.2, 0, 1, {}, lin, "Resonance (1 = near self-oscillation)", true),
+    varied (0.2, floating ("filter.cutoff_hz", 8000.0, 20, 20000, "Hz", lg, "Cutoff frequency", true)),
+    varied (0.3, floating ("filter.resonance", 0.2, 0, 1, {}, lin, "Resonance (1 = near self-oscillation)", true)),
 
-    floating ("env1.attack_ms", 5, 0.5, 10000, "ms", lg, "Amp envelope attack time"),
-    floating ("env1.decay_ms", 300, 1, 20000, "ms", lg, "Amp envelope decay time"),
-    floating ("env1.sustain", 0.8, 0, 1, {}, lin, "Amp envelope sustain level"),
-    floating ("env1.release_ms", 200, 1, 20000, "ms", lg, "Amp envelope release time"),
+    varied (0.14, floating ("env1.attack_ms", 5, 0.5, 10000, "ms", lg, "Amp envelope attack time")),
+    varied (0.14, floating ("env1.decay_ms", 300, 1, 20000, "ms", lg, "Amp envelope decay time")),
+    varied (0.4, floating ("env1.sustain", 0.8, 0, 1, {}, lin, "Amp envelope sustain level")),
+    varied (0.14, floating ("env1.release_ms", 200, 1, 20000, "ms", lg, "Amp envelope release time")),
 
-    floating ("env2.attack_ms", 5, 0.5, 10000, "ms", lg, "Mod envelope (use as modulation source) attack time"),
-    floating ("env2.decay_ms", 400, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) decay time"),
-    floating ("env2.sustain", 0.0, 0, 1, {}, lin, "Mod envelope (use as modulation source) sustain level"),
-    floating ("env2.release_ms", 300, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) release time"),
+    varied (0.14, floating ("env2.attack_ms", 5, 0.5, 10000, "ms", lg, "Mod envelope (use as modulation source) attack time")),
+    varied (0.14, floating ("env2.decay_ms", 400, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) decay time")),
+    varied (0.4, floating ("env2.sustain", 0.0, 0, 1, {}, lin, "Mod envelope (use as modulation source) sustain level")),
+    varied (0.14, floating ("env2.release_ms", 300, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) release time")),
 
     choice   ("lfo1.shape", 0, lfoShapes, "LFO waveform"),
-    floating ("lfo1.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate"),
+    rhythmic (0.17, floating ("lfo1.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
     choice   ("lfo2.shape", 0, lfoShapes, "LFO waveform"),
-    floating ("lfo2.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate"),
+    rhythmic (0.17, floating ("lfo2.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
 
-    floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount", true),
+    varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount", true)),
     floating ("fx.drive_mix", 1.0, 0, 1, {}, lin, "Distortion dry/wet"),
-    floating ("fx.delay_ms", 375.0, 1, 2000, "ms", lg, "Delay time"),
-    floating ("fx.delay_feedback", 0.35, 0, 0.95, {}, lin, "Delay feedback"),
-    floating ("fx.delay_mix", 0.0, 0, 1, {}, lin, "Delay dry/wet (0 = off)"),
+    rhythmic (0.19, floating ("fx.delay_ms", 375.0, 1, 2000, "ms", lg, "Delay time")),
+    varied (0.3, floating ("fx.delay_feedback", 0.35, 0, 0.95, {}, lin, "Delay feedback")),
+    varied (0.3, floating ("fx.delay_mix", 0.0, 0, 1, {}, lin, "Delay dry/wet (0 = off)")),
 
     floating (ids::masterVolumeDb, -6.0, -60, 6, "dB", lin, "Master volume"),
 };

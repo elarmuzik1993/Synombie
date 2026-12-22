@@ -3,6 +3,7 @@
 #include "synombie/engine/SoundCheck.h"
 #include "synombie/engine/SoundGuide.h"
 #include "synombie/patch/Diff.h"
+#include "synombie/render/Variations.h"
 #include "synombie/schema/Schema.h"
 
 #include <nlohmann/json.hpp>
@@ -10,6 +11,8 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <random>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +23,8 @@ namespace synombie::engine
 namespace
 {
 using json = nlohmann::json;
+
+constexpr const char* closing = "SYNOMBIE is closing; nothing was changed.";
 
 /** One set_params call on the patch model, as the prototype's tool answers it. Message thread. */
 net::McpToolResult setParams (PatchBinding& binding, const std::vector<patch::ParamEdit>& edits)
@@ -119,22 +124,31 @@ std::string routeSchema (bool withAmount)
     }.dump();
 }
 
-/** The note render_and_analyze asks for; nothing when an argument is wrong. */
+/** A number among the arguments, `fallback` when it is left out, NaN when it is no number. */
+double numberIn (const json& args, const char* key, double fallback)
+{
+    const auto it = args.find (key);
+    return it == args.end() ? fallback : it->is_number() ? it->get<double>() : std::nan ("");
+}
+
+bool isWholeWithin (double value, double low, double high)
+{
+    return value >= low && value <= high && ! (std::floor (value) < value); // false for a NaN
+}
+
+constexpr const char* badNote = "note must be a whole number 12..108, velocity above 0 and up to 1, hold_s 0.1..4.";
+
+/** The note render_and_analyze and make_variations play; nothing when an argument is wrong. */
 std::optional<render::Note> testNote (const json& args)
 {
     if (! args.is_object())
         return {};
-    const auto number = [&args] (const char* key, double fallback)
-    {
-        const auto it = args.find (key);
-        return it == args.end() ? fallback : it->is_number() ? it->get<double>() : std::nan ("");
-    };
     render::Note note;
-    const auto midiNote = number ("note", note.midiNote), velocity = number ("velocity", 0.8),
-               hold = number ("hold_s", note.holdSeconds);
+    const auto midiNote = numberIn (args, "note", note.midiNote), velocity = numberIn (args, "velocity", 0.8),
+               hold = numberIn (args, "hold_s", note.holdSeconds);
     // Written so that a NaN fails each one.
-    if (! (midiNote >= 12.0 && midiNote <= 108.0) || std::floor (midiNote) < midiNote
-        || ! (velocity > 0.0 && velocity <= 1.0) || ! (hold >= 0.1 && hold <= 4.0))
+    if (! isWholeWithin (midiNote, 12.0, 108.0) || ! (velocity > 0.0 && velocity <= 1.0)
+        || ! (hold >= 0.1 && hold <= 4.0))
         return {};
     note.midiNote = static_cast<int> (midiNote);
     note.velocity = static_cast<float> (velocity);
@@ -150,6 +164,88 @@ constexpr const char* renderSchema = R"json({
     "hold_s": { "type": "number", "minimum": 0.1, "maximum": 4, "description": "Seconds held, default 1" }
   }
 })json";
+
+constexpr const char* makeVariationsSchema = R"json({
+  "type": "object",
+  "properties": {
+    "count": { "type": "integer", "minimum": 2, "maximum": 8, "description": "How many, default 4" },
+    "strength": { "type": "number", "description": "Above 0, up to 1: how far from the current sound; default 0.5" },
+    "seed": { "type": "integer", "minimum": 0, "maximum": 2147483647,
+              "description": "The same seed on the same patch gives the same variations; left out, a new one each call" },
+    "note": { "type": "integer", "minimum": 12, "maximum": 108, "description": "MIDI note measured, default 48 (C3)" },
+    "velocity": { "type": "number", "description": "Above 0, up to 1; default 0.8" },
+    "hold_s": { "type": "number", "minimum": 0.1, "maximum": 4, "description": "Seconds held, default 1" }
+  }
+})json";
+
+constexpr const char* applyVariationSchema = R"json({
+  "type": "object",
+  "properties": {
+    "seed": { "type": "integer", "description": "The seed make_variations returned" },
+    "variation": { "type": "integer", "minimum": 0, "maximum": 8,
+                   "description": "1 is the first; 0 puts back the sound they were made from" }
+  },
+  "required": [ "seed", "variation" ]
+})json";
+
+/** Turns the patch into one of the variations, or back into what they were made from, as one undo
+    step (SND-03). It sets everything any of them moved, so a second choice replaces the first;
+    what the user has changed besides is kept, and reported. Message thread. */
+net::McpToolResult applyVariation (PatchBinding& binding, const patch::PatchState& base,
+                                   const std::vector<patch::PatchState>& variations, std::size_t choice)
+{
+    const auto& wanted = choice == 0 ? base : variations[choice - 1];
+    std::set<std::string> moved;
+    for (const auto& v : variations)
+        for (const auto& c : patch::diff (base, v))
+            moved.insert (c.id);
+
+    std::string error;
+    std::vector<patch::Change> elsewhere;
+    const auto changes = binding.edit (
+        [&] (patch::Patch& p)
+        {
+            for (auto& c : patch::diff (base, p.state()))
+                if (! moved.contains (c.id))
+                    elsewhere.push_back (std::move (c));
+
+            p.begin (choice == 0 ? "Back from variations" : "Variation " + std::to_string (choice));
+            const auto keep = [&error] (const patch::EditResult& result)
+            {
+                if (error.empty())
+                    error = result.error;
+            };
+            const auto specs = schema::parameters();
+            std::vector<patch::ParamEdit> edits;
+            for (std::size_t i = 0; i < specs.size(); ++i)
+                if (moved.contains (std::string (specs[i].id)))
+                    edits.push_back ({ std::string (specs[i].id), patch::toJsonValue (specs[i], wanted.values[i]) });
+            if (! edits.empty())
+                keep (p.setParams (edits));
+            for (const auto& r : wanted.mods)
+                if (moved.contains (r.source + "->" + r.target))
+                    keep (p.addModulation (r.source, r.target, r.amount));
+
+            if (error.empty())
+                return p.commit();
+            p.reject();
+            return std::vector<patch::Change> {};
+        });
+    if (! error.empty())
+        return { true, "Nothing was changed. " + error };
+
+    auto warnings = json::array();
+    if (! elsewhere.empty())
+        warnings.push_back ("The patch was changed after the variations were made, so this will not measure as "
+                            "reported. Kept: "
+                            + patch::describeDiff (elsewhere));
+    const auto summary = patch::describeDiff (changes);
+    return { false,
+             json { { "variation", choice },
+                    { "summary", summary.empty() ? "no change" : summary },
+                    { "warnings", std::move (warnings) } }
+                 .dump() };
+}
 
 constexpr const char* setParamsSchema = R"({
   "type": "object",
@@ -202,7 +298,8 @@ std::string McpTools::instructions() const
            "make it move with "
            "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
            "modulation route: for a slow filter wobble, set lfo1.rate_hz and add lfo1 to "
-           "filter.cutoff_hz. Check your work with render_and_analyze. The custom wavetable is not built yet and plays "
+           "filter.cutoff_hz. Check your work with render_and_analyze; explore with make_variations. The custom "
+           "wavetable is not built yet and plays "
            "a sine.\n\n"
         + schema::compactSchema();
 }
@@ -229,7 +326,100 @@ std::vector<net::McpTool> McpTools::list() const
                "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
                "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
                "result matches the request. The user hears nothing.",
-               renderSchema } };
+               renderSchema },
+             { "make_variations",
+               "Make 2 to 8 versions of the current patch, a few knobs of each nudged within musical ranges, and "
+               "measure each as render_and_analyze does. Use it to explore, or to offer the user a choice. The patch "
+               "does not change until apply_variation. Takes up to a few seconds.",
+               makeVariationsSchema },
+             { "apply_variation",
+               "Turn the patch into one of the versions make_variations returned last, as one undo step. Call it again "
+               "to hear another; variation 0 goes back to the sound they were made from.",
+               applyVariationSchema } };
+}
+
+net::McpToolResult McpTools::copyPatch (const std::shared_ptr<patch::PatchState>& into)
+{
+    // Shared, because the job may still be waiting when a shutdown ends the call.
+    return onMessageThread (
+        [into] (PatchBinding& b)
+        {
+            b.pullFromHost(); // a knob moved a moment ago counts
+            *into = b.patch().state();
+            return net::McpToolResult {};
+        });
+}
+
+net::McpToolResult McpTools::makeVariations (const std::string& arguments)
+{
+    const auto args = json::parse (arguments, nullptr, false);
+    const auto note = testNote (args);
+    if (! note)
+        return { true, badNote };
+    const auto count = numberIn (args, "count", 4), strength = numberIn (args, "strength", 0.5),
+               seed = numberIn (args, "seed", std::random_device {}() % 1000000u); // short enough to read
+    if (! isWholeWithin (count, 2, 8) || ! (strength > 0.0 && strength <= 1.0) || ! isWholeWithin (seed, 0, 2147483647))
+        return { true, "count must be a whole number 2..8, strength above 0 and up to 1, seed a whole number from 0." };
+
+    const auto base = std::make_shared<patch::PatchState>();
+    if (const auto copied = copyPatch (base); copied.isError)
+        return copied;
+
+    // From here to the end on the worker, from the copy (R60).
+    auto made = std::make_shared<Variations>();
+    made->base = *base;
+    made->seed = static_cast<std::uint32_t> (seed);
+    made->versions = render::makeVariations (*base, { static_cast<int> (count), made->seed, strength });
+    if (made->versions.empty())
+        return { true, "Nothing to vary: both oscillators are off, so the patch is silent. Turn one on first." };
+
+    const auto original = json::parse (renderAndAnalyze (*base, *note));
+    auto list = json::array();
+    for (const auto& version : made->versions)
+    {
+        if (! alive->load()) // several renders long: a closing plugin does not wait for them all
+            return { true, closing };
+        list.push_back ({ { "variation", list.size() + 1 },
+                          { "changes", patch::describeDiff (patch::diff (*base, version)) },
+                          { "measurements", json::parse (renderAndAnalyze (version, *note)) } });
+    }
+
+    const auto kept = onMessageThread (
+        [this, made] (PatchBinding&)
+        {
+            variations = *made;
+            return net::McpToolResult {};
+        });
+    if (kept.isError)
+        return kept;
+    return { false,
+             json { { "seed", made->seed },
+                    { "original", original },
+                    { "variations", std::move (list) },
+                    { "note", "Nothing has changed yet: apply_variation with this seed picks one." } }
+                 .dump() };
+}
+
+net::McpToolResult McpTools::applyVariation (const std::string& arguments)
+{
+    const auto args = json::parse (arguments, nullptr, false);
+    const auto seed = args.is_object() ? numberIn (args, "seed", -1.0) : -1.0;
+    const auto choice = args.is_object() ? numberIn (args, "variation", -1.0) : -1.0;
+    if (! isWholeWithin (seed, 0, 2147483647) || ! isWholeWithin (choice, 0, 8))
+        return { true,
+                 "seed must be the one make_variations returned, variation a whole number: 1 is the first, 0 the "
+                 "sound they were made from." };
+
+    return onMessageThread (
+        [this, wantedSeed = static_cast<std::uint32_t> (seed),
+         index = static_cast<std::size_t> (choice)] (PatchBinding& b) -> net::McpToolResult
+        {
+            if (variations.versions.empty() || variations.seed != wantedSeed)
+                return { true, "No variations with that seed: only the last set is kept. Call make_variations again." };
+            if (index > variations.versions.size())
+                return { true, "There are only " + std::to_string (variations.versions.size()) + " variations." };
+            return engine::applyVariation (b, variations.base, variations.versions, index);
+        });
 }
 
 net::McpToolResult McpTools::call (const std::string& name, const std::string& arguments)
@@ -244,19 +434,16 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
     {
         const auto note = testNote (args);
         if (! note)
-            return { true, "note must be a whole number 12..108, velocity above 0 and up to 1, hold_s 0.1..4." };
+            return { true, badNote };
         // A copy of the patch from the message thread; the work happens here, on the worker (R60).
-        // Shared, because the job may still be waiting when a shutdown ends this call.
         const auto state = std::make_shared<patch::PatchState>();
-        const auto copied = onMessageThread (
-            [state] (PatchBinding& b)
-            {
-                b.pullFromHost(); // a knob moved a moment ago counts
-                *state = b.patch().state();
-                return net::McpToolResult {};
-            });
+        const auto copied = copyPatch (state);
         return copied.isError ? copied : net::McpToolResult { false, renderAndAnalyze (*state, *note) };
     }
+    if (name == "make_variations")
+        return makeVariations (arguments);
+    if (name == "apply_variation")
+        return applyVariation (arguments);
 
     if (name == "add_modulation" || name == "remove_modulation")
     {
@@ -327,7 +514,7 @@ net::McpToolResult McpTools::onMessageThread (const Job& job)
             break;
 
     if (! call->done.wait (0) || ! call->ran)
-        return { true, "SYNOMBIE is closing; nothing was changed." };
+        return { true, closing };
     return call->result;
 }
 

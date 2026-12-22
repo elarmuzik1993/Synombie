@@ -12,10 +12,10 @@ _Updated 2026-12-22_
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
-`docs/plans/2026-12-21-surprising-sounds.md`). Guide and ears are in (`engine::soundGuide()`,
-`engine::renderAndAnalyze()`).
+`docs/plans/2026-12-21-surprising-sounds.md`). The guide, ears and variations are in.
 1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
-   (SND-01, SND-02); then make_variations over MCP (SND-03).
+   (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
+   not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
 2. M1 engine, not agreed yet: pitch bend, sustain (ENG-10, ENG-11), prototype too; fades (R15).
 3. Ask the user: a reverb in the MVP, beyond the RDD's scope? If yes, try `Reverb2` from
    surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`) and measure its CPU.
@@ -42,4 +42,4 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
 - `docs/design/` is exported from the working documents (edit there, or say so in the commit);
-  they still need LIB-08, MCP-07, ENG-12 to 14 and SND-01 to 05, written here only.
+  they still need LIB-08, MCP-07, ENG-12 to 14, SND-01 to 05 (variation tools, `nudge`).

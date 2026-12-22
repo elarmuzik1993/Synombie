@@ -80,6 +80,11 @@ std::vector<float> builtinFrames (std::string_view name)
     return out;
 }
 
+bool builtinMorphs (std::string_view name) noexcept
+{
+    return name == "basic_shapes" || name == "pwm" || name == "formant"; // the formulas that use t
+}
+
 std::unique_ptr<const dsp::Wavetable> builtinWavetable (std::string_view name)
 {
     const auto frames = builtinFrames (name);
