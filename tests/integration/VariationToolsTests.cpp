@@ -42,7 +42,7 @@ TEST_CASE ("make_variations measures versions and leaves the patch alone (SND-03
 {
     engine::SynthProcessor p;
     engine::McpTools tools (p.getPatchBinding());
-    callOk (tools, "add_modulation", { { "source", "lfo1" }, { "target", "filter.cutoff_hz" }, { "amount", 0.2 } });
+    REQUIRE (p.getPatchBinding().addModulation ("lfo1", "filter.cutoff_hz", 0.2).ok()); // by hand: no undo step
     const auto before = p.getPatchBinding().toPresetJson();
 
     const json args { { "seed", 11 }, { "count", 3 }, { "hold_s", 0.3 } };
@@ -84,7 +84,7 @@ TEST_CASE ("apply_variation is one undo step, and a second choice replaces the f
     engine::SynthProcessor p;
     engine::McpTools tools (p.getPatchBinding());
     auto& binding = p.getPatchBinding();
-    callOk (tools, "add_modulation", { { "source", "lfo1" }, { "target", "filter.cutoff_hz" }, { "amount", 0.2 } });
+    REQUIRE (p.getPatchBinding().addModulation ("lfo1", "filter.cutoff_hz", 0.2).ok()); // by hand: no undo step
     const auto original = binding.toPresetJson();
 
     CHECK (tools.call ("apply_variation", R"({"seed":3,"variation":1})").isError); // none made yet

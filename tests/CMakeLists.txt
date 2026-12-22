@@ -48,6 +48,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/AgentUndoTests.cpp
     integration/EffectsTests.cpp
     integration/HandOverTests.cpp
     integration/HttpClientTests.cpp

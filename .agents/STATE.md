@@ -16,13 +16,13 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
    (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
    not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
-2. M1 engine, not agreed yet: pitch bend, sustain (ENG-10, ENG-11), prototype too; fades (R15).
-3. Ask the user: a reverb in the MVP, beyond the RDD's scope? If yes, try `Reverb2` from
-   surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`) and measure its CPU.
-4. Preset list and load, and undo, for agents (LIB-08, MCP-07).
-5. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
+2. Agreed with the user (2026-12-22), one PR each, in this order: presets for agents, saved, listed
+   and loaded (LIB-08; needs the `storage` module); pitch bend and sustain (ENG-10, ENG-11),
+   prototype too; click-free fades (R15); a reverb in the MVP (new in the RDD): try `Reverb2` from
+   surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`), measure its CPU first.
+3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-6. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
+4. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
    R96. Scripted wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
