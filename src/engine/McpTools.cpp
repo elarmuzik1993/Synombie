@@ -196,7 +196,8 @@ void McpTools::resume()
 std::string McpTools::instructions() const
 {
     return "SYNOMBIE is a wavetable synth. Asked for a sound (a Reese bass, a warm pad, something "
-           "darker), call get_sound_guide first: it has recipes to start from. Read the patch with "
+           "darker), call get_sound_guide first: it has recipes to start from and techniques to surprise with. Read "
+           "the patch with "
            "get_patch, change its knobs with set_params, using the exact ids below (id kind range default unit), and "
            "make it move with "
            "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
@@ -221,7 +222,8 @@ std::vector<net::McpTool> McpTools::list() const
              { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
              { "get_sound_guide",
                "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
-               "what words like warm, fat or squelchy mean on the knobs. Read it before building or changing a sound.",
+               "what words like warm, fat or squelchy mean on the knobs, and creative techniques for one move beyond "
+               "what was asked. Read it before building or changing a sound.",
                R"({"type":"object","properties":{}})" },
              { "render_and_analyze",
                "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
