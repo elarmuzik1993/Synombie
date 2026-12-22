@@ -16,8 +16,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
    (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
    not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
-2. Agreed with the user (2026-12-22), one PR each, in this order: a reverb in the MVP (new in the RDD): try `Reverb2` from surge-synthesizer/sst-effects (GPL-3.0; SSE, so
-   the M1 Mac needs `simde`), measure its CPU first.
+2. Ask the user how the reverb, the pitch bend and the sustain pedal feel when played.
 3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
 4. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
@@ -34,10 +33,12 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
   `python -m pytest` from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there.
 - Wavetable copies go by octave: a note can lose up to half the prototype's harmonics (ENG-08).
 - Envelope times step per block (their level never jumps).
-- CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 6 to 9% of a core on Windows, budget
-  10%, on a quiet machine (a busy one fails the test). Profile on the M1 Mac. macOS builds are arm64 only (universal before release).
+- CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 6 to 9% of a core on Windows before the
+  reverb (about 0.5% more on the M1; measure it there), budget
+  10%, on a quiet machine (a busy one fails the test). On the M1 Mac: about 3%. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
 - `docs/design/` is exported from the working documents (edit there, or say so in the commit);
-  they still need LIB-08, MCP-07, ENG-12 to 14, SND-01 to 05 (variation tools, `nudge`).
+  they still need LIB-08, MCP-07, ENG-12 to 14, ENG-15,
+  SND-01 to 05 (variation tools, `nudge`).

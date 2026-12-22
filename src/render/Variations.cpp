@@ -91,6 +91,8 @@ bool isHeard (const PatchState& state, const ParamSpec& spec)
                             [&] (const auto& route) { return route.source == group && isHeard (state, route); });
     if (name == "delay_ms" || name == "delay_feedback")
         return state.value ("fx.delay_mix") > 0.0;
+    if (name.starts_with ("reverb") && name != "reverb_mix")
+        return state.value ("fx.reverb_mix") > 0.0;
     return true;
 }
 

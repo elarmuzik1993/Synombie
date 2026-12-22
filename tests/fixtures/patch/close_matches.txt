@@ -10,13 +10,13 @@ env2.release|3|0.5|env2.release_ms,env1.release_ms,env2.decay_ms
 lfo1.rate|3|0.5|lfo1.rate_hz,lfo2.rate_hz,lfo1.shape
 lfo3.shape|3|0.5|lfo2.shape,lfo1.shape,lfo2.rate_hz
 fx.delay_time_ms|3|0.5|fx.delay_ms,fx.delay_mix,fx.delay_feedback
-fx.drive_amount|3|0.5|fx.drive_mix,fx.drive,fx.delay_ms
+fx.drive_amount|3|0.5|fx.drive_mix,fx.drive,fx.reverb_damping
 master.volume|3|0.5|master.volume_db
 volume_db|3|0.5|master.volume_db
 master.gain_db|3|0.5|master.volume_db
 osc1.unison|3|0.5|osc1.unison_voices,osc1.unison_detune,osc1.fine
 osc2.detune|3|0.5|osc2.unison_detune,osc2.semitones,osc2.fine
-reverb.mix|3|0.5|fx.drive_mix
+reverb.mix|3|0.5|fx.reverb_mix,fx.reverb_damping,fx.reverb_size
 x|3|0.5|
 |3|0.5|
 filter.cutoff_hz|3|0.5|filter.cutoff_hz,filter.type,filter.resonance

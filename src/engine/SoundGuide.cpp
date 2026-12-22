@@ -31,7 +31,7 @@ constexpr const char* guide = R"json({
   "wobble": "a faster lfo to filter.cutoff_hz; rate in Hz = BPM / 60 for quarter notes, x2 for eighths, x3 for triplets",
   "gritty, distorted, aggressive": "fx.drive 0.2 to 0.6 and more filter.resonance",
   "squelchy, acid": "filter.resonance 0.6 to 0.8 with env2 to filter.cutoff_hz",
-  "spacious, dreamy": "fx.delay_mix 0.15 to 0.35 and a longer env1.release_ms",
+  "spacious, dreamy": "fx.reverb_mix 0.2 to 0.4 with fx.reverb_decay_ms 2000 to 6000, or fx.delay_mix 0.15 to 0.35, and a longer env1.release_ms; keep basses dry",
   "expressive": "velocity to filter.cutoff_hz (0.1 to 0.3), or modwheel to filter.cutoff_hz or fx.drive"
 },
 "targets": {
@@ -51,7 +51,7 @@ constexpr const char* guide = R"json({
   "spacious": { "release_ms": [ 800, null ] },
   "short": { "release_ms": [ null, 300 ] }
 },
-"limits": "No noise source, reverb, chorus or glide, and no LFO to pitch: get close with unison detune, delay and filter movement, and say so. An amount is a fraction of the knob's whole travel: 0.1 on filter.cutoff_hz is about one octave.",
+"limits": "No noise source, chorus or glide, and no LFO to pitch: get close with unison detune, delay and filter movement, and say so. An amount is a fraction of the knob's whole travel: 0.1 on filter.cutoff_hz is about one octave.",
 "techniques": [
   { "name": "Wavetable drift", "hear": "the tone slowly changes colour while a note holds, between triangle, saw and square",
     "when": "saw sounds; it moves osc1 to basic_shapes at the saw. On pwm or formant keep the table and route only (sine, saw and square are one shape: position does nothing)",

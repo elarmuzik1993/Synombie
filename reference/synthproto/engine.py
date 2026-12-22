@@ -93,6 +93,66 @@ def _biquad(kind: str, fc: float, q: float, sr=SR):
     return np.array(b) / a[0], np.array(a) / a[0]
 
 
+def reverb(x: np.ndarray, decay_ms: float, size: float, damping: float, sr=SR) -> np.ndarray:
+    """The wet sound of Surge XT's Reverb 2 (sst-effects, GPL-3.0-or-later, see NOTICE), as
+    src/dsp/Reverb.cpp plays it. Every delay in it is longer than STEP, so it runs STEP samples at a time."""
+    STEP = 64
+    n = x.shape[1]
+    scale = 2.0 ** (2.0 * size - 1.0)
+    ms = lambda v: max(1, int(v * scale * sr / 1000))  # noqa: E731
+    pre = max(1, int(20.0 * sr / 1000))
+    down = 0.001 ** (0.9173 * scale / (4.0 * decay_ms / 1000))
+    high = min(0.99, max(0.01, 0.8 * damping)) ** (48000 / sr)
+    low = 0.96 ** (48000 / sr)
+    depth = 2.5 * sr / 1000
+
+    pad = pre + ms(178.8) + int(depth) + 4  # silence before the sound, so no index is negative
+    mono = np.concatenate([np.zeros(pad), x.mean(axis=0)])
+    total = pad + n
+    turn = 2 * np.pi * 0.25 / sr * (np.arange(total) - pad)
+    sway = [np.sin(turn), -np.cos(turn), -np.sin(turn), np.cos(turn)]
+
+    def all_pass(line, d, sig, s, e):
+        old = line[s - d:e - d]
+        line[s:e] = sig - 0.7 * old
+        return old + 0.7 * line[s:e]
+
+    diffusers = [(np.zeros(total), ms(v)) for v in (4.76, 6.81, 10.13, 16.72)]
+    passes = [[(np.zeros(total), ms(v)) for v in pair]
+              for pair in ((38.2, 53.4), (44.0, 41.0), (48.3, 60.5), (38.9, 42.2))]
+    delays = [(np.zeros(total), ms(v)) for v in (178.8, 126.5, 106.1, 139.4)]
+    left = [ms(v) for v in (80.3, 59.3, 97.7, 122.6)]
+    right = [ms(v) for v in (35.5, 101.6, 73.9, 80.3)]
+    states = [[np.zeros(1), np.zeros(1)] for _ in range(4)]
+    wet = np.zeros((2, total))
+    loop = 0.0
+    for s in range(pad, total, STEP):
+        e = min(total, s + STEP)
+        sig = mono[s - pre:e - pre]
+        for line, d in diffusers:
+            sig = all_pass(line, d, sig, s, e)
+        outs = []
+        for (line, d), w in zip(delays, sway):  # all read before any is written: they are longer than STEP
+            back = d - depth * w[s:e]
+            whole = np.floor(back).astype(int)
+            frac = back - whole
+            at = np.arange(s, e) - whole
+            outs.append((line[at] * (1 - frac) + line[at - 1] * frac) * down)
+        for b in range(4):
+            into = np.concatenate([[loop], outs[3][:-1]]) if b == 0 else outs[b - 1]
+            y = into + sig
+            for line, d in passes[b]:
+                y = all_pass(line, d, y, s, e)
+            y, states[b][0] = lfilter([1 - high], [1, -high], y, zi=states[b][0])
+            lows, states[b][1] = lfilter([1 - low], [1, -low], y, zi=states[b][1])
+            delays[b][0][s:e] = y - lows
+            gain = (1.5, 1.2, 1.0, 0.8)[b] / 4
+            wet[0, s:e] += delays[b][0][s - left[b]:e - left[b]] * gain
+            wet[1, s:e] += delays[b][0][s - right[b]:e - right[b]] * gain
+        loop = outs[3][-1]
+    return wet[:, pad:]
+
+
 def render(state: PatchState, note: int = 48, velocity: float = 0.8,
            hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR,
            bend: float = 0.0, pedal_s: float = 0.0) -> np.ndarray:
@@ -200,6 +260,11 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         wet[:, D:] = yb[:, :-D]
         m = v["fx.delay_mix"]
         out = out * (1 - m * 0.5) + wet * m
+
+    # --- reverb
+    if v["fx.reverb_mix"] > 0:
+        m = v["fx.reverb_mix"]
+        out = out * (1 - m * 0.5) + m * reverb(out, v["fx.reverb_decay_ms"], v["fx.reverb_size"], v["fx.reverb_damping"], sr)
 
     out *= 10 ** (v["master.volume_db"] / 20)
     return out.astype(np.float32)

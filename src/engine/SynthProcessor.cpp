@@ -46,6 +46,11 @@ double SynthProcessor::getTailLengthSeconds() const
         const auto repeats = feedback > 1.0e-4 ? 1.0 + std::ceil (std::log (1.0e-4) / std::log (feedback)) : 1.0;
         seconds += repeats * value ("fx.delay_ms") / 1000.0;
     }
+    if (value ("fx.reverb_mix") > 0.0)
+    {
+        const auto ringMs = dsp::Reverb::ringMs ({ value ("fx.reverb_decay_ms"), value ("fx.reverb_size") });
+        seconds += (dsp::Reverb::preDelayMs + ringMs * 80.0 / 60.0) / 1000.0;
+    }
     return seconds;
 }
 

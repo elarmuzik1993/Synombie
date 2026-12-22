@@ -110,6 +110,11 @@ constexpr std::array table {
     varied (0.3, floating ("fx.delay_feedback", 0.35, 0, 0.95, {}, lin, "Delay feedback")),
     varied (0.3, floating ("fx.delay_mix", 0.0, 0, 1, {}, lin, "Delay dry/wet (0 = off)")),
 
+    varied (0.26, floating ("fx.reverb_decay_ms", 2000.0, 100, 20000, "ms", lg, "Reverb time to -60 dB; a large size rings 2 s at least")),
+    varied (0.3, floating ("fx.reverb_size", 0.5, 0, 1, {}, lin, "Room size")),
+    varied (0.3, floating ("fx.reverb_damping", 0.3, 0, 1, {}, lin, "Reverb highs die faster")),
+    varied (0.3, floating ("fx.reverb_mix", 0.0, 0, 1, {}, lin, "Reverb dry/wet (0 = off)")),
+
     integer  ("voice.bend_range_st", 2, 0, 24, "st", "Pitch bend range, up and down"),
 
     floating (ids::masterVolumeDb, -6.0, -60, 6, "dB", lin, "Master volume"),

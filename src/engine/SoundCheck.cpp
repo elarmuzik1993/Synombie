@@ -37,7 +37,9 @@ json rounded (const std::optional<double>& value, int places)
 
 std::string renderAndAnalyze (const patch::PatchState& state, render::Note note)
 {
-    note.tailSeconds = std::clamp (1.2 * state.value ("env1.release_ms") / 1000.0, 0.3, 4.0);
+    // The release, or a reverb's that outlasts it: long enough to see it fall 40 dB.
+    const auto reverb = state.value ("fx.reverb_mix") > 0.0 ? state.value ("fx.reverb_decay_ms") : 0.0;
+    note.tailSeconds = std::clamp (1.2 * std::max (state.value ("env1.release_ms"), reverb) / 1000.0, 0.3, 4.0);
     const auto sound = render::renderNote (state, note);
 
     // An LFO on the cutoff or level would read as a slow attack: time the note without (EAR-02).

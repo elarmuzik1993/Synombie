@@ -10,6 +10,7 @@ void SignalPath::prepare (double sampleRate)
     pool.prepare (sampleRate);
     drive.prepare (sampleRate);
     delay.prepare (sampleRate);
+    reverb.prepare (sampleRate);
 }
 
 void SignalPath::reset() noexcept
@@ -17,6 +18,7 @@ void SignalPath::reset() noexcept
     pool.reset();
     drive.reset();
     delay.reset();
+    reverb.reset();
 }
 
 void SignalPath::process (const VoiceSettings& voiceSettings, const EffectSettings& effects, float* left, float* right,
@@ -31,6 +33,7 @@ void SignalPath::process (const VoiceSettings& voiceSettings, const EffectSettin
         pool.process (voiceSettings, l, r, n);
         drive.process (effects.drive, pool.driveModulation(), l, r, n);
         delay.process (effects.delay, l, r, n);
+        reverb.process (effects.reverb, l, r, n);
     }
 }
 

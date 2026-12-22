@@ -77,14 +77,14 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
     CHECK (render::VoiceMapping().map (p.state().values).oscillators[1].table == o.table);
 }
 
-TEST_CASE ("every effect knob reaches the drive and delay, inside dsp's limits", "[render][effects]")
+TEST_CASE ("every effect knob reaches the drive, delay and reverb, inside dsp's limits", "[render][effects]")
 {
     patch::Patch p;
-    const std::vector<patch::ParamEdit> edits { { "fx.drive", 0.3 },
-                                                { "fx.drive_mix", 0.6 },
-                                                { "fx.delay_ms", 250 },
-                                                { "fx.delay_feedback", 0.5 },
-                                                { "fx.delay_mix", 0.2 } };
+    const std::vector<patch::ParamEdit> edits { { "fx.drive", 0.3 },       { "fx.drive_mix", 0.6 },
+                                                { "fx.delay_ms", 250 },    { "fx.delay_feedback", 0.5 },
+                                                { "fx.delay_mix", 0.2 },   { "fx.reverb_decay_ms", 3000 },
+                                                { "fx.reverb_size", 0.7 }, { "fx.reverb_damping", 0.4 },
+                                                { "fx.reverb_mix", 0.1 } };
     REQUIRE (p.setParams (edits).error.empty());
     const auto e = render::VoiceMapping().mapEffects (p.state().values);
     CHECK (e.drive.amount == 0.3);
@@ -92,6 +92,10 @@ TEST_CASE ("every effect knob reaches the drive and delay, inside dsp's limits",
     CHECK (e.delay.timeMs == 250.0);
     CHECK (e.delay.feedback == 0.5);
     CHECK (e.delay.mix == 0.2);
+    CHECK (e.reverb.decayMs == 3000.0);
+    CHECK (e.reverb.size == 0.7);
+    CHECK (e.reverb.damping == 0.4);
+    CHECK (e.reverb.mix == 0.1);
 
     CHECK (schema::find ("fx.delay_ms")->maximum == dsp::maxDelayMs);
     CHECK (schema::find ("fx.delay_feedback")->maximum == dsp::maxDelayFeedback);

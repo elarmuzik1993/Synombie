@@ -25,7 +25,7 @@ public:
     /** `values` in schema order, as patch::PatchState holds them. Real-time safe. */
     [[nodiscard]] dsp::VoiceSettings map (std::span<const double> values) const noexcept;
 
-    /** The drive and delay, from the same values. Real-time safe. */
+    /** The drive, delay and reverb, from the same values. Real-time safe. */
     [[nodiscard]] dsp::EffectSettings mapEffects (std::span<const double> values) const noexcept;
 
 private:
@@ -48,6 +48,7 @@ private:
     std::array<EnvelopeIndices, 2> envelopes {};
     std::array<LfoIndices, 2> lfos {};
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
+    std::size_t reverbDecay = 0, reverbSize = 0, reverbDamping = 0, reverbMix = 0;
     std::size_t bendRange = 0;
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };

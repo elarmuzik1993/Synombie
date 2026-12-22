@@ -26,7 +26,7 @@ The MVP is a working plugin for one tester on his own machines; it is for judgin
 
 | Area | MVP (M0 to M4) | Product (P1 to P3, only after go) |
 | --- | --- | --- |
-| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
+| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay, reverb; about 45 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
 | Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
 | Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo; one switch turns it off | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
 | AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |
@@ -64,6 +64,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
 | ENG-10 | Pitch bend moves every voice's pitch, range set by `voice.bend_range_st` (0 to 24 semitones, default 2), smoothed with no zipper noise | Full bend up and down lands within 1 cent of the range; a bend sweep's largest pitch step under 0.01 semitone per sample |
 | ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
+| ENG-15 | Reverb after the delay: decay (time to −60 dB), size, damping and mix, off at mix 0 (added by the user, 2026-12-22) | Matches the prototype; falls 60 dB in the decay asked for, or in the room's own ring (0.6 to 2.3 s by size) if that is longer, at every sample rate (the dampers shorten it by up to a quarter at 6 s); no click when a knob jumps; bit-identical output at mix 0 |
 
 ### Parameter schema and presets (SCH)
 

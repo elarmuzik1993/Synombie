@@ -10,6 +10,7 @@ add_executable(synombie_unit_tests
     unit/dsp/FilterTests.cpp
     unit/dsp/GainTests.cpp
     unit/dsp/LfoTests.cpp
+    unit/dsp/ReverbTests.cpp
     unit/dsp/SignalPathTests.cpp
     unit/dsp/VoiceModulationTests.cpp
     unit/dsp/VoicePoolTests.cpp
