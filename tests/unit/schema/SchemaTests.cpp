@@ -105,6 +105,8 @@ TEST_CASE ("ids with a unit end in its suffix (SCH-02)", "[schema]")
             CHECK (endsWith (p.id, "_hz"));
         if (p.unit == "ms")
             CHECK (endsWith (p.id, "_ms"));
+        if (p.id == "voice.bend_range_st")
+            CHECK (p.unit == "st"); // the coarse tunes, saved in projects already, have no suffix
         if (p.unit == "dB")
             CHECK (endsWith (p.id, "_db"));
     }

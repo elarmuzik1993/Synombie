@@ -31,6 +31,7 @@ struct VoiceSettings
     Adsr::Params env2 { 5.0, 400.0, 0.0, 300.0 };
     std::array<LfoSettings, 2> lfos {};
     ModRoutes routes {};
+    double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
 };
 
 /** The instrument's voices (RDD ENG-01 to ENG-05): maxVoices notes, each two wavetable
@@ -54,6 +55,7 @@ public:
     static constexpr int maxChunk = FilterControl::maxChunk; // samples between two looks at the mod matrix
     static constexpr double fadeSeconds = 0.005;
     static constexpr double glideSeconds = 0.02;
+    static constexpr double maxBendStep = 0.009; // semitones per sample, under ENG-10's 0.01
 
     void prepare (double sampleRate) noexcept;
 
@@ -62,18 +64,27 @@ public:
     void reset() noexcept;
 
     /** Starts a note; a note already sounding attacks again on its own voice, keeping its phases.
-        With every voice busy, the oldest released note is stolen, else the oldest held one.
+        With every voice busy, the oldest releasing note is stolen, else the oldest the pedal
+        holds, else the oldest held one.
         Velocity is 0 to 1; 0 is a note-off. */
     void noteOn (int midiNote, float velocity) noexcept;
 
-    /** Releases the note. Unknown notes are ignored. */
+    /** Releases the note, once the pedal lifts if it is down. Unknown notes are ignored. */
     void noteOff (int midiNote) noexcept;
 
-    /** Releases every note. */
+    /** Releases every note and lifts the pedal. */
     void allNotesOff() noexcept;
 
     /** The mod wheel, 0 to 1 (CC 1): a mod source, gliding like a knob. */
     void setModWheel (float value) noexcept;
+
+    /** The pitch wheel, -1 to 1 (ENG-10): bends every voice by up to bendRangeSemitones, gliding
+        like a knob but never faster than maxBendStep. */
+    void setPitchBend (double value) noexcept;
+
+    /** The sustain pedal (CC 64, ENG-11): while it is down, notes let go keep sounding as if held;
+        lifting it releases them. */
+    void setSustainPedal (bool down) noexcept;
 
     /** Notes sounding, held or releasing, at most maxVoices; stolen voices fading out are not
         counted. */
@@ -98,8 +109,9 @@ private:
     struct Voice
     {
         int note = -1;
-        bool stolen = false; // fading out after a steal: no longer counts as a voice
-        unsigned age = 0;    // order of noteOn calls, for stealing the oldest
+        bool sustained = false; // let go, but the pedal holds it
+        bool stolen = false;    // fading out after a steal: no longer counts as a voice
+        unsigned age = 0;       // order of noteOn calls, for stealing the oldest
         float velocityGain = 0.0f;
         double velocity = 0.0; // the mod source, 0 to 1
         float fade = 0.0f;     // 1, or falling to 0 once stolen
@@ -167,6 +179,9 @@ private:
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};
     double wheelTarget = 0.0;
+    LinearGlide bend {}; // semitones
+    double bendTarget = 0.0;
+    bool pedalDown = false;
     Chunk current {};                 // reused, so nothing large goes on the stack
     FilterControl::Plan voicePlan {}; // a modulated voice's own
     Drive::Modulation drive {};

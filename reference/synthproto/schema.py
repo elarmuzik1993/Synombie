@@ -122,6 +122,7 @@ PARAMS: list[Param] = [
     Param("fx.delay_ms", "float", 375.0, 1, 2000, "ms", "log", desc="Delay time"),
     Param("fx.delay_feedback", "float", 0.35, 0, 0.95, desc="Delay feedback"),
     Param("fx.delay_mix", "float", 0.0, 0, 1, desc="Delay dry/wet (0 = off)"),
+    Param("voice.bend_range_st", "int", 2, 0, 24, "st", desc="Pitch bend range, up and down"),
     Param("master.volume_db", "float", -6.0, -60, 6, "dB", desc="Master volume"),
 ]
 

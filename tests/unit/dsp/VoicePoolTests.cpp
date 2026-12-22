@@ -325,3 +325,124 @@ TEST_CASE ("a voice gone non-finite is silenced (R36)", "[dsp][voices]")
     const auto out = render (voices, s, 256);
     CHECK (std::all_of (out.left.begin(), out.left.end(), [] (float v) { return std::isfinite (v); }));
 }
+
+namespace
+{
+/** The pitch of a sine, from its interpolated rising zero crossings. */
+double pitchOf (const std::vector<float>& x)
+{
+    double first = -1.0, last = 0.0;
+    int count = 0;
+    for (std::size_t i = 1; i < x.size(); ++i)
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            const auto at =
+                static_cast<double> (i) - static_cast<double> (x[i]) / static_cast<double> (x[i] - x[i - 1]);
+            if (first < 0.0)
+                first = at;
+            else
+                ++count;
+            last = at;
+        }
+    return count * sampleRate / (last - first);
+}
+} // namespace
+
+TEST_CASE ("a full bend lands within a cent of its range (ENG-10)", "[dsp][voices][bend]")
+{
+    for (const auto range : { 0.0, 2.0, 24.0 })
+        for (const auto bend : { -1.0, 0.5, 1.0 })
+        {
+            INFO (range << " semitones, wheel at " << bend);
+            VoicePool voices;
+            voices.prepare (sampleRate);
+            auto s = plainSine();
+            s.bendRangeSemitones = range;
+            voices.noteOn (69, 1.0f);
+            render (voices, s, 480);
+            voices.setPitchBend (bend); // on a note already sounding
+            render (voices, s, 9600);
+            const auto hz = pitchOf (render (voices, s, 48000).left);
+            CHECK_THAT (1200.0 * std::log2 (hz / 440.0), WithinAbs (100.0 * range * bend, 1.0));
+        }
+}
+
+TEST_CASE ("a bend glides, never more than 0.01 semitone a sample (ENG-10)", "[dsp][voices][bend]")
+{
+    for (const auto range : { 2.0, 24.0 })
+    {
+        INFO (range << " semitones");
+        VoicePool voices;
+        voices.prepare (sampleRate);
+        auto s = plainSine();
+        s.bendRangeSemitones = range;
+        voices.noteOn (96, 1.0f);
+        voices.setPitchBend (-1.0);
+        render (voices, s, 480);
+        voices.setPitchBend (1.0); // the worst jump there is
+
+        // The pitch over each 480 samples: at 0.01 a sample it may rise by 4.8 semitones.
+        double before = -range;
+        bool moved = false;
+        for (int window = 0; window < 20; ++window)
+        {
+            const auto now = 12.0 * std::log2 (pitchOf (render (voices, s, 480).left) / VoicePool::noteToHertz (96));
+            CHECK (now - before < 4.8);
+            moved = moved || now - before > 0.5;
+            before = now;
+        }
+        CHECK (moved);
+        CHECK_THAT (before, WithinAbs (range, 0.05));
+    }
+}
+
+TEST_CASE ("the pedal holds notes that are let go until it lifts (ENG-11)", "[dsp][voices][sustain]")
+{
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    const auto s = plainSine();
+    voices.setSustainPedal (true);
+    voices.noteOn (60, 1.0f);
+    voices.noteOn (64, 1.0f);
+    voices.noteOff (60);
+    render (voices, s, 24000);
+    CHECK (voices.getNumActiveVoices() == 2);
+    CHECK (peak (render (voices, s, 4800).left) > 0.5f);
+
+    SECTION ("lifting it releases what was let go, not what is held")
+    {
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 1);
+        voices.noteOff (64);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+    }
+    SECTION ("a sustained note played again restarts on its own voice, and is held when the pedal lifts")
+    {
+        voices.noteOn (60, 1.0f);
+        CHECK (voices.getNumActiveVoices() == 2);
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 2);
+    }
+    SECTION ("all notes off clears it, pedal and all")
+    {
+        voices.allNotesOff();
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+        voices.noteOn (60, 1.0f);
+        voices.noteOff (60);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+    }
+    SECTION ("with every voice busy, a note only the pedal holds goes before a held one")
+    {
+        for (int note = 65; note < 65 + VoicePool::maxVoices - 2; ++note)
+            voices.noteOn (note, 1.0f);
+        voices.noteOn (90, 1.0f); // takes 60, the only one let go
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == VoicePool::maxVoices); // nothing sustained was left to release
+    }
+}

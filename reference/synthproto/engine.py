@@ -94,9 +94,12 @@ def _biquad(kind: str, fc: float, q: float, sr=SR):
 
 
 def render(state: PatchState, note: int = 48, velocity: float = 0.8,
-           hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR) -> np.ndarray:
+           hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR,
+           bend: float = 0.0, pedal_s: float = 0.0) -> np.ndarray:
+    """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
+    the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11)."""
     v = state.values
-    n_gate = int(hold_s * sr)
+    n_gate = int(max(hold_s, pedal_s) * sr)
     n = n_gate + int(tail_s * sr)
     f0 = midi_to_hz(note)
 
@@ -124,7 +127,7 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
             continue
         voices = int(v[f"{o}.unison_voices"])
         det = float(v[f"{o}.unison_detune"])
-        tune = v[f"{o}.semitones"] + v[f"{o}.fine"] / 100
+        tune = v[f"{o}.semitones"] + v[f"{o}.fine"] / 100 + bend * v["voice.bend_range_st"]
         f_center = f0 * 2 ** (tune / 12)
         f_max = f_center * 2 ** ((det / 100) / 12)
         tab = bandlimit(_table(v[f"{o}.wavetable"], state.wt_scripts.get(o)), f_max, sr)

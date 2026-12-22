@@ -37,4 +37,5 @@ fx.drive_mix 1.0
 fx.delay_ms 375.0
 fx.delay_feedback 0.35
 fx.delay_mix 0.0
+voice.bend_range_st 2
 master.volume_db -6.0

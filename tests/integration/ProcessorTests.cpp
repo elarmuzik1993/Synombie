@@ -173,7 +173,7 @@ TEST_CASE ("host parameters are grouped by the id's group, in table order", "[en
     SynthProcessor p;
     const auto groups = p.getParameterTree().getSubgroups (false);
 
-    REQUIRE (groups.size() == 9);
+    REQUIRE (groups.size() == 10);
     CHECK (groups.getFirst()->getID() == "osc1");
     CHECK (groups.getLast()->getID() == "master");
     CHECK (p.getParameterTree().getParameters (true).getFirst()->getName (64) == "osc1.enabled");
@@ -412,4 +412,45 @@ TEST_CASE ("the allocation counter sees allocations", "[engine][realtime]")
         CHECK (allocations.count() == 0);
         CHECK (allocations.frees() == 1);
     }
+}
+
+TEST_CASE ("the pitch wheel and the sustain pedal reach the voices (ENG-10, ENG-11)", "[engine][bend][sustain]")
+{
+    const auto play = [] (std::vector<RenderSettings::MidiEvent> midi)
+    {
+        SynthProcessor p;
+        const auto set = p.getPatchBinding().edit (
+            [] (synombie::patch::Patch& patch)
+            {
+                return patch.setParams (std::vector<synombie::patch::ParamEdit> {
+                    { "osc1.wavetable", "sine" }, { "filter.enabled", false }, { "env1.release_ms", 5 } });
+            });
+        REQUIRE (set.ok());
+        RenderSettings settings;
+        settings.blockSizes = { 128 };
+        settings.midi = std::move (midi);
+        const auto result = renderOffline (p, silence (48000), settings);
+        CHECK (result.allocationsInProcessBlock == 0);
+        return result.output;
+    };
+    const auto crossings = [] (const juce::AudioBuffer<float>& x)
+    {
+        int count = 0;
+        for (int i = 24001; i < 48000; ++i)
+            count += x.getSample (0, i - 1) < 0.0f && x.getSample (0, i) >= 0.0f ? 1 : 0;
+        return count * 2; // half a second
+    };
+    const auto wheel = [] (int value) { return juce::MidiMessage::pitchWheel (1, value); };
+    const auto on = juce::MidiMessage::noteOn (1, 69, 1.0f), off = juce::MidiMessage::noteOff (1, 69);
+
+    CHECK (std::abs (crossings (play ({ { 0, on } })) - 440) <= 2);
+    CHECK (std::abs (crossings (play ({ { 0, on }, { 4800, wheel (16383) } })) - 494) <= 2); // two semitones up
+    CHECK (std::abs (crossings (play ({ { 0, on }, { 4800, wheel (0) } })) - 392) <= 2);
+    CHECK (std::abs (crossings (play ({ { 0, on }, { 4800, wheel (0) }, { 9600, wheel (8192) } })) - 440) <= 2);
+
+    const auto pedal = [] (int value) { return juce::MidiMessage::controllerEvent (1, 64, value); };
+    const auto level = [] (const juce::AudioBuffer<float>& x, int from) { return x.getMagnitude (0, from, 4800); };
+    const auto held = play ({ { 0, pedal (64) }, { 100, on }, { 4800, off }, { 24000, pedal (63) } });
+    CHECK (level (held, 16000) > 0.1f);
+    CHECK (level (held, 40000) < 1.0e-4f);
 }

@@ -137,12 +137,13 @@ A third is added here first, with its reason, if the engine ever needs one.
   rendered in prepared-size chunks, never by growing a buffer (tested from 1 to 4,096).
 - **R32. Sample-accurate MIDI.** The block is split at every event: note on and off, velocity,
   mod wheel (CC 1, a mod source, ENG-05), pitch bend (ENG-10), the sustain pedal (CC 64,
-  ENG-11), all notes off and all sound off. Pitch bend is a target smoothed like a knob (R13)
+  ENG-11), all notes off and all sound off. Pitch bend is a target smoothed like a knob (R13),
+  slower when it has far to go (under 0.01 semitone a sample),
   and applied per voice in `dsp`; a note-off under the pedal sets a flag in its voice, never an
   entry in a list, and the pedal lifting releases every flagged voice. All notes off and
   `reset()` clear the pedal too.
 - **R33. Fixed voice pool.** A note with every voice busy steals one (oldest released first, then
-  oldest held). The stolen voice fades out over 5 ms on its own slot while the new note fades in
+  oldest held by the pedal alone, then oldest held). The stolen voice fades out over 5 ms on its own slot while the new note fades in
   on a spare one, so the pool has twice `maxVoices` slots and a steal never cuts a voice
   (`dsp::VoicePool` does this, tested in `tests/unit/dsp/VoicePoolTests.cpp`). CPU is budgeted for
   the full pool (R35).

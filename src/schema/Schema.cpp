@@ -110,6 +110,8 @@ constexpr std::array table {
     varied (0.3, floating ("fx.delay_feedback", 0.35, 0, 0.95, {}, lin, "Delay feedback")),
     varied (0.3, floating ("fx.delay_mix", 0.0, 0, 1, {}, lin, "Delay dry/wet (0 = off)")),
 
+    integer  ("voice.bend_range_st", 2, 0, 24, "st", "Pitch bend range, up and down"),
+
     floating (ids::masterVolumeDb, -6.0, -60, 6, "dB", lin, "Master volume"),
 };
 // clang-format on
