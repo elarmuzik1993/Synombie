@@ -72,7 +72,7 @@ std::vector<PresetLibrary::Entry> PresetLibrary::list() const
     for (const auto& folder : root.findChildFiles (juce::File::findDirectories, false))
     {
         const auto preset = json::parse (read (folder.getChildFile (presetFile)), nullptr, false);
-        if (! preset.is_object() || preset.value ("format", json()) != patch::presetFormat)
+        if (! preset.is_object() || preset.value ("format", json()) != json (patch::presetFormat))
             continue;
 
         Entry entry { folder.getFileName().toStdString(), {}, folder };
