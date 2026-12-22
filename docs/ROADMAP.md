@@ -60,6 +60,8 @@ result here as a dated line.
   - [x] Drive and delay (ENG-06): the prototype's, once on the sum of the voices
         (`dsp::SignalPath`, which the plugin and the offline render share). The drive fades on and
         off over 5 ms; its routes take the newest note's sources and hand over in 5 ms
+  - [x] Pitch bend, its range `voice.bend_range_st`, and the sustain pedal (ENG-10, ENG-11), in the
+        prototype too
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         four instances in M3 (R98). The never-list check (R99)

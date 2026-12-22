@@ -15,6 +15,8 @@ struct Note
     double holdSeconds = 1.0;
     double tailSeconds = 0.6;
     double sampleRate = 44100.0;
+    double bend = 0.0;         // the pitch wheel all through, -1 to 1 (ENG-10)
+    double pedalSeconds = 0.0; // the sustain pedal is down until then (ENG-11); the tail follows
 };
 
 /** A rendered note: two channels of equal length. */

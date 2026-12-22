@@ -76,6 +76,7 @@ VoiceMapping::VoiceMapping()
     delayMs = indexFor ("fx.delay_ms");
     delayFeedback = indexFor ("fx.delay_feedback");
     delayMix = indexFor ("fx.delay_mix");
+    bendRange = indexFor ("voice.bend_range_st");
 
     const auto* spec = schema::find ("osc1.wavetable");
     for (std::size_t i = 0; i < tables.size(); ++i)
@@ -125,6 +126,7 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noex
     for (std::size_t i = 0; i < lfos.size(); ++i)
         s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 3))],
                       at (values, lfos[i].rate) };
+    s.bendRangeSemitones = at (values, bendRange);
     return s;
 }
 

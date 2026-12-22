@@ -109,6 +109,14 @@ void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
         voices.allNotesOff();
     else if (message.isControllerOfType (1))
         voices.setModWheel (static_cast<float> (message.getControllerValue()) / 127.0f);
+    else if (message.isSustainPedalOn() || message.isSustainPedalOff())
+        voices.setSustainPedal (message.isSustainPedalOn());
+    else if (message.isPitchWheel())
+    {
+        // 0 to 16383 around 8192: one step more below than above, so each side has its own scale.
+        const auto moved = message.getPitchWheelValue() - 8192;
+        voices.setPitchBend (moved / (moved < 0 ? 8192.0 : 8191.0));
+    }
 }
 
 void SynthProcessor::renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,

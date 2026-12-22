@@ -76,3 +76,22 @@ TEST_CASE ("an empty note renders nothing", "[render]")
     CHECK (out.left.empty());
     CHECK (out.right.empty());
 }
+
+TEST_CASE ("a note under the pedal sounds as one held until the pedal lifts (ENG-11)", "[render][sustain]")
+{
+    const synombie::patch::PatchState state;
+    synombie::render::Note held, pedal;
+    held.holdSeconds = 0.8;
+    pedal.holdSeconds = 0.2;
+    pedal.pedalSeconds = 0.8;
+    const auto a = synombie::render::renderNote (state, held), b = synombie::render::renderNote (state, pedal);
+    REQUIRE (a.left.size() == b.left.size());
+    float difference = 0.0f, loudest = 0.0f;
+    for (std::size_t i = 0; i < a.left.size(); ++i)
+    {
+        difference = std::max (difference, std::abs (a.left[i] - b.left[i]));
+        loudest = std::max (loudest, std::abs (a.left[i]));
+    }
+    CHECK (loudest > 0.05f);
+    CHECK (difference < 1.0e-4f); // the blocks fall differently, no more
+}

@@ -48,6 +48,7 @@ private:
     std::array<EnvelopeIndices, 2> envelopes {};
     std::array<LfoIndices, 2> lfos {};
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
+    std::size_t bendRange = 0;
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };
 

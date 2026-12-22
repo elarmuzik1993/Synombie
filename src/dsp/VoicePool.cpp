@@ -26,6 +26,7 @@ void VoicePool::reset() noexcept
         v.env2.reset();
         v.filter.reset();
         v.note = -1;
+        v.sustained = false;
         v.stolen = false;
         v.fade = 0.0f;
     }
@@ -33,6 +34,8 @@ void VoicePool::reset() noexcept
     seedState = 0x2545f491u;
     glidesSet = false;
     wheelTarget = 0.0;
+    bendTarget = 0.0;
+    pedalDown = false;
     drive = {};
     driveBlend.jump (0.0);
     driveFollowing = false;
@@ -64,12 +67,14 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
 
     if (chosen == nullptr && getNumActiveVoices() >= maxVoices)
     {
-        // Steal: the oldest released note, else the oldest held one. It fades out on its slot.
+        // Steal: the oldest releasing note, else the oldest only the pedal holds, else the oldest
+        // held one. It fades out on its slot.
+        const auto keenness = [] (const Voice& v) { return v.amp.isReleasing() ? 2 : v.sustained ? 1 : 0; };
         Voice* victim = nullptr;
-        for (const bool released : { true, false })
+        for (const int wanted : { 2, 1, 0 })
         {
             for (auto& v : voices)
-                if (counts (v) && v.amp.isReleasing() == released && (victim == nullptr || v.age < victim->age))
+                if (counts (v) && keenness (v) == wanted && (victim == nullptr || v.age < victim->age))
                     victim = &v;
             if (victim != nullptr)
                 break;
@@ -106,6 +111,7 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
         chosen->ownFilter = false;
     }
 
+    chosen->sustained = false; // held again, whatever the pedal does
     chosen->stolen = false;
     chosen->fade = 1.0f;
     chosen->note = midiNote;
@@ -121,15 +127,21 @@ void VoicePool::noteOff (int midiNote) noexcept
     for (auto& v : voices)
         if (counts (v) && v.note == midiNote)
         {
-            v.amp.noteOff();
-            v.env2.noteOff();
+            v.sustained = pedalDown;
+            if (! pedalDown)
+            {
+                v.amp.noteOff();
+                v.env2.noteOff();
+            }
         }
 }
 
 void VoicePool::allNotesOff() noexcept
 {
+    pedalDown = false;
     for (auto& v : voices)
     {
+        v.sustained = false;
         v.amp.noteOff();
         v.env2.noteOff();
     }
@@ -138,6 +150,25 @@ void VoicePool::allNotesOff() noexcept
 void VoicePool::setModWheel (float value) noexcept
 {
     wheelTarget = std::clamp (static_cast<double> (value), 0.0, 1.0);
+}
+
+void VoicePool::setPitchBend (double value) noexcept
+{
+    bendTarget = std::clamp (value, -1.0, 1.0);
+}
+
+void VoicePool::setSustainPedal (bool down) noexcept
+{
+    pedalDown = down;
+    if (down)
+        return;
+    for (auto& v : voices)
+        if (v.sustained)
+        {
+            v.sustained = false;
+            v.amp.noteOff();
+            v.env2.noteOff();
+        }
 }
 
 int VoicePool::getNumActiveVoices() const noexcept
@@ -174,6 +205,15 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
         for (std::size_t t = 0; t < numModTargets; ++t)
             send (amounts[s][t], targets.routes.amounts[s][t]);
     send (wheel, wheelTarget);
+
+    // Long bends take longer than a knob, so no sample steps further than maxBendStep.
+    const auto semitones = bendTarget * std::max (targets.bendRangeSemitones, 0.0);
+    if (glidesSet)
+        bend.aim (
+            semitones,
+            std::max (glideSamples, static_cast<int> (std::ceil (std::abs (semitones - bend.value) / maxBendStep))));
+    else
+        bend.jump (semitones);
     glidesSet = true;
 }
 
@@ -187,7 +227,7 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
         s.level = g[level].value;
         s.position = g[position].value;
         s.semitones = 0;
-        s.fineCents = g[tuneCents].value;
+        s.fineCents = g[tuneCents].value + 100.0 * bend.value;
         s.unisonDetuneCents = g[detuneCents].value;
         s.stereoSpread = g[spread].value;
         out.on[o] = g[on].value;
@@ -215,6 +255,7 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         for (auto& g : source)
             g.advance (n);
     wheel.advance (n);
+    bend.advance (n);
     readGlides (current.to, targets);
     filterControl.plan (current.filter, n);
 
@@ -386,6 +427,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
     if (! v.isActive())
     {
         v.note = -1;
+        v.sustained = false;
         v.stolen = false;
     }
 }
