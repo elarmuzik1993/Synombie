@@ -2,6 +2,7 @@
 
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/net/IMcpTools.h"
+#include "synombie/storage/PresetLibrary.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -17,10 +18,10 @@ namespace synombie::engine
 
 /** The tools the MCP server serves, for one processor (MCP-01, MCP-05): the prototype's get_patch,
     set_params, add_modulation, remove_modulation and render_and_analyze, with its arguments and
-    replies, get_sound_guide (SoundGuide.h), make_variations with apply_variation (SND-03), and
-    undo (MCP-07). An edit is one undo step, applied whole or refused with the reason; numbers out
-    of range are clamped and reported. The tool registry of M2 (`tools`, PRV-04) replaces this,
-    and with it the chat's instructions (MCP-02).
+    replies, get_sound_guide (SoundGuide.h), make_variations with apply_variation (SND-03), undo
+    (MCP-07), and save_preset, list_presets and load_preset (LIB-08). An edit is one undo step, applied whole or refused
+   with the reason; numbers out of range are clamped and reported. The tool registry of M2 (`tools`, PRV-04) replaces
+   this, and with it the chat's instructions (MCP-02).
 
     call() runs on the MCP worker: it checks the arguments' shape there, then edits the patch
     model on the message thread and waits for it; the binding sets the host parameters that
@@ -29,7 +30,9 @@ namespace synombie::engine
 class McpTools final : public net::IMcpTools
 {
 public:
-    explicit McpTools (PatchBinding& patchBinding);
+    explicit McpTools (
+        PatchBinding& patchBinding,
+        storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()));
     ~McpTools() override;
 
     std::string instructions() const override;
@@ -54,6 +57,9 @@ private:
     net::McpToolResult copyPatch (const std::shared_ptr<patch::PatchState>& into);
     net::McpToolResult makeVariations (const std::string& arguments);
     net::McpToolResult applyVariation (const std::string& arguments);
+    net::McpToolResult savePreset (const std::string& arguments);
+    net::McpToolResult listPresets() const;
+    net::McpToolResult loadPreset (const std::string& arguments);
 
     /** The last set make_variations returned, for apply_variation. */
     struct Variations
@@ -71,8 +77,9 @@ private:
     };
 
     PatchBinding& binding;
-    Variations variations;             // message thread
-    std::vector<AgentStep> agentSteps; // message thread; oldest first
+    const storage::PresetLibrary library; // read and written on the MCP worker, never the message thread
+    Variations variations;                // message thread
+    std::vector<AgentStep> agentSteps;    // message thread; oldest first
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (McpTools)

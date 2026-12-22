@@ -26,6 +26,7 @@ target_link_libraries(synombie_engine INTERFACE
     synombie::providers
     synombie::agent
     synombie::net
+    synombie::storage
     nlohmann_json::nlohmann_json
     juce::juce_audio_processors
     juce::juce_audio_basics)

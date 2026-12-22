@@ -56,6 +56,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/McpServerTests.cpp
     integration/ModulationTests.cpp
     integration/PatchBindingTests.cpp
+    integration/PresetLibraryTests.cpp
     integration/ProcessorTests.cpp
     integration/ProviderCallTests.cpp
     integration/SoundCheckTests.cpp
