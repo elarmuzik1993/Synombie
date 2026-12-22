@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-21_
+_Updated 2026-12-22_
 
 ## Now
 - Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
