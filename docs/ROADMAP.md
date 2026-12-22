@@ -84,6 +84,9 @@ result here as a dated line.
         meet the recipe's words. The chat gets them in M2
   - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
         the agent's own, newest first, and is refused once anything else has changed
+  - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library
+        folder, in the new `storage` module. History, audio previews, auto-tags and the prompt in
+        info.json (LIB-01 to LIB-03) wait for M2
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac

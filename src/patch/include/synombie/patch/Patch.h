@@ -85,6 +85,10 @@ public:
     /** Sets an oscillator's wavetable script and switches its wavetable to custom. */
     EditResult setWavetableScript (std::string_view osc, std::string script);
 
+    /** Puts a whole patch, a loaded preset, in place of this one: inside a transaction it is one
+        undo step like any other edit (LIB-08). */
+    void replace (PatchState state) { current = std::move (state); }
+
     /** Takes a value that moved outside the patch model (a knob, host automation), in
         ParamSpec's representation, snapped to the parameter. It records no undo step, and an
         open transaction keeps it on reject and leaves it out of its diff (PAT-06). Returns

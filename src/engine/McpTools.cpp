@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <optional>
@@ -266,6 +267,35 @@ net::McpToolResult applyVariation (PatchBinding& binding, const patch::PatchStat
                  .dump() };
 }
 
+constexpr const char* savePresetSchema = R"json({
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "1 to 64 characters, not used by another preset" },
+    "tags": { "type": "array", "items": { "type": "string" }, "maxItems": 8,
+              "description": "Words to find it by: bass, dark, moving" }
+  },
+  "required": [ "name" ]
+})json";
+
+constexpr const char* loadPresetSchema = R"json({
+  "type": "object",
+  "properties": { "name": { "type": "string", "description": "As list_presets shows it" } },
+  "required": [ "name" ]
+})json";
+
+/** The name among the arguments, trimmed; empty when it is missing, too long or has control characters. */
+std::string presetNameIn (const json& args)
+{
+    const auto it = args.is_object() ? args.find ("name") : args.end();
+    if (! args.is_object() || it == args.end() || ! it->is_string())
+        return {};
+    const auto name = juce::String::fromUTF8 (it->get<std::string>().c_str()).trim();
+    for (auto c = name.getCharPointer(); ! c.isEmpty(); ++c)
+        if (*c < 0x20 || *c == 0x7f)
+            return {};
+    return name.length() <= 64 ? name.toStdString() : std::string();
+}
+
 constexpr const char* setParamsSchema = R"({
   "type": "object",
   "properties": {
@@ -288,8 +318,9 @@ constexpr const char* setParamsSchema = R"({
 })";
 } // namespace
 
-McpTools::McpTools (PatchBinding& patchBinding)
-    : binding (patchBinding)
+McpTools::McpTools (PatchBinding& patchBinding, storage::PresetLibrary presets)
+    : binding (patchBinding),
+      library (std::move (presets))
 {
 }
 
@@ -325,40 +356,51 @@ std::string McpTools::instructions() const
 
 std::vector<net::McpTool> McpTools::list() const
 {
-    return { { "get_patch",
-               "Read the current patch: non-default parameter values, modulation routes and wavetable scripts.",
-               R"({"type":"object","properties":{}})" },
-             { "set_params",
-               "Set one or more parameters atomically. Use exact ids from the schema. Out-of-range numbers "
-               "are clamped and reported.",
-               setParamsSchema },
-             { "add_modulation",
-               "Route a modulation source to a modulatable parameter (or update the amount of an existing route).",
-               routeSchema (true) },
-             { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
-             { "get_sound_guide",
-               "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
-               "what words like warm, fat or squelchy mean on the knobs, and creative techniques for one move beyond "
-               "what was asked. Read it before building or changing a sound.",
-               R"({"type":"object","properties":{}})" },
-             { "render_and_analyze",
-               "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
-               "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
-               "result matches the request. The user hears nothing.",
-               renderSchema },
-             { "make_variations",
-               "Make 2 to 8 versions of the current patch, a few knobs of each nudged within musical ranges, and "
-               "measure each as render_and_analyze does. Use it to explore, or to offer the user a choice. The patch "
-               "does not change until apply_variation. Takes up to a few seconds.",
-               makeVariationsSchema },
-             { "apply_variation",
-               "Turn the patch into one of the versions make_variations returned last, as one undo step. Call it again "
-               "to hear another; variation 0 goes back to the sound they were made from.",
-               applyVariationSchema },
-             { "undo",
-               "Take back your own last edit, and call it again for the one before. It never undoes what the user did: "
-               "it is refused when the patch was changed after your edit.",
-               R"({"type":"object","properties":{}})" } };
+    return {
+        { "get_patch", "Read the current patch: non-default parameter values, modulation routes and wavetable scripts.",
+          R"({"type":"object","properties":{}})" },
+        { "set_params",
+          "Set one or more parameters atomically. Use exact ids from the schema. Out-of-range numbers "
+          "are clamped and reported.",
+          setParamsSchema },
+        { "add_modulation",
+          "Route a modulation source to a modulatable parameter (or update the amount of an existing route).",
+          routeSchema (true) },
+        { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
+        { "get_sound_guide",
+          "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
+          "what words like warm, fat or squelchy mean on the knobs, and creative techniques for one move beyond "
+          "what was asked. Read it before building or changing a sound.",
+          R"({"type":"object","properties":{}})" },
+        { "render_and_analyze",
+          "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
+          "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
+          "result matches the request. The user hears nothing.",
+          renderSchema },
+        { "make_variations",
+          "Make 2 to 8 versions of the current patch, a few knobs of each nudged within musical ranges, and "
+          "measure each as render_and_analyze does. Use it to explore, or to offer the user a choice. The patch "
+          "does not change until apply_variation. Takes up to a few seconds.",
+          makeVariationsSchema },
+        { "apply_variation",
+          "Turn the patch into one of the versions make_variations returned last, as one undo step. Call it again "
+          "to hear another; variation 0 goes back to the sound they were made from.",
+          applyVariationSchema },
+        { "save_preset",
+          "Save the current patch in the user's library, with a name, up to 8 tags and its measurements. Only when "
+          "the user asks for it. A name that is taken is refused: a preset is never replaced.",
+          savePresetSchema },
+        { "list_presets", "Name and tags of every preset in the user's library.",
+          R"({"type":"object","properties":{}})" },
+        { "load_preset",
+          "Load a saved preset by name, in place of the whole current patch, as one undo step. Returns the patch "
+          "as get_patch does.",
+          loadPresetSchema },
+        { "undo",
+          "Take back your own last edit, and call it again for the one before. It never undoes what the user did: "
+          "it is refused when the patch was changed after your edit.",
+          R"({"type":"object","properties":{}})" }
+    };
 }
 
 net::McpToolResult McpTools::editOnMessageThread (const Job& job)
@@ -487,6 +529,65 @@ net::McpToolResult McpTools::applyVariation (const std::string& arguments)
         });
 }
 
+net::McpToolResult McpTools::savePreset (const std::string& arguments)
+{
+    const auto args = json::parse (arguments, nullptr, false);
+    const auto name = presetNameIn (args);
+    if (name.empty())
+        return { true, "name must be a string of 1 to 64 characters, with no line breaks." };
+    const auto tags = args.value ("tags", json::array());
+    if (! tags.is_array() || tags.size() > 8
+        || ! std::all_of (tags.begin(), tags.end(), [] (const json& t) { return t.is_string(); }))
+        return { true, "tags must be a list of up to 8 strings." };
+
+    const auto state = std::make_shared<patch::PatchState>();
+    if (const auto copied = copyPatch (state); copied.isError)
+        return copied;
+
+    // On the worker from here, on the copy: the live patch keeps its name, so saving is no edit.
+    state->meta = { { "name", name }, { "tags", tags } };
+    const json info { { "created", juce::Time::getCurrentTime().toISO8601 (true).toStdString() },
+                      { "measurements", json::parse (renderAndAnalyze (*state, {})) } };
+    const auto saved = library.save (*state, info);
+    if (! saved.error.empty())
+        return { true, saved.error };
+    return { false, json { { "saved", name }, { "path", saved.folder.getFullPathName().toStdString() } }.dump() };
+}
+
+net::McpToolResult McpTools::listPresets() const
+{
+    auto presets = json::array();
+    for (const auto& entry : library.list())
+        presets.push_back ({ { "name", entry.name }, { "tags", entry.tags } });
+    return { false, json { { "presets", std::move (presets) } }.dump() };
+}
+
+net::McpToolResult McpTools::loadPreset (const std::string& arguments)
+{
+    const auto name = presetNameIn (json::parse (arguments, nullptr, false));
+    if (name.empty())
+        return { true, "name must be a string, as list_presets shows it." };
+
+    // Read and checked here on the worker; only the finished patch goes to the message thread.
+    const auto loaded = std::make_shared<const patch::LoadedPreset> (library.load (name));
+    if (! loaded->ok())
+        return { true, loaded->error };
+    return editOnMessageThread (
+        [loaded, name] (PatchBinding& b)
+        {
+            b.edit (
+                [&] (patch::Patch& p)
+                {
+                    p.begin ("Load " + name);
+                    p.replace (loaded->state);
+                    return p.commit();
+                });
+            auto patch = json::parse (getPatch (b).text);
+            patch["warnings"] = loaded->warnings;
+            return net::McpToolResult { false, patch.dump() };
+        });
+}
+
 net::McpToolResult McpTools::call (const std::string& name, const std::string& arguments)
 {
     // The arguments' shape is checked here; their values by the patch model, on the message thread.
@@ -509,6 +610,12 @@ net::McpToolResult McpTools::call (const std::string& name, const std::string& a
         return makeVariations (arguments);
     if (name == "apply_variation")
         return applyVariation (arguments);
+    if (name == "save_preset")
+        return savePreset (arguments);
+    if (name == "list_presets")
+        return listPresets();
+    if (name == "load_preset")
+        return loadPreset (arguments);
     if (name == "undo")
         return undo();
 

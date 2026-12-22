@@ -16,9 +16,8 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
    (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
    not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
-2. Agreed with the user (2026-12-22), one PR each, in this order: presets for agents, saved, listed
-   and loaded (LIB-08; needs the `storage` module); pitch bend and sustain (ENG-10, ENG-11),
-   prototype too; click-free fades (R15); a reverb in the MVP (new in the RDD): try `Reverb2` from
+2. Agreed with the user (2026-12-22), one PR each, in this order: pitch bend and sustain (ENG-10,
+   ENG-11), prototype too; click-free fades (R15); a reverb in the MVP (new in the RDD): try `Reverb2` from
    surge-synthesizer/sst-effects (GPL-3.0; SSE, so the M1 Mac needs `simde`), measure its CPU first.
 3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.

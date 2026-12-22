@@ -1,0 +1,148 @@
+#include "synombie/storage/PresetLibrary.h"
+
+#include "synombie/patch/CloseMatches.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace synombie::storage
+{
+
+namespace
+{
+using json = nlohmann::json;
+
+constexpr const char* presetFile = "preset.json";
+constexpr const char* infoFile = "info.json";
+constexpr juce::int64 largestPreset = 1 << 20; // a real one is a few kB
+
+juce::String toJuce (std::string_view text)
+{
+    return juce::String::fromUTF8 (text.data(), static_cast<int> (text.size()));
+}
+
+/** A folder name for a preset name on every platform: it cannot leave the library, hide, or be a
+    device name on Windows. The preset keeps its own name in its file. */
+juce::String folderNameFor (std::string_view name)
+{
+    auto folder = juce::File::createLegalFileName (toJuce (name)).trim().trimCharactersAtStart (".");
+    folder = folder.trimCharactersAtEnd (". ").trim();
+    static const juce::StringArray devices { "CON",  "PRN",  "AUX",  "NUL",  "COM1", "COM2", "COM3", "COM4",
+                                             "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3",
+                                             "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
+    if (folder.isEmpty() || devices.contains (folder.upToFirstOccurrenceOf (".", false, false).trim(), true))
+        folder = "Preset " + folder;
+    return folder.trim();
+}
+
+std::string read (const juce::File& file)
+{
+    return file.existsAsFile() && file.getSize() <= largestPreset ? file.loadFileAsString().toStdString()
+                                                                  : std::string();
+}
+
+patch::LoadedPreset refuse (std::string why)
+{
+    patch::LoadedPreset result;
+    result.error = std::move (why);
+    return result;
+}
+} // namespace
+
+PresetLibrary::PresetLibrary (juce::File libraryFolder)
+    : root (std::move (libraryFolder))
+{
+}
+
+juce::File PresetLibrary::defaultFolder()
+{
+#if JUCE_MAC
+    const auto parent = juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+#elif JUCE_WINDOWS
+    const auto parent = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+#else
+    const auto parent = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+#endif
+    return parent.getChildFile ("SYNOMBIE").getChildFile ("Library");
+}
+
+std::vector<PresetLibrary::Entry> PresetLibrary::list() const
+{
+    std::vector<Entry> entries;
+    for (const auto& folder : root.findChildFiles (juce::File::findDirectories, false))
+    {
+        const auto preset = json::parse (read (folder.getChildFile (presetFile)), nullptr, false);
+        if (! preset.is_object() || preset.value ("format", json()) != patch::presetFormat)
+            continue;
+
+        Entry entry { folder.getFileName().toStdString(), {}, folder };
+        if (const auto meta = preset.value ("meta", json()); meta.is_object())
+        {
+            if (const auto name = meta.value ("name", json()); name.is_string() && ! name.get<std::string>().empty())
+                entry.name = name.get<std::string>();
+            for (const auto& tag : meta.value ("tags", json::array()))
+                if (tag.is_string())
+                    entry.tags.push_back (tag.get<std::string>());
+        }
+        entries.push_back (std::move (entry));
+    }
+    std::sort (entries.begin(), entries.end(),
+               [] (const Entry& a, const Entry& b)
+               {
+                   const auto order = toJuce (a.name).compareNatural (toJuce (b.name));
+                   return order != 0 ? order < 0 : a.folder < b.folder;
+               });
+    return entries;
+}
+
+PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const json& info) const
+{
+    const auto name = state.meta.value ("name", std::string());
+    const auto saved = list();
+    if (std::any_of (saved.begin(), saved.end(),
+                     [&] (const Entry& e) { return toJuce (e.name).equalsIgnoreCase (toJuce (name)); }))
+        return { {},
+                 "There is a preset named '" + name + "' already, and saving never replaces one. Pick another name." };
+
+    // Two names can come to one folder name ("A/B" and "AB"): the second gets a number.
+    const auto folder = root.getChildFile (folderNameFor (name)).getNonexistentSibling();
+    if (const auto made = folder.createDirectory(); made.failed())
+        return { {}, "The library folder cannot be written: " + made.getErrorMessage().toStdString() };
+
+    // preset.json last: until it is there, list() does not see a half-written preset.
+    if (folder.getChildFile (infoFile).replaceWithText (toJuce (info.dump (1)), false, false, "\n")
+        && folder.getChildFile (presetFile).replaceWithText (toJuce (patch::toPresetJson (state)), false, false, "\n"))
+        return { folder, {} };
+
+    folder.deleteRecursively(); // made above, so there is nothing else in it
+    return { {}, "The preset could not be written to " + folder.getFullPathName().toStdString() };
+}
+
+patch::LoadedPreset PresetLibrary::load (std::string_view name) const
+{
+    const auto entries = list();
+    if (entries.empty())
+        return refuse ("There are no saved presets yet.");
+
+    auto found = std::find_if (entries.begin(), entries.end(), [&] (const Entry& e) { return e.name == name; });
+    if (found == entries.end())
+        found = std::find_if (entries.begin(), entries.end(),
+                              [&] (const Entry& e) { return toJuce (e.name).equalsIgnoreCase (toJuce (name)); });
+    if (found != entries.end())
+        return patch::fromPresetJson (read (found->folder.getChildFile (presetFile)));
+
+    const std::vector<std::string_view> names = [&]
+    {
+        std::vector<std::string_view> all;
+        for (const auto& e : entries)
+            all.push_back (e.name);
+        return all;
+    }();
+    std::string error = "No preset named '" + std::string (name) + "'.";
+    const auto close = patch::closeMatches (name, names, 3, 0.4);
+    for (std::size_t i = 0; i < close.size(); ++i)
+        error += (i == 0 ? " Did you mean '" : ", '") + close[i] + "'";
+    return refuse (error + (close.empty() ? " See list_presets." : "?"));
+}
+
+} // namespace synombie::storage
