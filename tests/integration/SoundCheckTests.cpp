@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <limits>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -163,6 +164,74 @@ TEST_CASE ("the live sound is the same while the ears work, with no allocation (
             difference = std::max (
                 difference, std::abs (alone.output.getSample (channel, i) - together.output.getSample (channel, i)));
     CHECK (difference <= 0.0f);
+}
+
+TEST_CASE ("the guide's word targets are reachable: every recipe meets the words it promises (SND-01)",
+           "[mcp][ears][engine][guide]")
+{
+    const auto guide = json::parse (engine::soundGuide());
+    const auto& targets = guide["targets"];
+    REQUIRE (targets.size() >= 12);
+
+    // Every target names a measure render_and_analyze returns, as a range [low, high] with null
+    // for no bound, and its word has knob hints in the words section.
+    const auto measured = check (patchWith ({}));
+    std::string wordKeys;
+    for (const auto& [key, hint] : guide["words"].items())
+        wordKeys += key + ", ";
+    for (const auto& [word, ranges] : targets.items())
+    {
+        INFO (word);
+        CHECK_THAT (wordKeys, ContainsSubstring (word + ","));
+        for (const auto& [field, range] : ranges.items())
+        {
+            INFO (field);
+            CHECK (measured.contains (field));
+            REQUIRE (range.size() == 2);
+            CHECK ((range[0].is_number() || range[1].is_number()));
+            if (range[0].is_number() && range[1].is_number())
+                CHECK (range[0].get<double>() < range[1].get<double>());
+        }
+    }
+
+    std::set<std::string> promised;
+    for (const auto& recipe : guide["recipes"])
+    {
+        INFO (recipe["name"].get<std::string>());
+        patch::Patch p;
+        std::vector<patch::ParamEdit> edits;
+        for (const auto& [id, value] : recipe["knobs"].items())
+            edits.push_back ({ id, value });
+        REQUIRE (p.setParams (edits).ok());
+        for (const auto& r : recipe["routes"])
+            REQUIRE (p.addModulation (r[0].get<std::string>(), r[1].get<std::string>(), r[2]).ok());
+
+        const auto m = check (p.state(), recipe["check"]["hold_s"], recipe["check"]["note"]);
+        INFO (m.dump());
+        CHECK_FALSE (recipe["is"].empty());
+        for (const auto& word : recipe["is"])
+        {
+            INFO (word.get<std::string>());
+            promised.insert (word);
+            REQUIRE (targets.contains (word));
+            for (const auto& [field, range] : targets[word].items())
+            {
+                INFO (field);
+                REQUIRE (m[field].is_number());
+                if (range[0].is_number())
+                    CHECK (m[field].get<double>() >= range[0].get<double>());
+                if (range[1].is_number())
+                    CHECK (m[field].get<double>() <= range[1].get<double>());
+            }
+        }
+    }
+
+    // No target is left unproven: some recipe reaches each one.
+    for (const auto& [word, ranges] : targets.items())
+    {
+        INFO (word);
+        CHECK (promised.contains (word));
+    }
 }
 
 TEST_CASE ("the guide's recipes measure as their names promise", "[mcp][ears][engine][guide]")
