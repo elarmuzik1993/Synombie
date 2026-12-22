@@ -46,7 +46,8 @@ struct VoiceSettings
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
     stolen voice out over 5 ms on its own slot while the new note starts on a spare one (R33).
     Continuous settings glide to their targets over 20 ms, per sample, whatever the block size
-    (R13); a voice whose output turns non-finite is silenced (R36). Unison start phases come from
+    (R13), and a new table or unison count fades in over 5 ms (R15, R25); one that arrives during a
+    fade waits for its end. A voice whose output turns non-finite is silenced (R36). Unison start phases come from
     a generator seeded in prepare() and reset() (R37). */
 class VoicePool
 {
@@ -152,6 +153,7 @@ private:
             double wheel = 0.0;
         };
         End from {}, to {};
+        std::array<WavetableOscillator::Fade, numOscillators> shapes {};
         FilterControl::Plan filter {};
         std::array<double, 2> lfoCycles {};
         Adsr::Coefficients amp {}, env2 {};
@@ -164,17 +166,24 @@ private:
     void aimGlides (const VoiceSettings& targets) noexcept;
     void readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept;
     void nextChunk (const VoiceSettings& targets, int numSamples) noexcept;
+    [[nodiscard]] WavetableOscillator::Fade nextShapes (std::size_t oscillator, const VoiceSettings& targets,
+                                                        int numSamples) noexcept;
     [[nodiscard]] const Voice* newestVoice() const noexcept;
     void followDrive (const Voice* newest, int numSamples) noexcept;
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
                                                const Chunk::End& at) noexcept;
     void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
-    void renderOscillators (Voice& v, const VoiceSettings& targets, const ModOffsets& from, const ModOffsets& to,
-                            float* left, float* right) noexcept;
+    void renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
     void filterVoice (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
 
     std::array<Voice, poolSize> voices {};
     std::array<std::array<LinearGlide, numGlides>, numOscillators> glides {};
+    struct ShapeFade
+    {
+        WavetableOscillator::Shape from {}, to {};
+        int remaining = 0; // samples left; 0 when `to` plays alone
+    };
+    std::array<ShapeFade, numOscillators> shapes {};                              // R15, R25
     std::array<LinearGlide, 2> lfoOctaves {};                                     // log2 of the rates
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};

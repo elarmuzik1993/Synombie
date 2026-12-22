@@ -198,6 +198,8 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
                                            t.enabled ? 1.0 : 0.0 };
         for (std::size_t i = 0; i < numGlides; ++i)
             send (glides[o][i], values[i]);
+        if (! glidesSet)
+            shapes[o] = { {}, { t.table, t.settings.unisonVoices }, 0 };
     }
     for (std::size_t i = 0; i < lfoOctaves.size(); ++i)
         send (lfoOctaves[i], std::log2 (std::max (targets.lfos[i].rateHz, 1.0e-3)));
@@ -223,7 +225,7 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
     {
         const auto& g = glides[o];
         auto& s = out.oscillators[o];
-        s = targets.oscillators[o].settings; // the unison count steps
+        s = targets.oscillators[o].settings;
         s.level = g[level].value;
         s.position = g[position].value;
         s.semitones = 0;
@@ -238,10 +240,30 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
     out.wheel = wheel.value;
 }
 
+WavetableOscillator::Fade VoicePool::nextShapes (std::size_t o, const VoiceSettings& targets, int n) noexcept
+{
+    auto& s = shapes[o];
+    const auto& t = targets.oscillators[o];
+    const WavetableOscillator::Shape wanted { t.table, t.settings.unisonVoices };
+    const auto length = std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds)));
+    if (s.remaining == 0 && s.to != wanted)
+        s = { s.to, wanted, length };
+    if (s.remaining == 0)
+        return { s.to, s.to };
+
+    const auto progress = [&] { return 1.0 - static_cast<double> (s.remaining) / length; };
+    WavetableOscillator::Fade fade { s.from, s.to, progress() };
+    s.remaining = std::max (0, s.remaining - n);
+    fade.end = progress();
+    return fade;
+}
+
 void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
 {
     current.numSamples = n;
     readGlides (current.from, targets);
+    for (std::size_t o = 0; o < numOscillators; ++o)
+        current.shapes[o] = nextShapes (o, targets, n);
     for (auto& oscillator : glides)
         for (auto& g : oscillator)
             g.advance (n);
@@ -337,8 +359,8 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
     }
 }
 
-void VoicePool::renderOscillators (Voice& v, const VoiceSettings& targets, const ModOffsets& from, const ModOffsets& to,
-                                   float* left, float* right) noexcept
+void VoicePool::renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left,
+                                   float* right) noexcept
 {
     static constexpr std::array<ModTarget, 2> positions { ModTarget::osc1Position, ModTarget::osc2Position };
     static constexpr std::array<ModTarget, 2> levels { ModTarget::osc1Level, ModTarget::osc2Level };
@@ -355,7 +377,7 @@ void VoicePool::renderOscillators (Voice& v, const VoiceSettings& targets, const
         const auto a = modulated (current.from, from);
         const auto b = modulated (current.to, to);
         if (a.level > 0.0 || b.level > 0.0)
-            v.oscillators[o].process (targets.oscillators[o].table, a, b, left, right, current.numSamples);
+            v.oscillators[o].process (current.shapes[o], a, b, left, right, current.numSamples);
     }
 }
 
@@ -393,7 +415,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
     v.fresh = false;
 
     std::array<float, maxChunk> l {}, r {};
-    renderOscillators (v, targets, from, to, l.data(), r.data()); // the prototype's order: oscillators, filter, amp
+    renderOscillators (v, from, to, l.data(), r.data()); // the prototype's order: oscillators, filter, amp
     filterVoice (v, from, to, l.data(), r.data());
 
     float sum = 0.0f;

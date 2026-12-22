@@ -16,8 +16,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
    (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
    not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
-2. Agreed with the user (2026-12-22), one PR each, in this order: click-free fades (R15); a reverb
-   in the MVP (new in the RDD): try `Reverb2` from surge-synthesizer/sst-effects (GPL-3.0; SSE, so
+2. Agreed with the user (2026-12-22), one PR each, in this order: a reverb in the MVP (new in the RDD): try `Reverb2` from surge-synthesizer/sst-effects (GPL-3.0; SSE, so
    the M1 Mac needs `simde`), measure its CPU first.
 3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
@@ -34,7 +33,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - `verify.sh` on Windows: the reference step finds only the Store `python3` stub; run
   `python -m pytest` from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there.
 - Wavetable copies go by octave: a note can lose up to half the prototype's harmonics (ENG-08).
-- Not yet click-free: unison count (R15), wavetable change (R25); envelope times step per block.
+- Envelope times step per block (their level never jumps).
 - CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 6 to 9% of a core on Windows, budget
   10%, on a quiet machine (a busy one fails the test). Profile on the M1 Mac. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.

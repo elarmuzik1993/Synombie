@@ -446,3 +446,64 @@ TEST_CASE ("the pedal holds notes that are let go until it lifts (ENG-11)", "[ds
         CHECK (voices.getNumActiveVoices() == VoicePool::maxVoices); // nothing sustained was left to release
     }
 }
+
+namespace
+{
+float largestStep (const std::vector<float>& x)
+{
+    float step = 0.0f;
+    for (std::size_t i = 1; i < x.size(); ++i)
+        step = std::max (step, std::abs (x[i] - x[i - 1]));
+    return step;
+}
+
+/** A sine upside down: swapped for sineTable() at once, it would jump by up to twice its peak. */
+const Wavetable& flippedTable()
+{
+    static const Wavetable table = []
+    {
+        std::vector<float> x (Wavetable::frameSize);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] = -static_cast<float> (
+                std::sin (2.0 * std::numbers::pi * static_cast<double> (i) / Wavetable::frameSize));
+        return Wavetable (x, 1);
+    }();
+    return table;
+}
+} // namespace
+
+TEST_CASE ("a new unison count or table fades in, whenever it comes (R15, R25)", "[dsp][voices][fade]")
+{
+    // Changes at many moments, some during a fade; blocks of 1 sample up to more than a chunk.
+    for (const int block : { 1, 32, 100 })
+    {
+        INFO ("blocks of " << block);
+        VoicePool voices;
+        voices.prepare (sampleRate);
+        auto s = plainSine();
+        s.oscillators[0].settings.unisonDetuneCents = 30.0;
+        voices.noteOn (57, 1.0f); // 220 Hz: at the peak of 16 voices in step a sample moves 0.17
+        render (voices, s, 4800);
+
+        std::vector<float> all;
+        const int counts[] { 1, 7, 2, 16, 3, 1, 16, 5 };
+        for (int change = 0; change < 40; ++change)
+        {
+            s.oscillators[0].settings.unisonVoices = counts[change % 8];
+            s.oscillators[0].table = change % 3 == 0 ? &flippedTable() : &sineTable();
+            for (int done = 0; done < 97 + 23 * change; done += block)
+            {
+                const auto part = render (voices, s, block);
+                all.insert (all.end(), part.left.begin(), part.left.end());
+            }
+        }
+        CHECK (peak (all) > 1.0f);
+        CHECK (largestStep (all) < 0.19f);
+
+        // It ends up where a pool that never switched is: the same count, table and level.
+        s.oscillators[0].settings.unisonVoices = 1;
+        s.oscillators[0].table = &sineTable();
+        render (voices, s, 2400);
+        CHECK_THAT (peak (render (voices, s, 4800).left), WithinAbs (1.0, 0.01));
+    }
+}

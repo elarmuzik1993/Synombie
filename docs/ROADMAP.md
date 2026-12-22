@@ -62,6 +62,7 @@ result here as a dated line.
         off over 5 ms; its routes take the newest note's sources and hand over in 5 ms
   - [x] Pitch bend, its range `voice.bend_range_st`, and the sustain pedal (ENG-10, ENG-11), in the
         prototype too
+  - [x] A new unison count or wavetable fades in over 5 ms (R15, and R25 for the built-in tables)
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         four instances in M3 (R98). The never-list check (R99)
