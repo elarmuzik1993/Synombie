@@ -31,6 +31,7 @@ add_executable(synombie_unit_tests
     unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
+    unit/providers/ToolCallTests.cpp
     unit/agent/PromptCallTests.cpp)
 target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
 target_link_libraries(synombie_unit_tests PRIVATE

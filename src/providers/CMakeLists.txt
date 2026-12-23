@@ -3,7 +3,8 @@
 add_library(synombie_providers STATIC
     AnthropicMessages.cpp
     OpenAiChat.cpp
-    Preset.cpp)
+    Preset.cpp
+    WireJson.cpp)
 add_library(synombie::providers ALIAS synombie_providers)
 
 target_include_directories(synombie_providers PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

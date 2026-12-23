@@ -3,7 +3,7 @@
 _Updated 2026-12-23_
 
 ## Now
-- Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
+- Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 begun).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and the reverb (ENG-15) play, and every knob is heard
   (env2 and the LFOs through a mod route). No stepped parameter clicks (R15). Ten presets measure
   within 10% of the prototype (ENG-08), and open bright sounds are no longer too dark.
@@ -22,7 +22,9 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 3. On the Windows PC: build, install, and measure CPU with the reverb (see Known issues).
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-5. M2 (`docs/ROADMAP.md`), the `tools` module first: chat and MCP share it. Scripted wavetables go through
+5. M2 (`docs/ROADMAP.md`): `providers` carries tool calls both ways. The `tools` module next: chat and
+   MCP share it, and `engine::McpTools` moves into it. Then the agent loop (CHT-02), which must clear
+   `ChatMessage::wire` wherever it trims the history. Scripted wavetables go through
    `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions

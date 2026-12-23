@@ -82,6 +82,10 @@ result here as a dated line.
   - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
         with known answers and against the prototype; served over MCP as render_and_analyze, with the
         ears-while-playing test (R97)
+  - [x] Tool calls in both adapters (PRV-01, PRV-03 to PRV-05): tools offered at full or basic schema,
+        calls parsed, results and signed reasoning (Claude, Gemini, OpenRouter) sent back, printed calls
+        recovered. Fixtures are hand-written until live replies are recorded; the `tools` registry and
+        the agent loop (CHT-02) come next
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
         `engine::McpTools` until M2's `tools` module takes them over

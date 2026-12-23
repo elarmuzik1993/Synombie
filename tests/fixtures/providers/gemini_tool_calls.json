@@ -1,0 +1,33 @@
+{
+  "id": "gemini-fixture",
+  "object": "chat.completion",
+  "model": "gemini-fixture",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "tool_calls": [
+          {
+            "id": "function-call-1",
+            "type": "function",
+            "function": {
+              "name": "set_params",
+              "arguments": "{\"changes\":[{\"id\":\"filter.cutoff_hz\",\"value\":900}]}"
+            },
+            "extra_content": { "google": { "thought_signature": "signed-by-gemini" } }
+          },
+          {
+            "id": "function-call-2",
+            "type": "function",
+            "function": { "name": "get_patch", "arguments": "" }
+          }
+        ]
+      }
+    }
+  ],
+  "usage": { "prompt_tokens": 1450, "completion_tokens": 40, "total_tokens": 1490 }
+}
