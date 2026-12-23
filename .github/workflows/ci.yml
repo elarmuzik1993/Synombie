@@ -97,7 +97,8 @@ jobs:
       # ctest shows a passing test's output only in its log; these figures are worth comparing.
       - name: Timing figures
         if: success() || failure()
-        run: grep -aE '^(cpu|stress): ' build/release/Testing/Temporary/LastTest.log || true
+        run: |
+          grep -aE '^(cpu|stress): ' build/release/Testing/Temporary/LastTest.log || true
 
       - name: pluginval (VST3)
         run: bash scripts/pluginval.sh "$PLUGIN_VST3"
