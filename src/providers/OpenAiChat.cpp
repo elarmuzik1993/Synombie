@@ -221,6 +221,7 @@ ChatReply parseResponse (std::string_view body, std::span<const ToolDefinition> 
 
     if (reply.toolCalls.empty() && reply.text.empty())
     {
+        reply.saidNothing = wire::text (choice, "finish_reason") == "stop";
         reply.error =
             cutOff ? "The model ran out of room before it answered." : "The provider's reply has no message text.";
         return reply;

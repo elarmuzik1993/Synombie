@@ -23,8 +23,10 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` and
    `openai_*.json` fixtures.
-5. M2 (`docs/ROADMAP.md`): the `tools` module and tool calls in both adapters are in. Next, the agent
-   loop (CHT-02, CHT-04), then the chat panel. Scripted wavetables go through
+5. M2 (`docs/ROADMAP.md`): tools, adapters and the agent loop (`agent::ChatSession`) are in. Next, its
+   worker in `engine`: `IToolHost` and `IClock` there, replacing `ProviderCall`. An MCP edit during a
+   chat turn would close the turn's transaction (`asOneStep` in `McpTools.cpp`): settle that there.
+   Then the chat panel, and `ITurnLog` in `storage` (EVL-01). Scripted wavetables go through
    `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions

@@ -124,12 +124,12 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 2. Build a request: system prompt, session history, the new prompt, tool definitions.
 3. Send it non-streaming (PRV-03) with a 60 s request timeout; local presets (Ollama, LM Studio) allow 180 s, because their first call after an idle spell loads the model.
 4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
-5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Cancel stops at the next step boundary.
+5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Calls past the 24th are answered with an error asking the model to sum up; if it asks for more tools after that, the turn stops. Time is checked before each request, so the last one may run past 120 s, up to its own timeout. Cancel ends a request in progress and stops before the next request or tool. A turn that fails (CHT-05) puts the patch back and is not remembered.
 6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). The result goes to History either way (LIB-01).
 
 **Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`juce::PropertiesFile`, owned by `storage`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card and gives their space to the knob page; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
 
-Session history keeps prompts, final replies and diffs, but drops raw tool results older than the last turn, to keep tokens under NFR-05.
+Session history keeps prompts, final replies and diffs, never tool results, and forgets its oldest turns past about 3,000 tokens, to keep tokens under NFR-05. Each prompt is sent with what the last turn changed and whether the user accepted it, so the model knows which sound it is working on.
 
 **Adapters** are pure functions: build\_request(system, messages, tools) and parse\_response(json). No network code inside, so they are tested with recorded fixtures (PRV-01).
 

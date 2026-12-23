@@ -53,7 +53,8 @@ struct ChatReply
     bool ok = false;
     std::string text; // may be empty when there are tool calls
     std::string error;
-    int inputTokens = 0; // from the provider's usage field, when it sends one (EVL-01); cached ones included
+    bool saidNothing = false; // not ok only because the model finished without a word or a call
+    int inputTokens = 0;      // from the provider's usage field, when it sends one (EVL-01); cached ones included
     int outputTokens = 0;
     std::vector<ToolCall> toolCalls; // only calls that arrived whole: safe to run
 

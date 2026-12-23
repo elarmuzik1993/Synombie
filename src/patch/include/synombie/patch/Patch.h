@@ -59,6 +59,9 @@ public:
     /** Closes the transaction and restores the patch it began with. */
     void reject();
 
+    /** What the open transaction has changed so far; empty when none is open. It stays open. */
+    std::vector<Change> pending() const;
+
     bool inTransaction() const noexcept { return open.has_value(); }
 
     /** Steps back or forward one transaction; the step's label, or nothing when there is none. */
