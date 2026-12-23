@@ -157,7 +157,16 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
     const std::vector<patch::ParamEdit> audible { { "osc1.enabled", true },    { "osc1.level", 0.8 },
                                                   { "filter.enabled", false }, { "env1.attack_ms", 5 },
                                                   { "env1.sustain", 1 },       { "master.volume_db", 0 } };
-    REQUIRE (binding.edit ([&] (patch::Patch& model) { return model.setParams (audible); }).ok());
+    REQUIRE (binding
+                 .edit (
+                     [&] (patch::Patch& model)
+                     {
+                         // Velocity or an envelope routed to the level could still turn the note down to nothing.
+                         for (const auto source : schema::modSources())
+                             (void) model.removeModulation (source, "osc1.level");
+                         return model.setParams (audible);
+                     })
+                 .ok());
 
     engine::SynthProcessor fresh;
     for (int i = 0; i < p.getParameters().size(); ++i)
