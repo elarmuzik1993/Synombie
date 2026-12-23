@@ -22,7 +22,8 @@ std::vector<float> builtinFrames (std::string_view name);
     one shape throughout, as is `custom` until it has a script. */
 bool builtinMorphs (std::string_view name) noexcept;
 
-/** The built-in table with its band-limited copies, ready to hand over (R20). */
+/** The built-in table with its band-limited copies, ready to hand over (R20). One that does not morph
+    keeps a single frame. */
 std::unique_ptr<const dsp::Wavetable> builtinWavetable (std::string_view name);
 
 } // namespace synombie::render

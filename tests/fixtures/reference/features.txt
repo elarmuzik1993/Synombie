@@ -1,0 +1,140 @@
+Sub;peak_dbfs;-6.7
+Sub;rms_db;-18.7
+Sub;centroid_hz;67
+Sub;rolloff85_hz;86
+Sub;noisiness;0
+Sub;attack_ms;0
+Sub;release_ms;167
+Sub;release_truncated;0
+Sub;stereo_width;0
+Sub;brightness_movement;0.023
+Sub;level_movement;0.534
+Sub;movement_rate_hz;1.3
+Sub;pitch_hz;66
+Sub;clipping;0
+Reese;peak_dbfs;-6
+Reese;rms_db;-9.1
+Reese;centroid_hz;443
+Reese;rolloff85_hz;775
+Reese;noisiness;0
+Reese;attack_ms;251
+Reese;release_ms;100
+Reese;release_truncated;0
+Reese;stereo_width;0.435
+Reese;brightness_movement;0.275
+Reese;level_movement;0.117
+Reese;movement_rate_hz;0.36
+Reese;pitch_hz;65.3
+Reese;clipping;0
+Wobble;peak_dbfs;1.2
+Wobble;rms_db;-7.1
+Wobble;centroid_hz;1066
+Wobble;rolloff85_hz;1852
+Wobble;noisiness;0
+Wobble;attack_ms;1383
+Wobble;release_ms;65
+Wobble;release_truncated;0
+Wobble;stereo_width;0.431
+Wobble;brightness_movement;0.634
+Wobble;level_movement;0.24
+Wobble;movement_rate_hz;4.67
+Wobble;pitch_hz;none
+Wobble;clipping;1
+Acid;peak_dbfs;-6
+Acid;rms_db;-6.8
+Acid;centroid_hz;962
+Acid;rolloff85_hz;1830
+Acid;noisiness;0
+Acid;attack_ms;1
+Acid;release_ms;50
+Acid;release_truncated;0
+Acid;stereo_width;0
+Acid;brightness_movement;0.601
+Acid;level_movement;0.239
+Acid;movement_rate_hz;1.6
+Acid;pitch_hz;86.5
+Acid;clipping;0
+Pad in a room;peak_dbfs;-12.4
+Pad in a room;rms_db;-24.1
+Pad in a room;centroid_hz;461
+Pad in a room;rolloff85_hz;797
+Pad in a room;noisiness;0
+Pad in a room;attack_ms;979
+Pad in a room;release_ms;1013
+Pad in a room;release_truncated;0
+Pad in a room;stereo_width;0.468
+Pad in a room;brightness_movement;0.083
+Pad in a room;level_movement;0.253
+Pad in a room;movement_rate_hz;0.21
+Pad in a room;pitch_hz;131
+Pad in a room;clipping;0
+Open saw;peak_dbfs;-12.2
+Open saw;rms_db;-20.2
+Open saw;centroid_hz;4131
+Open saw;rolloff85_hz;9647
+Open saw;noisiness;0
+Open saw;attack_ms;4
+Open saw;release_ms;131
+Open saw;release_truncated;0
+Open saw;stereo_width;0
+Open saw;brightness_movement;0
+Open saw;level_movement;0.001
+Open saw;movement_rate_hz;none
+Open saw;pitch_hz;311.1
+Open saw;clipping;0
+Supersaw;peak_dbfs;-4.1
+Supersaw;rms_db;-19.1
+Supersaw;centroid_hz;5194
+Supersaw;rolloff85_hz;8742
+Supersaw;noisiness;0
+Supersaw;attack_ms;67
+Supersaw;release_ms;998
+Supersaw;release_truncated;1
+Supersaw;stereo_width;0.539
+Supersaw;brightness_movement;0.054
+Supersaw;level_movement;0.078
+Supersaw;movement_rate_hz;11.44
+Supersaw;pitch_hz;524.3
+Supersaw;clipping;0
+Pluck;peak_dbfs;-5.7
+Pluck;rms_db;-30.4
+Pluck;centroid_hz;974
+Pluck;rolloff85_hz;1572
+Pluck;noisiness;0
+Pluck;attack_ms;20
+Pluck;release_ms;137
+Pluck;release_truncated;0
+Pluck;stereo_width;0.281
+Pluck;brightness_movement;0.084
+Pluck;level_movement;0.908
+Pluck;movement_rate_hz;1.22
+Pluck;pitch_hz;196.1
+Pluck;clipping;0
+Vowel;peak_dbfs;-20
+Vowel;rms_db;-30.1
+Vowel;centroid_hz;619
+Vowel;rolloff85_hz;797
+Vowel;noisiness;0
+Vowel;attack_ms;55
+Vowel;release_ms;133
+Vowel;release_truncated;0
+Vowel;stereo_width;0
+Vowel;brightness_movement;0.229
+Vowel;level_movement;0.429
+Vowel;movement_rate_hz;1.96
+Vowel;pitch_hz;131.5
+Vowel;clipping;0
+Gated bell;peak_dbfs;-10.7
+Gated bell;rms_db;-21.8
+Gated bell;centroid_hz;3861
+Gated bell;rolloff85_hz;9388
+Gated bell;noisiness;0
+Gated bell;attack_ms;4
+Gated bell;release_ms;933
+Gated bell;release_truncated;0
+Gated bell;stereo_width;0
+Gated bell;brightness_movement;0.246
+Gated bell;level_movement;0.274
+Gated bell;movement_rate_hz;4
+Gated bell;pitch_hz;391.5
+Gated bell;clipping;0

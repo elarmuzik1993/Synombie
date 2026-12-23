@@ -81,7 +81,7 @@ A structure is patch state larger than one number. SYNOMBIE has two:
 | Structure | Holds | Built by | Fixed size |
 | --- | --- | --- | --- |
 | `ModRoutes` | One amount for every source and target pair a voice has, 0 where there is no route, in the target's own units (octaves for the cutoff) | Message thread, on any route change | At most one route per source and target pair: 5 sources × the modulatable parameters |
-| `Wavetable` (one per oscillator) | 64 frames × 2,048 samples (512 KB) and its band-limited copies, one per octave (1 to 1,024 harmonics; a copy of few harmonics stored shorter, 256 samples at least) | Build worker, from the expression (WT-01, WT-03) | About 2.8 MB with the copies |
+| `Wavetable` (one per oscillator) | 64 frames × 2,048 samples (512 KB) and its band-limited copies, each with at most an eighth more harmonics than the last (1 to 1,023; a copy of few harmonics stored shorter, 256 samples at least) | Build worker, from the expression (WT-01, WT-03) | About 16 MB with the copies; a table whose frames are all alike keeps one frame |
 
 A third is added here first, with its reason, if the engine ever needs one.
 
@@ -100,8 +100,8 @@ A third is added here first, with its reason, if the engine ever needs one.
   replaced, or for a sample rate the session has left, is never published; a newer request
   supersedes one still being built.
 - **R23a. Wavetables do not depend on the sample rate.** Band-limited copies are made by
-  harmonic count (one per octave of fundamental, each keeping the harmonics that stay under
-  Nyquist for the highest note it serves, as a fraction of the sample rate), and a voice picks
+  harmonic count (every count up to 16, then steps of an eighth, so a note loses at most a ninth
+  of the harmonics that stay under 0.45 of the sample rate, ENG-08), and a voice picks
   its copy from its phase increment, which already includes the sample rate. So a sample-rate
   change in `prepareToPlay` keeps every table valid and nothing has to be rebuilt before the
   next block. Only the delay line and scratch buffers are sized for the rate (R30).
