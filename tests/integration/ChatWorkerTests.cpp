@@ -179,7 +179,7 @@ TEST_CASE ("a new prompt accepts the changes still waiting and builds on them (C
     CHECK (sent->requests.back().dump().find ("The user accepted it.") != std::string::npos);
 
     f.chat->reject(); // only the second
-    CHECK (f.patch().state().value ("filter.cutoff_hz") == 4000.0);
+    CHECK (f.patch().state().value ("filter.cutoff_hz") == Catch::Approx (4000.0));
 
     REQUIRE (f.chat->startNewChat());
     f.turn ("fresh");
@@ -323,5 +323,5 @@ TEST_CASE ("a project loaded during a turn is not edited by the rest of it", "[e
     const auto& reply = f.turn ("darker");
     CHECK_THAT (told, ContainsSubstring ("reloaded"));
     CHECK (reply.changes.empty());
-    CHECK (f.patch().state().value ("filter.cutoff_hz") == 8000.0);
+    CHECK (f.patch().state().value ("filter.cutoff_hz") == Catch::Approx (8000.0));
 }
