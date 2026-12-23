@@ -85,6 +85,8 @@ result here as a dated line.
   - [x] The `tools` module: one registry for the chat and MCP, with the same instructions (MCP-02) and
         the basic schema level (PRV-04). Rendering and presets still run in `engine::McpTools`, until
         `IAnalyser` and `IPresetStore`
+  - [x] Tool calls in both provider adapters, and calls printed as text (PRV-01, PRV-03, PRV-05); their
+        fixtures are hand-written until real replies are recorded
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)

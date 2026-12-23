@@ -138,7 +138,9 @@ Session history keeps prompts, final replies and diffs, but drops raw tool resul
 | OpenAI-compatible | Chat Completions: tools as functions, tool\_calls in the reply, results as role tool | OpenRouter, Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), Gemini OpenAI endpoint |
 | Anthropic | Messages: tool\_use and tool\_result content blocks | Claude API |
 
-**Fallbacks:** a tool call printed as JSON in plain text is parsed and run (PRV-05); malformed JSON arguments return an error with the expected shape.
+**Within a turn** a reply with tool calls goes back to its provider as it came (ChatReply::toSendBack): thinking blocks and signatures are checked there, and any edit can fail the request. Session history therefore keeps only text, never part of such a reply. A call runs only when the reply says it is complete: one cut off at the token limit can still be valid JSON.
+
+**Fallbacks:** a tool call printed as JSON in plain text is parsed and run (PRV-05), when it names a tool on offer; malformed JSON arguments return an error with the expected shape.
 
 **HTTP:** juce::URL and WebInputStream on the worker thread, TLS from the OS, timeouts on connect and read. Errors map to one plain message each: no network, bad key (401 or 403), rate limit (429), model not found, timeout (CHT-05).
 
