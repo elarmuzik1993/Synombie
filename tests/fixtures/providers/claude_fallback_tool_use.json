@@ -1,0 +1,53 @@
+{
+  "id": "msg_04fixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "sig-declined"
+    },
+    {
+      "type": "text",
+      "text": "I will "
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_declined",
+      "name": "set_params",
+      "input": {}
+    },
+    {
+      "type": "fallback",
+      "from": {
+        "model": "claude-opus-5-5"
+      },
+      "to": {
+        "model": "claude-opus-4-8"
+      }
+    },
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "sig-served"
+    },
+    {
+      "type": "text",
+      "text": "read the patch."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_served",
+      "name": "get_patch",
+      "input": {}
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 60
+  }
+}
