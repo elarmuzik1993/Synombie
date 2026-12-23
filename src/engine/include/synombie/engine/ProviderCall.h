@@ -1,5 +1,6 @@
 #pragma once
 
+#include "synombie/agent/Connection.h"
 #include "synombie/agent/IHttpClient.h"
 
 #include <juce_core/juce_core.h>
@@ -29,6 +30,11 @@ public:
         juce::String keyVariable; // empty when the preset needs no key
         bool keyIsSet = false;    // M0: the key comes from this environment variable
     };
+
+    /** Who to ask: the preset with this id, the URL and model as typed, and its key. No preset when the
+        id is unknown. */
+    static agent::Connection connectionTo (const juce::String& presetId, const juce::String& baseUrl,
+                                           const juce::String& model);
 
     /** ok: `text` is the reply. Otherwise `text` is one plain sentence saying what went wrong. */
     using Done = std::function<void (bool ok, const juce::String& text)>;

@@ -49,21 +49,29 @@ std::vector<ProviderCall::Choice> ProviderCall::choices()
     return out;
 }
 
+agent::Connection ProviderCall::connectionTo (const juce::String& presetId, const juce::String& baseUrl,
+                                              const juce::String& model)
+{
+    const auto* preset = providers::findPreset (presetId.toStdString());
+    if (preset == nullptr)
+        return {};
+    return { preset, baseUrl.trim().toStdString(), model.trim().toStdString(),
+             keyFrom (preset->keyVariable).toStdString() };
+}
+
 bool ProviderCall::send (const juce::String& presetId, const juce::String& baseUrl, const juce::String& model,
                          const juce::String& prompt, Done done)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    const auto* preset = providers::findPreset (presetId.toStdString());
-    if (preset == nullptr || busy.exchange (true))
+    auto connection = connectionTo (presetId, baseUrl, model);
+    if (connection.preset == nullptr || busy.exchange (true))
         return false;
 
     if (worker.joinable()) // the last call has finished: busy was false
         worker.join();
 
-    agent::PromptRequest request { { preset, baseUrl.trim().toStdString(), model.trim().toStdString(),
-                                     keyFrom (preset->keyVariable).toStdString() },
-                                   prompt.trim().toStdString() };
+    agent::PromptRequest request { std::move (connection), prompt.trim().toStdString() };
 
     worker = std::thread (
         [this, call = std::move (request), onDone = std::move (done), token = alive]() mutable

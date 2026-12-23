@@ -19,7 +19,7 @@ agent::HttpResponse JuceHttpClient::post (const agent::HttpRequest& request)
 
     {
         const std::scoped_lock lock (mutex);
-        if (cancelled)
+        if (cancelled || (request.cancelled != nullptr && *request.cancelled))
             return {};
         current = &stream;
     }

@@ -9,7 +9,7 @@ _Updated 2026-12-23_
   within 10% of the prototype (ENG-08), and open bright sounds are no longer too dark.
 - The audio thread checks R91 to R96 are built (`docs/design/AUDIO-THREAD.md`); R98 waits for M3.
 - Routes are made in the modulation panel, by presets, saved projects and MCP. Agents can also vary
-  a sound, undo their own edits, and save, list and load presets (`engine::McpTools`).
+  a sound, undo their own edits, and save, list and load presets (`engine::ToolRunner`).
 - The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
@@ -23,11 +23,10 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` and
    `openai_*.json` fixtures.
-5. M2 (`docs/ROADMAP.md`): tools, adapters and the agent loop (`agent::ChatSession`) are in. Next, its
-   worker in `engine`: `IToolHost` and `IClock` there, replacing `ProviderCall`. An MCP edit during a
-   chat turn would close the turn's transaction (`asOneStep` in `McpTools.cpp`): settle that there.
-   Then the chat panel, and `ITurnLog` in `storage` (EVL-01). Scripted wavetables go through
-   `engine::LockFreeHandOver` (R21, R25, M4).
+5. M2 (`docs/ROADMAP.md`): the chat runs in `engine` (`SynthProcessor::getChat()`), but nothing in the
+   editor drives it. Next: the chat panel with its diff card, replacing `ui::ProviderPanel` and
+   `engine::ProviderCall`; then the on/off toggle (CHT-06) and `ITurnLog` in `storage` (EVL-01).
+   Scripted wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
@@ -47,6 +46,8 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - CPU (NFR-03, budget 10%, quiet machine): about 3% with everything on the M1; 6 to 9% on the
   Windows PC before the reverb. A light load reads up to ten times higher per block in real time on the
   M1, whose cores slow down between blocks. macOS builds are arm64 only (universal before release).
+- A mod route the user edits by hand while a chat turn is open or undecided counts as the turn's:
+  Reject takes it back too (PAT-06 covers knobs only).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.

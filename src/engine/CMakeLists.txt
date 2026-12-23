@@ -7,13 +7,16 @@ add_library(synombie_engine INTERFACE)
 add_library(synombie::engine ALIAS synombie_engine)
 
 target_sources(synombie_engine INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/ChatWorker.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/McpTools.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Parameters.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/PatchBinding.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ProviderCall.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SoundCheck.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/SynthProcessor.cpp")
-synombie_add_own_sources(McpTools.cpp Parameters.cpp PatchBinding.cpp ProviderCall.cpp SoundCheck.cpp SynthProcessor.cpp)   # warnings as errors where it is compiled
+    "${CMAKE_CURRENT_SOURCE_DIR}/SynthProcessor.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ToolRunner.cpp")
+synombie_add_own_sources(ChatWorker.cpp McpTools.cpp Parameters.cpp PatchBinding.cpp ProviderCall.cpp SoundCheck.cpp
+    SynthProcessor.cpp ToolRunner.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_engine INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(synombie_engine INTERFACE

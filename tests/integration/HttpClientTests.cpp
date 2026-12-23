@@ -187,3 +187,17 @@ TEST_CASE ("cancel ends a call to a provider that never answers", "[net]")
     CHECK_FALSE (response.timedOut);
     CHECK (took < 5s); // not the 10 s timeout
 }
+
+TEST_CASE ("a request whose caller has already cancelled is never sent", "[net]")
+{
+    // The moment between two requests of a chat turn: cancel() finds none in progress to end.
+    OneShotServer server (httpReply (200, "OK", "{}"));
+    JuceHttpClient client;
+    const std::atomic<bool> cancelled { true };
+    client.cancel();
+
+    auto request = requestTo (server.url());
+    request.cancelled = &cancelled;
+    CHECK (client.post (request).status == 0);
+    CHECK (server.received().empty());
+}
