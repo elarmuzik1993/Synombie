@@ -61,14 +61,15 @@ bool ProviderCall::send (const juce::String& presetId, const juce::String& baseU
     if (worker.joinable()) // the last call has finished: busy was false
         worker.join();
 
-    agent::PromptRequest request { preset, baseUrl.trim().toStdString(), model.trim().toStdString(),
-                                   keyFrom (preset->keyVariable).toStdString(), prompt.trim().toStdString() };
+    agent::PromptRequest request { { preset, baseUrl.trim().toStdString(), model.trim().toStdString(),
+                                     keyFrom (preset->keyVariable).toStdString() },
+                                   prompt.trim().toStdString() };
 
     worker = std::thread (
         [this, call = std::move (request), onDone = std::move (done), token = alive]() mutable
         {
             const auto result = agent::sendPrompt (*http, call);
-            call.apiKey.assign (call.apiKey.size(), '\0'); // cleared once the call is done
+            call.connection.apiKey.assign (call.connection.apiKey.size(), '\0'); // cleared once the call is done
 
             juce::MessageManager::callAsync (
                 [this, result, finish = std::move (onDone), token]

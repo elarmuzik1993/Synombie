@@ -31,6 +31,7 @@ add_executable(synombie_unit_tests
     unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
+    unit/agent/ChatSessionTests.cpp
     unit/agent/PromptCallTests.cpp
     unit/tools/ArgumentsTests.cpp
     unit/tools/PatchToolsTests.cpp

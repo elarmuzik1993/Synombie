@@ -20,7 +20,7 @@ agent::PromptRequest request (std::string_view presetId, std::string key = {})
 {
     const auto* preset = providers::findPreset (presetId);
     REQUIRE (preset != nullptr);
-    return { preset, std::string (preset->baseUrl), std::string (preset->defaultModel), std::move (key),
+    return { { preset, std::string (preset->baseUrl), std::string (preset->defaultModel), std::move (key) },
              "a dark reese bass" };
 }
 
@@ -54,7 +54,7 @@ TEST_CASE ("a local preset sends no key, and an edited base URL is used as typed
 {
     test::FakeHttpClient http ({ 200, okReply });
     auto r = request ("ollama");
-    r.baseUrl = "http://192.168.1.20:11434/v1/"; // trailing slash typed by the user
+    r.connection.baseUrl = "http://192.168.1.20:11434/v1/"; // trailing slash typed by the user
 
     REQUIRE (agent::sendPrompt (http, r).ok);
     const auto sent = http.requests();
@@ -155,7 +155,7 @@ TEST_CASE ("an empty prompt or no preset makes no call", "[agent]")
     r.prompt.clear();
     CHECK_FALSE (agent::sendPrompt (http, r).ok);
 
-    r.preset = nullptr;
+    r.connection.preset = nullptr;
     CHECK_FALSE (agent::sendPrompt (http, r).ok);
     CHECK (http.requests().empty());
 }

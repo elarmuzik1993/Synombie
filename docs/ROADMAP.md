@@ -87,6 +87,8 @@ result here as a dated line.
         `IAnalyser` and `IPresetStore`
   - [x] Tool calls in both provider adapters, and calls printed as text (PRV-01, PRV-03, PRV-05); their
         fixtures are hand-written until real replies are recorded
+  - [x] The agent loop (CHT-02, CHT-04, CHT-05): `agent::ChatSession`, with budgets, cancel and session
+        history, tested with a scripted model on both wires. The engine does not run it yet
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)

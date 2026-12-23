@@ -160,6 +160,7 @@ ChatReply parseResponse (std::string_view body)
 
     if (reply.toolCalls.empty() && reply.text.empty())
     {
+        reply.saidNothing = stop == "end_turn";
         reply.error = stop == "max_tokens" ? "The model ran out of room before it answered."
                                            : "The provider's reply has no message text.";
         return reply;

@@ -136,6 +136,23 @@ TEST_CASE ("a followed value stands on reject and stays out of the diff", "[patc
     CHECK (p.state().value ("filter.cutoff_hz") == 8000.0);
 }
 
+TEST_CASE ("pending shows an open transaction's changes and leaves it open", "[patch]") // PAT-04
+{
+    Patch p;
+    CHECK (p.pending().empty());
+    p.begin ("darker");
+    CHECK (p.pending().empty());
+    set (p, { { "filter.cutoff_hz", 900 } });
+    p.follow (*indexOf ("fx.drive"), 0.5); // the user's own knob is not the turn's
+
+    const auto changes = p.pending();
+    REQUIRE (changes.size() == 1);
+    CHECK (changes[0].id == "filter.cutoff_hz");
+    CHECK (p.inTransaction());
+    CHECK (p.commit() == changes);
+    CHECK (p.pending().empty());
+}
+
 TEST_CASE ("follow snaps, records no undo step, ignores a bad index", "[patch]")
 {
     Patch p;

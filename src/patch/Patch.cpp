@@ -58,6 +58,11 @@ void Patch::reject()
     open.reset();
 }
 
+std::vector<Change> Patch::pending() const
+{
+    return open ? diff (open->second, current) : std::vector<Change>();
+}
+
 void Patch::addUndoStep (std::string label, PatchState before)
 {
     if (undoSteps.size() >= maxUndoSteps)
