@@ -22,8 +22,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 3. On the Windows PC: build, install, and measure CPU with the reverb (see Known issues).
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-5. Run CI by hand once this is merged: it changes CMake and adds the RTSan job (R91), so far run only
-   on the M1. Then M2 (`docs/ROADMAP.md`). Scripted wavetables go through
+5. M2 (`docs/ROADMAP.md`), the `tools` module first: chat and MCP share it. Scripted wavetables go through
    `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
