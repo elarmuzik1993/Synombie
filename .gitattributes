@@ -9,3 +9,4 @@
 tests/fixtures/schema/*.txt text eol=lf
 tests/fixtures/patch/*.txt text eol=lf
 tests/fixtures/render/*.txt text eol=lf
+tests/fixtures/reference/*.txt text eol=lf

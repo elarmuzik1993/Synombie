@@ -44,7 +44,7 @@ result here as a dated line.
         `dsp::Wavetable` (band-limited copies by harmonic count, R23a, R24),
         `dsp::WavetableOscillator`, `dsp::Adsr`, `dsp::VoicePool` (8 voices, steals with fades,
         20 ms glides, R13, R33) and `render::VoiceMapping`; the six built-in tables checked
-        against the prototype (`tests/fixtures/render/`), built once per process (about 17 MB).
+        against the prototype (`tests/fixtures/render/`), built once per process (about 50 MB).
         Still to come: unison fades (R15), the
         table crossfade and hand-over for scripted tables (R21, R25)
   - [x] Filter (ENG-02): lp12, lp24, hp12 and bp12 per voice, the prototype's biquad response
@@ -66,6 +66,11 @@ result here as a dated line.
   - [x] Reverb (ENG-15), after the delay: Surge XT's Reverb 2 rewritten in `dsp::Reverb`, with decay,
         size, damping and mix; at 48 kHz within -55 dB of the original for the same
         loop gain (the decay knob counts the whole loop, the dampers follow the sample rate)
+  - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
+        of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
+        45% too dark, because band-limited copies went by octave; they now step by an eighth.
+        Waveforms still differ under a fast resonant sweep, where the prototype's biquad, stepped
+        every 32 samples, is the less exact of the two
   - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
         hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
         four instances in M3 (R98). The never-list check (R99)

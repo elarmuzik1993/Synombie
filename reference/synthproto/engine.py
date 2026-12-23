@@ -45,7 +45,13 @@ def adsr(n_total: int, n_gate: int, a_ms, d_ms, s, r_ms, sr=SR) -> np.ndarray:
 
 
 def lfo(shape: str, rate: float, n: int, sr=SR) -> np.ndarray:
-    ph = np.mod(np.arange(n) * rate / sr, 1.0)
+    """Worked out every BLOCK samples and a line between, as the plugin does, so a saw's or
+    square's jump does not click."""
+    at = np.arange(0, n + BLOCK, BLOCK)
+    return np.interp(np.arange(n), at, _lfo_shape(shape, np.mod(at * rate / sr, 1.0)))
+
+
+def _lfo_shape(shape: str, ph: np.ndarray) -> np.ndarray:
     if shape == "sine":
         return np.sin(2 * np.pi * ph)
     if shape == "triangle":
@@ -155,9 +161,11 @@ def reverb(x: np.ndarray, decay_ms: float, size: float, damping: float, sr=SR) -
 
 def render(state: PatchState, note: int = 48, velocity: float = 0.8,
            hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR,
-           bend: float = 0.0, pedal_s: float = 0.0) -> np.ndarray:
+           bend: float = 0.0, pedal_s: float = 0.0,
+           phases: dict[str, list[float]] | None = None) -> np.ndarray:
     """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
-    the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11)."""
+    the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11).
+    `phases` sets each oscillator's unison start phases (0..1), random by default."""
     v = state.values
     n_gate = int(max(hold_s, pedal_s) * sr)
     n = n_gate + int(tail_s * sr)
@@ -201,7 +209,7 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         for k in range(voices):
             u = 0.0 if voices == 1 else (2 * k / (voices - 1) - 1)  # -1..1
             f = f_center * 2 ** ((u * det / 100) / 12)
-            ph = np.mod(rng.random() + np.arange(n) * (f / sr), 1.0) * L
+            ph = np.mod((phases[o][k] if phases else rng.random()) + np.arange(n) * (f / sr), 1.0) * L
             j0 = ph.astype(int) % L
             jf = ph - np.floor(ph)
             j1 = (j0 + 1) % L

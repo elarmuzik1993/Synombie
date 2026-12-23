@@ -3,6 +3,7 @@
 #include "synombie/dsp/Fft.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <complex>
 
@@ -11,7 +12,8 @@ namespace synombie::dsp
 
 int Wavetable::copyLength (int copy) const noexcept
 {
-    return std::clamp (16 * harmonicsIn (copy), 256, frameSize);
+    const auto wanted = static_cast<unsigned> (std::clamp (16 * harmonicsIn (copy), 256, frameSize));
+    return static_cast<int> (std::bit_ceil (wanted)); // a power of two, for the FFT
 }
 
 Wavetable::Wavetable (std::span<const float> frames, int frameCount)
@@ -38,10 +40,10 @@ Wavetable::Wavetable (std::span<const float> frames, int frameCount)
 
         for (int c = 0; c < numCopies; ++c)
         {
-            // Harmonics 1 to 2^c, DC dropped, as the prototype's bandlimit(); one inverse FFT at
+            // Harmonics 1 to harmonicsIn (c), DC dropped, as the prototype's bandlimit(); one inverse FFT at
             // the copy's own length, scaled to keep the amplitude.
             const auto length = static_cast<std::size_t> (copyLength (c));
-            const auto keep = std::min (static_cast<std::size_t> (harmonicsIn (c)), length / 2 - 1);
+            const auto keep = static_cast<std::size_t> (harmonicsIn (c));
             const auto scale = 1.0 / static_cast<double> (frameSize);
             copy.assign (length, {});
             for (std::size_t k = 1; k <= keep; ++k)
@@ -65,10 +67,10 @@ int Wavetable::copyFor (double increment) noexcept
     if (! (increment > 0.0))
         return numCopies - 1;
     const auto allowed = topFraction / increment; // harmonics that stay under the limit
-    int copy = 0;
-    while (copy + 1 < numCopies && harmonicsIn (copy + 1) <= allowed)
-        ++copy;
-    return copy;
+    const auto& counts = detail::copyHarmonics;
+    const auto above = std::upper_bound (counts.begin(), counts.end(), allowed,
+                                         [] (double fit, int count) { return fit < static_cast<double> (count); });
+    return std::max (0, static_cast<int> (above - counts.begin()) - 1);
 }
 
 std::span<const float> Wavetable::frame (int copy, int frameIndex) const noexcept

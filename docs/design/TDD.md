@@ -202,7 +202,7 @@ The model writes one formula instead of thousands of sample values (WT-01). Exam
 - **Inputs:** x = phase within one cycle (0 to 1), t = position in the table (0 to 1).
 - **Allowed:** numbers, + − × ÷ % and power, comparisons and if-else, the constants pi, tau and e, and the functions sin, cos, tanh, abs, sign, exp, sqrt, clip, min, max, saw, square, tri, noise and fold.
 - **Rejected before evaluation (WT-02):** any other name, attributes, imports, lambdas, subscripts, loops; more than 400 characters or 120 syntax nodes; powers that could explode, such as 9**9**9.
-- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised, plus one band-limited copy per octave built with it on the build worker, so formulas can have hard edges and a note only picks its copy ([AUDIO-THREAD.md](AUDIO-THREAD.md) R24).
+- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised, plus band-limited copies built with it on the build worker, so formulas can have hard edges and a note only picks its copy ([AUDIO-THREAD.md](AUDIO-THREAD.md) R24).
 - **C++ port:** ExprTk with a restricted symbol table, or a small recursive-descent parser over the same grammar. Both run on a worker thread; the result reaches the audio thread as a structure swap.
 - **Storage:** the expression string goes in the preset and is re-rendered on load (WT-03).
 

@@ -1,4 +1,4 @@
-// The wavetable's band-limited copies (R23a, R24): copy c keeps harmonics 1 to 2^c, no DC, and a
+// The wavetable's band-limited copies (R23a, R24): each copy keeps harmonics 1 to its count, no DC, and a
 // note picks its copy from its phase increment alone.
 #include "synombie/dsp/Wavetable.h"
 
@@ -51,21 +51,31 @@ double mean (std::span<const float> frame)
 
 TEST_CASE ("a note picks the copy whose top harmonic stays under 0.45 of the rate", "[dsp][wavetable]")
 {
-    // 0.45 / increment harmonics fit: 1 at A4 at 0.45 of the rate, 1024 well below.
+    // 0.45 / increment harmonics fit: 1 at 0.45 of the rate, every one the frame has well below.
     CHECK (Wavetable::copyFor (0.45) == 0);
     CHECK (Wavetable::copyFor (0.3) == 0);
     CHECK (Wavetable::copyFor (0.225) == 1);
     CHECK (Wavetable::copyFor (0.2) == 1);
-    CHECK (Wavetable::copyFor (440.0 / 48000.0) == 5); // 49 fit: 32 kept
+    CHECK (Wavetable::harmonicsIn (Wavetable::copyFor (440.0 / 48000.0)) == 46); // 49 fit
     CHECK (Wavetable::copyFor (1e-6) == Wavetable::numCopies - 1);
     CHECK (Wavetable::copyFor (0.0) == Wavetable::numCopies - 1);
     CHECK (Wavetable::copyFor (0.9) == 0); // above Nyquist still plays the fundamental
 
     for (int c = 0; c < Wavetable::numCopies; ++c)
     {
-        CHECK (Wavetable::harmonicsIn (c) == 1 << c);
         const double highest = 0.45 / Wavetable::harmonicsIn (c);
-        CHECK (Wavetable::copyFor (highest) == c);
+        CHECK (Wavetable::copyFor (highest * (1.0 - 1e-9)) == c);
+    }
+}
+
+TEST_CASE ("no note loses more than a ninth of the harmonics that fit (ENG-08)", "[dsp][wavetable]")
+{
+    for (int fit = 1; fit < Wavetable::frameSize / 2; ++fit)
+    {
+        const auto kept = Wavetable::harmonicsIn (Wavetable::copyFor (0.45 / (fit + 0.5)));
+        CAPTURE (fit, kept);
+        CHECK (kept <= fit);
+        CHECK (9 * kept >= 8 * fit);
     }
 }
 
@@ -74,7 +84,7 @@ TEST_CASE ("each copy keeps its harmonics and none above", "[dsp][wavetable]")
     const auto frames = sawFrames (1);
     const Wavetable table (frames, 1);
 
-    for (int c : { 0, 2, 5, 8 })
+    for (int c : { 0, 3, 20, Wavetable::copyFor (0.45 / 260.0) })
     {
         CAPTURE (c);
         const auto f = table.frame (c, 0);
@@ -97,8 +107,8 @@ TEST_CASE ("short copies are stored shorter, long ones at the frame size", "[dsp
     const auto frames = sawFrames (1);
     const Wavetable table (frames, 1);
     CHECK (table.copyLength (0) == 256);
-    CHECK (table.copyLength (4) == 256);
-    CHECK (table.copyLength (6) == 1024);
+    CHECK (table.copyLength (15) == 256);                                // 16 harmonics
+    CHECK (table.copyLength (Wavetable::copyFor (0.45 / 60.0)) == 1024); // 57 harmonics
     CHECK (table.copyLength (Wavetable::numCopies - 1) == Wavetable::frameSize);
 }
 
