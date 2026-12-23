@@ -2,11 +2,11 @@
 // as it is until one is applied, as one undo step.
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/SoundCheck.h"
-#include "synombie/engine/SoundGuide.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/render/Variations.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/tools/SoundGuide.h"
 
 #include <nlohmann/json.hpp>
 
@@ -127,7 +127,7 @@ TEST_CASE ("apply_variation is one undo step, and a second choice replaces the f
 TEST_CASE ("variations of every recipe stay clean and mostly keep its words (SND-03)",
            "[mcp][ears][engine][guide][variations]")
 {
-    const auto guide = json::parse (engine::soundGuide());
+    const auto guide = json::parse (tools::soundGuide());
     int met = 0, asked = 0;
     for (const auto& recipe : guide["recipes"])
     {

@@ -1,6 +1,6 @@
-#include "synombie/engine/SoundGuide.h"
+#include "synombie/tools/SoundGuide.h"
 
-namespace synombie::engine
+namespace synombie::tools
 {
 
 namespace
@@ -161,4 +161,4 @@ std::string soundGuide()
     return guide;
 }
 
-} // namespace synombie::engine
+} // namespace synombie::tools

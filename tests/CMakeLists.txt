@@ -31,11 +31,14 @@ add_executable(synombie_unit_tests
     unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
-    unit/agent/PromptCallTests.cpp)
+    unit/agent/PromptCallTests.cpp
+    unit/tools/ArgumentsTests.cpp
+    unit/tools/PatchToolsTests.cpp
+    unit/tools/RegistryTests.cpp)
 target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
 target_link_libraries(synombie_unit_tests PRIVATE
     synombie::dsp synombie::ears synombie::schema synombie::patch synombie::render synombie::providers
-    synombie::agent
+    synombie::agent synombie::tools
     nlohmann_json::nlohmann_json Catch2::Catch2WithMain)
 target_compile_definitions(synombie_unit_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")

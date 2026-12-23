@@ -36,12 +36,12 @@ class FakeTools final : public net::IMcpTools
 public:
     std::string instructions() const override { return "Use set_params."; }
 
-    std::vector<net::McpTool> list() const override
+    std::vector<tools::Tool> list() const override
     {
-        return { { "set_params", "Set parameters.", R"({"type":"object"})" } };
+        return { { "set_params", "Set parameters.", json { { "type", "object" } } } };
     }
 
-    net::McpToolResult call (const std::string& name, const std::string& arguments) override
+    tools::ToolResult call (const std::string& name, const std::string& arguments) override
     {
         lastArguments = arguments;
         return { false, "called " + name };
@@ -110,10 +110,10 @@ float valueOf (engine::SynthProcessor& p, std::string_view id)
 }
 
 /** Runs `tools.call` on another thread, as the MCP worker does, pumping the message loop here. */
-net::McpToolResult callFromWorker (net::IMcpTools& tools, const std::string& arguments,
-                                   const std::string& name = "set_params")
+tools::ToolResult callFromWorker (net::IMcpTools& tools, const std::string& arguments,
+                                  const std::string& name = "set_params")
 {
-    net::McpToolResult result;
+    tools::ToolResult result;
     std::atomic<bool> done { false };
     std::thread worker (
         [&]
@@ -249,7 +249,7 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
     const auto list = tools.list();
     REQUIRE (list.size() == 12);
     CHECK (list[1].name == "set_params");
-    CHECK (json::parse (list[1].inputSchema)["required"][0] == "changes");
+    CHECK (list[1].inputSchema["required"][0] == "changes");
     CHECK_THAT (tools.instructions(), ContainsSubstring ("master.volume_db"));
 
     SECTION ("a change from the MCP worker lands on the message thread")
@@ -302,7 +302,7 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
         // The message thread is busy (here: not pumping), as it is while it stops the server.
         tools.shutdown();
         const auto before = valueOf (p, "master.volume_db");
-        net::McpToolResult result;
+        tools::ToolResult result;
         const auto started = std::chrono::steady_clock::now();
         std::thread worker (
             [&] { result = tools.call ("set_params", R"({"changes":[{"id":"master.volume_db","value":-30}]})"); });
@@ -377,7 +377,7 @@ TEST_CASE ("the route tools list the schema's sources and targets", "[mcp][engin
     engine::McpTools tools (p.getPatchBinding());
     for (const auto& tool : tools.list())
     {
-        const auto input = json::parse (tool.inputSchema);
+        const auto& input = tool.inputSchema;
         CHECK (input["type"] == "object");
         if (tool.name != "add_modulation" && tool.name != "remove_modulation")
             continue;

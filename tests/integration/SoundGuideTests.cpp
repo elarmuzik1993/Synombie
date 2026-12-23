@@ -1,10 +1,10 @@
 // The sound guide an agent reads before it builds a described sound (MCP-05): every recipe is
 // applied through the real tools, as an agent would, and played.
 #include "synombie/engine/McpTools.h"
-#include "synombie/engine/SoundGuide.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/render/NoteRender.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/tools/SoundGuide.h"
 
 #include <nlohmann/json.hpp>
 
@@ -86,7 +86,7 @@ TEST_CASE ("every creative technique applies on its own and over every recipe, a
 {
     // SND-02: techniques are moves to combine, each naming only valid knobs and routes. They use
     // lfo2, never lfo1, so a recipe's lfo1 movement survives the move.
-    const auto guide = json::parse (engine::soundGuide());
+    const auto guide = json::parse (tools::soundGuide());
     std::set<std::string> names;
 
     const auto steps = guide["steps"].dump();
@@ -158,7 +158,7 @@ TEST_CASE ("every creative technique applies on its own and over every recipe, a
 
 TEST_CASE ("every recipe in the sound guide applies cleanly and is heard", "[mcp][engine][guide]")
 {
-    const auto guide = json::parse (engine::soundGuide());
+    const auto guide = json::parse (tools::soundGuide());
     std::set<std::string> names;
 
     for (const auto& recipe : guide["recipes"])

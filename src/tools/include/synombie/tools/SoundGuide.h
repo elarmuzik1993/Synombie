@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace synombie::engine
+namespace synombie::tools
 {
 
 /** How to turn a described sound into a patch: steps, what common words mean on the knobs and
@@ -12,4 +12,4 @@ namespace synombie::engine
     server instructions, which Claude Code cuts at 4096 characters. Any thread. */
 std::string soundGuide();
 
-} // namespace synombie::engine
+} // namespace synombie::tools
