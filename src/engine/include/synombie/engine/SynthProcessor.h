@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/Gain.h"
+#include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/SignalPath.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
@@ -36,7 +37,7 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
     /** The audio thread (AUDIO-THREAD.md): never allocates, locks, waits or throws. */
-    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept override;
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept SYNOMBIE_NONBLOCKING override;
     using juce::AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }

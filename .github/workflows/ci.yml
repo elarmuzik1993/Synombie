@@ -197,6 +197,7 @@ jobs:
         include:
           - { name: ASan + UBSan, preset: asan }
           - { name: TSan, preset: tsan }
+          - { name: RTSan, preset: rtsan }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -218,6 +219,13 @@ jobs:
       - name: TSan memory layout
         if: matrix.preset == 'tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
+
+      # RealtimeSanitizer came with Clang 20; the runner's default is older.
+      - name: Clang 20
+        if: matrix.preset == 'rtsan'
+        run: |
+          sudo apt-get install -y -q --no-install-recommends clang-20 libclang-rt-20-dev
+          echo /usr/lib/llvm-20/bin >> "$GITHUB_PATH"
 
       # Tests only (the preset turns the plugin off); its test preset sets the sanitizer options.
       - name: Configure

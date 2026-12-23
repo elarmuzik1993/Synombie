@@ -21,8 +21,9 @@ matrix, and offline renders for the AI's ears._
 | I/O worker | One per process | Library, turn log, session log | Nothing |
 
 "The audio thread" means everything `processBlock` reaches, including voice start and stop and
-the pick-up of structures. A function that may run there is `noexcept` and, once R91 exists,
-`[[clang::nonblocking]]` (`SynthProcessor::processBlock` is `noexcept` today). The constructor, `prepareToPlay`, `releaseResources` and
+the pick-up of structures. A function that may run there is `noexcept`; the ways in,
+`SynthProcessor::processBlock` and every `dsp` `process()`, are also marked `SYNOMBIE_NONBLOCKING`
+(`synombie/dsp/RealTime.h`, R91), which covers all they call. The constructor, `prepareToPlay`, `releaseResources` and
 `setStateInformation` are not the audio thread; `reset()` can be called from either side, so it
 keeps the never list.
 
@@ -68,7 +69,7 @@ keeps the never list.
 - **R15. Stepped parameters switch without a click.** Ints and enums cannot glide, so their
   stage hides the switch: a change of `osc*.unison_voices` fades the added voices in and the
   removed ones out over 5 ms, keeping the others' phase; a filter mode change (lp12, lp24, hp12,
-  bp12) crossfades the old and new filter over 5 ms; an LFO shape change keeps its phase.
+  bp12) crossfades the old and new filter over 5 ms, and one made during a fade waits for its end; an LFO shape change keeps its phase.
 - **R16. A batch may land across one block boundary.** `set_params` is all-or-nothing in the
   patch model (PAT-02), but its values reach the audio thread as separate atomics, so half a
   batch can sound for one block before the rest; R13 hides that. When a batch also changes a
@@ -137,7 +138,8 @@ A third is added here first, with its reason, if the engine ever needs one.
   rendered in prepared-size chunks, never by growing a buffer (tested from 1 to 4,096).
 - **R32. Sample-accurate MIDI.** The block is split at every event: note on and off, velocity,
   mod wheel (CC 1, a mod source, ENG-05), pitch bend (ENG-10), the sustain pedal (CC 64,
-  ENG-11), all notes off and all sound off. Pitch bend is a target smoothed like a knob (R13),
+  ENG-11), all notes off and all sound off. Longer messages (SysEx) are skipped unread: JUCE copies
+  them with `malloc`. Pitch bend is a target smoothed like a knob (R13),
   slower when it has far to go (under 0.01 semitone a sample),
   and applied per voice in `dsp`; a note-off under the pedal sets a flag in its voice, never an
   entry in a list, and the pedal lifting releases every flagged voice. All notes off and
@@ -213,12 +215,12 @@ A third is added here first, with its reason, if the engine ever needs one.
 | ID | Check | Rules | Status |
 | --- | --- | --- | --- |
 | R90 | Allocation counter in every offline render: `allocationsInProcessBlock == 0`, counting allocations and frees through operator new and delete, plain and aligned (malloc only under `tsan`) | R01, R08, R30, R33 | Built (`tests/support/AllocationTracker`) |
-| R91 | RealtimeSanitizer job (Clang 20+, `-fsanitize=realtime`), the audio path marked `[[clang::nonblocking]]` | R01 to R06, including `malloc`, aligned `new` and locks the counter misses | M1, with the engine port (menu item in ROADMAP) |
-| R92 | Hand-over stress test: knob writes and structure swaps from another thread while rendering; zero allocations, no missed deadline, order kept | R10, R20 to R27 | Built for the prototype (`reference/rt/rt_handoff.cpp`, ctest `stress:`); C++ engine version in M1 |
+| R91 | RealtimeSanitizer: the `rtsan` preset (Clang 20+, `-fsanitize=realtime`) and its CI job run every test with the audio path marked `SYNOMBIE_NONBLOCKING`; a probe that mallocs must be caught | R01 to R06, including `malloc`, aligned `new` and locks the counter misses | Built |
+| R92 | Hand-over stress test: knob writes and structure swaps from another thread while rendering; zero allocations, no missed deadline, and afterwards the sound of a new instance given the same patch | R10, R20 to R27 | Built for the engine (`tests/integration/HandOverStressTests.cpp`); wavetable swaps still only in the prototype (`reference/rt/rt_handoff.cpp`, ctest `stress:`) until M4 |
 | R93 | `tsan` and `asan` presets and the CI sanitizer job | R02, R62, R70 | Built |
-| R94 | Chat-turn render test: a 5-change `set_params`, an `add_modulation`, a `set_wavetable`, then Reject, all mid-note; zero allocations, largest sample step within the plain render's, output finite | R13 to R16, R25, R26 | M1 |
-| R95 | Stepped-parameter test: `unison_voices` 1 → 16 → 1, every filter mode, every LFO shape, mid-note, no click | R15 | M1 |
-| R96 | Patch fuzz: random patches inside the schema's ranges, with every route, rendered; no NaN or infinite sample, block time inside the deadline | R35, R36 | M1 |
+| R94 | Chat-turn render test: a 5-change `set_params`, an `add_modulation`, a change of wavetable, then Reject, all mid-note; zero allocations, largest sample step within the plain renders', output finite, and the note ends as if never touched | R13 to R16, R25, R26 | Built (`tests/audio/MidNoteChangeTests.cpp`); a scripted table joins it in M4 |
+| R95 | Stepped-parameter test: every whole-number, on/off and choice row of the schema through its values mid-note, apart and faster than a fade, no click | R15 | Built (`tests/audio/MidNoteChangeTests.cpp`) |
+| R96 | Patch fuzz: 200 random patches inside the schema's ranges, with every route, each jumping to another mid-note; no NaN or infinite sample. The heaviest patch (R35), block by block, inside the deadline | R35, R36 | Built (`tests/audio/PatchFuzzTests.cpp`, `PerformanceTests.cpp`) |
 | R97 | Ears-while-playing test: `render_and_analyze` on the analysis worker while the live engine renders; the live thread counts zero allocations and its output matches a render without the ears | R51, R60, R62 | M2, with the ears port |
 | R98 | Four instances on four threads, each edited through its own registry; each output matches its solo render | R62, R63 (HST-04) | M3, with MCP |
 | R99 | A never-list check in `verify.sh` (`scripts/check-boundaries.sh`): in `src/dsp`, raw `new`, `delete` and `malloc`, string, node and `std::function` containers, `shared_ptr`, locks and spin flags, I/O and `printf`, `throw` and `try`, global randomness, JUCE; in every module but `net`, mutable statics and `thread_local`; in `processBlock`, logging, `juce::String`, `std::vector`, `new`, locks, message-thread calls, `setValueNotifyingHost`, `ValueTree`, parameter lookups by id, and a body over 60 lines. Comments and string literals are ignored. `scripts/test-checks.sh` plants each violation and fails if the check misses it | R01 to R08, R10, R37, R39, R62 | Built. Not followed: what `processBlock` calls (R91), a vector resized in `dsp` `process()` (R90, R91) |

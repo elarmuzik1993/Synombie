@@ -6,6 +6,7 @@
 #include "synombie/dsp/Lfo.h"
 #include "synombie/dsp/LinearGlide.h"
 #include "synombie/dsp/ModRoutes.h"
+#include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/WavetableOscillator.h"
 
 #include <array>
@@ -92,7 +93,8 @@ public:
     [[nodiscard]] int getNumActiveVoices() const noexcept;
 
     /** Adds numSamples of every voice into left and right, gliding towards `targets`. */
-    void process (const VoiceSettings& targets, float* left, float* right, int numSamples) noexcept;
+    void process (const VoiceSettings& targets, float* left, float* right,
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
     /** What the routes add to the shared drive over the last process() of at most maxChunk
         samples: the newest sounding note's sources, so one note plays as the prototype does. When

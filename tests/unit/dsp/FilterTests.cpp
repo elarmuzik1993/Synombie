@@ -7,6 +7,8 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -192,6 +194,48 @@ TEST_CASE ("a mode change fades over 5 ms (R15)", "[dsp][filter]")
         CHECK (plan.to == FilterMode::off);
         CHECK (plan.from == FilterMode::hp12);
     }
+}
+
+TEST_CASE ("a mode change during a fade waits for its end (R15)", "[dsp][filter]")
+{
+    FilterControl control;
+    control.prepare (rate);
+    FilterSettings s;
+    control.aim (s);
+    FilterControl::Plan plan;
+    control.plan (plan, 32);
+
+    // A new mode every 32 samples: what is heard of each still moves by at most a fade's step.
+    const FilterMode modes[] { FilterMode::hp12, FilterMode::lp12, FilterMode::bp12, FilterMode::lp24 };
+    std::array<float, 5> before {};
+    before[static_cast<std::size_t> (FilterMode::lp24)] = 1.0f;
+    float largest = 0.0f;
+    for (std::size_t chunk = 0; chunk < 200; ++chunk)
+    {
+        s.type = modes[chunk % 4];
+        control.aim (s);
+        control.plan (plan, 32);
+        for (const auto weight : plan.toWeight)
+        {
+            std::array<float, 5> now {};
+            now[static_cast<std::size_t> (plan.from)] += 1.0f - weight;
+            now[static_cast<std::size_t> (plan.to)] += weight;
+            for (std::size_t m = 0; m < now.size(); ++m)
+                largest = std::max (largest, std::abs (now[m] - before[m]));
+            before = now;
+        }
+    }
+    CHECK (largest <= 1.0f / 240.0f + 1e-6f);
+
+    // The last one asked for is where it ends.
+    s.type = FilterMode::bp12;
+    for (int chunk = 0; chunk < 20; ++chunk)
+    {
+        control.aim (s);
+        control.plan (plan, 32);
+    }
+    CHECK (plan.from == FilterMode::bp12);
+    CHECK (plan.to == FilterMode::bp12);
 }
 
 TEST_CASE ("full resonance with a racing cutoff stays finite and bounded (R36)", "[dsp][filter]")

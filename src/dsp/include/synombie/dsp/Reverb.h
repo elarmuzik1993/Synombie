@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/RealTime.h"
 
 #include <array>
 #include <cstddef>
@@ -42,7 +43,8 @@ public:
         which no decay shortens (about 0.6, 1.2 and 2.3 s at size 0, 0.5 and 1). */
     [[nodiscard]] static double ringMs (const ReverbSettings& settings) noexcept;
 
-    void process (const ReverbSettings& settings, float* left, float* right, int numSamples) noexcept;
+    void process (const ReverbSettings& settings, float* left, float* right,
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
 private:
     /** A delay line whose length moves with the room's size. */

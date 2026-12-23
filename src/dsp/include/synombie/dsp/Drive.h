@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/RealTime.h"
 
 namespace synombie::dsp
 {
@@ -36,7 +37,7 @@ public:
     };
 
     void process (const DriveSettings& settings, const Modulation& modulation, float* left, float* right,
-                  int numSamples) noexcept;
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
 private:
     LinearGlide amount, mix, on;

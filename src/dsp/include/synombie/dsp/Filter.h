@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/RealTime.h"
 
 #include <array>
 
@@ -115,7 +116,8 @@ public:
     void reset() noexcept;
 
     /** Filters numSamples of left and right in place, by the plan's first numSamples samples. */
-    void process (float* left, float* right, int numSamples, const FilterControl::Plan& plan) noexcept;
+    void process (float* left, float* right, int numSamples,
+                  const FilterControl::Plan& plan) noexcept SYNOMBIE_NONBLOCKING;
 
 private:
     struct Stage
