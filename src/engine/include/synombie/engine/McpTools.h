@@ -3,8 +3,10 @@
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/net/IMcpTools.h"
 #include "synombie/storage/PresetLibrary.h"
+#include "synombie/tools/Tool.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <nlohmann/json.hpp>
 
 #include <atomic>
 #include <cstdint>
@@ -16,12 +18,11 @@
 namespace synombie::engine
 {
 
-/** The tools the MCP server serves, for one processor (MCP-01, MCP-05): the prototype's get_patch,
-    set_params, add_modulation, remove_modulation and render_and_analyze, with its arguments and
-    replies, get_sound_guide (SoundGuide.h), make_variations with apply_variation (SND-03), undo
-    (MCP-07), and save_preset, list_presets and load_preset (LIB-08). An edit is one undo step, applied whole or refused
-   with the reason; numbers out of range are clamped and reported. The tool registry of M2 (`tools`, PRV-04) replaces
-   this, and with it the chat's instructions (MCP-02).
+/** Runs the tools of the registry (`tools`) for one processor, as the MCP server's front door
+    (MCP-01, MCP-05). What needs only the patch model is done by `tools`; here is what needs the rest
+    of the engine: the message thread, the offline renders of render_and_analyze and make_variations
+    (SND-03), the preset library (LIB-08) and undo (MCP-07). Each edit is one undo step, applied whole
+    or refused with the reason.
 
     call() runs on the MCP worker: it checks the arguments' shape there, then edits the patch
     model on the message thread and waits for it; the binding sets the host parameters that
@@ -36,8 +37,8 @@ public:
     ~McpTools() override;
 
     std::string instructions() const override;
-    std::vector<net::McpTool> list() const override;
-    net::McpToolResult call (const std::string& name, const std::string& arguments) override;
+    std::vector<tools::Tool> list() const override;
+    tools::ToolResult call (const std::string& name, const std::string& arguments) override;
 
     /** Answers any call in progress, and every later one, with an error at once, so the MCP
         worker can be stopped from the message thread. Message thread. */
@@ -48,18 +49,18 @@ public:
     void resume();
 
 private:
-    using Job = std::function<net::McpToolResult (PatchBinding&)>;
-    net::McpToolResult onMessageThread (const Job& job);
+    using Job = std::function<tools::ToolResult (PatchBinding&)>;
+    tools::ToolResult onMessageThread (const Job& job);
 
     /** onMessageThread() for a tool that edits: the undo step it makes is remembered as the agent's. */
-    net::McpToolResult editOnMessageThread (const Job& job);
-    net::McpToolResult undo();
-    net::McpToolResult copyPatch (const std::shared_ptr<patch::PatchState>& into);
-    net::McpToolResult makeVariations (const std::string& arguments);
-    net::McpToolResult applyVariation (const std::string& arguments);
-    net::McpToolResult savePreset (const std::string& arguments);
-    net::McpToolResult listPresets() const;
-    net::McpToolResult loadPreset (const std::string& arguments);
+    tools::ToolResult editOnMessageThread (const Job& job);
+    tools::ToolResult undo();
+    tools::ToolResult copyPatch (const std::shared_ptr<patch::PatchState>& into);
+    tools::ToolResult makeVariations (const nlohmann::json& args);
+    tools::ToolResult applyVariation (const nlohmann::json& args);
+    tools::ToolResult savePreset (const nlohmann::json& args);
+    tools::ToolResult listPresets() const;
+    tools::ToolResult loadPreset (const nlohmann::json& args);
 
     /** The last set make_variations returned, for apply_variation. */
     struct Variations

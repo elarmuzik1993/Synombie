@@ -22,7 +22,8 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 3. On the Windows PC: build, install, and measure CPU with the reverb (see Known issues).
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-5. M2 (`docs/ROADMAP.md`), the `tools` module first: chat and MCP share it. Scripted wavetables go through
+5. M2 (`docs/ROADMAP.md`): the `tools` module is in. Next, tool calls in both provider adapters (PRV-01,
+   PRV-05), then the agent loop (CHT-02), then the chat panel. Scripted wavetables go through
    `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions

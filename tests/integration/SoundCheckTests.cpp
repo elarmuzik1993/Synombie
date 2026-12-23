@@ -4,8 +4,8 @@
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/SoundCheck.h"
-#include "synombie/engine/SoundGuide.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/tools/SoundGuide.h"
 
 #include <nlohmann/json.hpp>
 
@@ -169,7 +169,7 @@ TEST_CASE ("the live sound is the same while the ears work, with no allocation (
 TEST_CASE ("the guide's word targets are reachable: every recipe meets the words it promises (SND-01)",
            "[mcp][ears][engine][guide]")
 {
-    const auto guide = json::parse (engine::soundGuide());
+    const auto guide = json::parse (tools::soundGuide());
     const auto& targets = guide["targets"];
     REQUIRE (targets.size() >= 12);
 
@@ -270,7 +270,7 @@ TEST_CASE ("the guide's recipes measure as their names promise", "[mcp][ears][en
         { "Glass bell", 72, 1.0, "release_ms", 800, any },
     };
 
-    const auto guide = json::parse (engine::soundGuide());
+    const auto guide = json::parse (tools::soundGuide());
     for (const auto& target : targets)
     {
         patch::Patch p;

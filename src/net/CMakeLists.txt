@@ -11,5 +11,6 @@ synombie_add_own_sources(JuceHttpClient.cpp McpProtocol.cpp McpServer.cpp)   # w
 target_include_directories(synombie_net INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_net INTERFACE
     synombie::agent
+    synombie::tools
     nlohmann_json::nlohmann_json
     juce::juce_core)

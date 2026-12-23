@@ -82,9 +82,12 @@ result here as a dated line.
   - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
         with known answers and against the prototype; served over MCP as render_and_analyze, with the
         ears-while-playing test (R97)
+  - [x] The `tools` module: one registry for the chat and MCP, with the same instructions (MCP-02) and
+        the basic schema level (PRV-04). Rendering and presets still run in `engine::McpTools`, until
+        `IAnalyser` and `IPresetStore`
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
-  - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, in
-        `engine::McpTools` until M2's `tools` module takes them over
+  - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
+        (now in `tools`)
   - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
         (`engine::soundGuide()`); the chat's system prompt should send the model to it too
   - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request

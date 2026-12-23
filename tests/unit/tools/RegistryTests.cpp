@@ -1,0 +1,84 @@
+// The tool registry (MCP-01, MCP-02, PRV-04): what the chat and MCP are offered.
+#include "synombie/schema/Schema.h"
+#include "synombie/tools/Registry.h"
+#include "synombie/tools/SoundGuide.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <algorithm>
+#include <set>
+#include <string>
+
+using namespace synombie;
+using json = nlohmann::json;
+using Catch::Matchers::ContainsSubstring;
+
+TEST_CASE ("the chat and MCP get the same tools, and MCP undo too", "[tools]")
+{
+    const auto chat = tools::toolsFor (tools::Client::chat);
+    auto mcp = tools::toolsFor (tools::Client::mcp);
+    REQUIRE (mcp.size() == chat.size() + 1);
+    CHECK (std::erase_if (mcp, [] (const tools::Tool& t) { return t.name == "undo"; }) == 1);
+
+    std::set<std::string> names;
+    for (std::size_t i = 0; i < chat.size(); ++i)
+    {
+        CAPTURE (chat[i].name);
+        CHECK (names.insert (chat[i].name).second);
+        CHECK (chat[i].name == mcp[i].name);
+        CHECK (chat[i].description == mcp[i].description);
+        CHECK (chat[i].inputSchema == mcp[i].inputSchema);
+        CHECK (chat[i].inputSchema["type"] == "object");
+        CHECK_FALSE (chat[i].description.empty());
+        REQUIRE (tools::findTool (chat[i].name) != nullptr);
+        CHECK (tools::findTool (chat[i].name)->inputSchema == chat[i].inputSchema);
+    }
+    CHECK (tools::findTool ("explode") == nullptr);
+}
+
+TEST_CASE ("every required argument is one the schema describes", "[tools]")
+{
+    for (const auto& tool : tools::toolsFor (tools::Client::mcp))
+        for (const auto& name : tool.inputSchema.value ("required", json::array()))
+        {
+            CAPTURE (tool.name, name);
+            CHECK (tool.inputSchema["properties"].contains (name.get<std::string>()));
+        }
+}
+
+TEST_CASE ("the basic level has no unions, and the same tools and arguments (PRV-04)", "[tools]")
+{
+    const auto full = tools::toolsFor (tools::Client::chat);
+    const auto basic = tools::toolsFor (tools::Client::chat, tools::SchemaLevel::basic);
+    REQUIRE (basic.size() == full.size());
+    bool simplified = false;
+    for (std::size_t i = 0; i < full.size(); ++i)
+    {
+        CAPTURE (full[i].name);
+        const auto text = basic[i].inputSchema.dump();
+        CHECK_THAT (text, ! ContainsSubstring ("anyOf") && ! ContainsSubstring ("oneOf"));
+        CHECK (basic[i].name == full[i].name);
+        CHECK (basic[i].inputSchema["properties"].size() == full[i].inputSchema["properties"].size());
+        simplified = simplified || basic[i].inputSchema != full[i].inputSchema;
+    }
+    CHECK (simplified); // set_params has one, or this test proves nothing
+}
+
+TEST_CASE ("the instructions name every parameter, and with the tools fit a small model (NFR-05)", "[tools]")
+{
+    const auto text = tools::instructions();
+    CHECK (text.size() <= 4096); // where Claude Code cuts
+    for (const auto& spec : schema::parameters())
+        CHECK_THAT (text, ContainsSubstring (std::string (spec.id)));
+
+    auto size = text.size();
+    for (const auto& tool : tools::toolsFor (tools::Client::chat))
+        size += tool.name.size() + tool.description.size() + tool.inputSchema.dump().size();
+    CHECK (size / 4 < 4000); // about four characters a token, as the prototype's test counts
+}
+
+TEST_CASE ("the sound guide is JSON", "[tools]")
+{
+    CHECK (json::parse (tools::soundGuide(), nullptr, false).is_object());
+}
