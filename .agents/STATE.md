@@ -1,25 +1,26 @@
 # State
 
-_Updated 2026-12-22_
+_Updated 2026-12-23_
 
 ## Now
 - Milestone progress, spikes included: `docs/ROADMAP.md` (M0 nearly done, M1 under way).
-- Sound: the whole ENG-01 to ENG-06 path plays and every knob is heard (env2 and the LFOs through
-  a mod route). Routes are made in the modulation panel, by presets, saved projects and MCP.
-- Patch model, presets, plugin state (PAT-01 to 06, HST-03), MCP tools: `engine::PatchBinding`.
-- On the Windows 11 dev machine (MSVC Build Tools 2026), run builds, `verify.sh` and pushes (the
-  pre-push hook builds) inside `vcvars64`.
+- Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and the reverb (ENG-15) play, and every knob is heard
+  (env2 and the LFOs through a mod route). No stepped parameter clicks (R15).
+- Routes are made in the modulation panel, by presets, saved projects and MCP. Agents can also vary
+  a sound, undo their own edits, and save, list and load presets (`engine::McpTools`).
+- The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
 `docs/plans/2026-12-21-surprising-sounds.md`). The guide, ears and variations are in.
-1. Ask the user which recipes sound wrong, and how the techniques and word targets land by ear
-   (SND-01, SND-02). Ask too whether variations are too timid or too wild (SND-03, measured but
-   not yet judged by ear): each knob's range is its `nudge` in `src/schema/Schema.cpp`.
-2. Ask the user how the reverb, the pitch bend and the sustain pedal feel when played.
-3. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
+1. Ask the user, by ear: which recipes sound wrong, how the techniques and word targets land
+   (SND-01, SND-02), and whether variations are too timid or too wild (SND-03): each knob's range
+   is its `nudge` in `src/schema/Schema.cpp`.
+2. Ask how the reverb and its defaults, the pitch bend and the sustain pedal feel when played.
+3. On the Windows PC: build, install, and measure CPU with the reverb (see Known issues).
+4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-4. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
+5. Compare the engine with the prototype's renders (ENG-08), then the audio thread checks R91 to
    R96. Scripted wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
@@ -29,16 +30,16 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - MCP token: `SYNOMBIE_MCP_TOKEN` (16+ chars), else new each run, until the M3 Connect panel.
 
 ## Known issues
-- `verify.sh` on Windows: the reference step finds only the Store `python3` stub; run
-  `python -m pytest` from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there.
+- Windows PC: builds, `verify.sh` and pushes run inside `vcvars64`. The reference step finds only
+  the Store `python3` stub: run `python -m pytest` from `reference/` in a venv.
+  `scripts/test-checks.sh` takes ~35 min there.
+- CI's macOS job can be cancelled before its first step (no runner): rerun it.
 - Wavetable copies go by octave: a note can lose up to half the prototype's harmonics (ENG-08).
-- Envelope times step per block (their level never jumps).
-- CPU (NFR-03, 8 voices, 7-voice unison, 5 mod routes, FX): 6 to 9% of a core on Windows before the
-  reverb (about 0.5% more on the M1; measure it there), budget
-  10%, on a quiet machine (a busy one fails the test). On the M1 Mac: about 3%. macOS builds are arm64 only (universal before release).
+  Envelope times step per block (their level never jumps).
+- CPU (NFR-03, budget 10%, quiet machine): about 3% with everything on the M1; 6 to 9% on the
+  Windows PC before the reverb. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.
-- `docs/design/` is exported from the working documents (edit there, or say so in the commit);
-  they still need LIB-08, MCP-07, ENG-12 to 14, ENG-15,
-  SND-01 to 05 (variation tools, `nudge`).
+- `docs/design/` is exported from the working documents (edit there, or say so in the commit); they
+  still need LIB-08, MCP-07, ENG-12 to 15, SND-01 to 05, `AUDIO-THREAD.md`'s bend and pedal rules.
