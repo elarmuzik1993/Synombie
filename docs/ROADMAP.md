@@ -95,7 +95,7 @@ result here as a dated line.
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)
   - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
-        (`engine::soundGuide()`); the chat's system prompt should send the model to it too
+        (`tools::soundGuide()`); the instructions the chat and MCP share send the model to it first
   - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
         per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
   - [x] Ahead of M2: word targets for listen and fix (SND-01): 15 words with ranges on the ears'
