@@ -75,8 +75,50 @@ public:
         return detail::copyHarmonics[static_cast<std::size_t> (copy)];
     }
 
-    /** One sample of a copy: `position` 0 to 1 across the frames, `phase` 0 to 1 within a cycle,
-        both interpolated linearly. Out-of-range arguments are clamped or wrapped. */
+    /** One copy, looked up once and then read every sample. Borrows the table. */
+    class Copy
+    {
+    public:
+        /** One sample: `position` across the frames, clamped to 0 to 1, and `phase` within a cycle,
+            which must be at least 0 and below 1. Both are interpolated linearly. */
+        [[nodiscard]] float sample (double position, double phase) const noexcept
+        {
+            const auto at = std::clamp (position, 0.0, 1.0) * lastFrame;
+            const auto lower = static_cast<int> (at);
+            const auto* frame = first + static_cast<std::ptrdiff_t> (lower) * stride;
+            const auto a = read (frame, phase);
+            if (lower >= lastFrameIndex)
+                return a;
+            return a + (read (frame + stride, phase) - a) * static_cast<float> (at - static_cast<double> (lower));
+        }
+
+    private:
+        friend class Wavetable;
+        Copy (const float* samples, int length, int frames) noexcept
+            : first (samples),
+              stride (length + 1),
+              lastFrameIndex (frames - 1),
+              lastFrame (static_cast<double> (frames - 1)),
+              cycle (static_cast<double> (length))
+        {
+        }
+
+        [[nodiscard]] float read (const float* frame, double phase) const noexcept
+        {
+            const auto at = phase * cycle; // exact, as the length is a power of two: below the length
+            const auto i = static_cast<int> (at);
+            return frame[i] + (frame[i + 1] - frame[i]) * static_cast<float> (at - static_cast<double> (i));
+        }
+
+        const float* first;
+        std::ptrdiff_t stride; // a frame and its guard sample
+        int lastFrameIndex;
+        double lastFrame, cycle;
+    };
+
+    [[nodiscard]] Copy getCopy (int copy) const noexcept;
+
+    /** One sample of a copy, as Copy::sample gives it; a phase outside 0 to 1 is wrapped. */
     [[nodiscard]] float sample (int copy, double position, double phase) const noexcept;
 
     /** Samples per frame in a copy, and one stored frame (its guard sample excluded): for tests. */
@@ -84,8 +126,6 @@ public:
     [[nodiscard]] std::span<const float> frame (int copy, int frameIndex) const noexcept;
 
 private:
-    [[nodiscard]] float read (int copy, int frameIndex, double phase) const noexcept;
-
     int numFrames = 1;
     std::array<std::size_t, numCopies> offsets {}; // where each copy starts in `data`
     std::vector<float> data; // per copy, per frame: copyLength samples and a guard (the first again)

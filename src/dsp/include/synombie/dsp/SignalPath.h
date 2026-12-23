@@ -2,6 +2,7 @@
 
 #include "synombie/dsp/Delay.h"
 #include "synombie/dsp/Drive.h"
+#include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/Reverb.h"
 #include "synombie/dsp/VoicePool.h"
 
@@ -34,7 +35,7 @@ public:
 
     /** Renders numSamples into left and right, which hold silence on the way in. */
     void process (const VoiceSettings& voiceSettings, const EffectSettings& effects, float* left, float* right,
-                  int numSamples) noexcept;
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
 private:
     VoicePool pool;

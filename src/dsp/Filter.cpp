@@ -61,9 +61,9 @@ void FilterControl::aim (const FilterSettings& s) noexcept
 
     octaves.aim (targetOctaves, glideSamples);
     q.aim (targetQ, glideSamples);
-    if (mode != to)
+    if (mode != to && fadeRemaining == 0) // a change during a fade waits for its end: no fade is cut short
     {
-        from = to; // a change during a fade starts from the mode it was heading to
+        from = to;
         to = mode;
         fadeRemaining = fadeSamples;
     }

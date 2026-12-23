@@ -71,10 +71,12 @@ result here as a dated line.
         45% too dark, because band-limited copies went by octave; they now step by an eighth.
         Waveforms still differ under a fast resonant sweep, where the prototype's biquad, stepped
         every 32 samples, is the less exact of the two
-  - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
-        hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
-        four instances in M3 (R98). The never-list check (R99)
-        and its self-test `scripts/test-checks.sh` are built
+  - [x] Audio thread checks (AUDIO-THREAD.md R91 to R96, 2026-12-23): the `rtsan` preset and CI job, the
+        engine's hand-over stress test, and the chat-turn, stepped-parameter and fuzz renders. They
+        found two faults, both fixed: a long SysEx message made the audio thread `malloc`, and a filter
+        type changed twice within 5 ms clicked. On the M1 the heaviest patch takes 22% of a block's
+        deadline. The never-list check (R99) and its self-test `scripts/test-checks.sh` are built;
+        four instances (R98) come in M3
 - [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library;
   sound design that surprises: listen and fix, techniques, variations, taste learnt from ratings and use (SND-01 to SND-05)
   - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
@@ -113,9 +115,6 @@ the repo's rules: pinned, run through the presets, a CI job once added.
 **Real-time and threads**
 - Threading tests: automation and state save/restore from the message thread while another
   thread renders; editor open/close during render
-- RealtimeSanitizer job (Clang 20+, `-fsanitize=realtime`), with `processBlock` and the DSP
-  `process()` marked `[[clang::nonblocking]]`: catches locks, syscalls and allocations the
-  allocation counter cannot see (aligned new, malloc, mutexes)
 - Lock-free parameter/state hand-off for non-trivial state (FIFO or double-buffered snapshot)
 - Denormal and non-finite input tests (NaN/Inf in, silence after)
 

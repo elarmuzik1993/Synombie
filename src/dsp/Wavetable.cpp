@@ -83,14 +83,10 @@ std::span<const float> Wavetable::frame (int copy, int frameIndex) const noexcep
              length };
 }
 
-float Wavetable::read (int copy, int frameIndex, double phase) const noexcept
+Wavetable::Copy Wavetable::getCopy (int copy) const noexcept
 {
-    const auto samples = frame (copy, frameIndex);
-    const auto at = phase * static_cast<double> (samples.size());
-    const auto i = static_cast<std::size_t> (at);
-    const auto fraction = static_cast<float> (at - static_cast<double> (i));
-    const auto* p = samples.data() + std::min (i, samples.size() - 1);
-    return p[0] + (p[1] - p[0]) * fraction; // p[1] is at most the guard sample
+    const auto samples = frame (copy, 0);
+    return { samples.data(), static_cast<int> (samples.size()), numFrames };
 }
 
 float Wavetable::sample (int copy, double position, double phase) const noexcept
@@ -99,13 +95,7 @@ float Wavetable::sample (int copy, double position, double phase) const noexcept
     if (! (phase >= 0.0 && phase < 1.0))
         phase = 0.0;
 
-    const auto at = std::clamp (position, 0.0, 1.0) * static_cast<double> (numFrames - 1);
-    const auto lower = static_cast<int> (at);
-    const auto fraction = static_cast<float> (at - static_cast<double> (lower));
-    const auto a = read (copy, lower, phase);
-    if (lower + 1 >= numFrames)
-        return a;
-    return a + (read (copy, lower + 1, phase) - a) * fraction;
+    return getCopy (copy).sample (position, phase);
 }
 
 } // namespace synombie::dsp

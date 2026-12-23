@@ -298,6 +298,25 @@ TEST_CASE ("parameter automation and dense MIDI do not allocate on the audio thr
     CHECK (allFinite (result.output));
 }
 
+TEST_CASE ("a long SysEx message is passed over without copying it (R01)", "[engine][realtime]")
+{
+    // JUCE copies a message of more than 8 bytes with malloc, which only the rtsan and tsan builds see.
+    const std::vector<juce::uint8> dump (4096, 0x42);
+    const auto play = [&] (bool withSysEx)
+    {
+        SynthProcessor p;
+        RenderSettings settings;
+        settings.midi = { noteOn (0, 60) };
+        if (withSysEx)
+            settings.midi.push_back (
+                { 700, juce::MidiMessage::createSysExMessage (dump.data(), static_cast<int> (dump.size())) });
+        const auto result = renderOffline (p, silence (4800), settings);
+        CHECK (result.allocationsInProcessBlock == 0);
+        return result.output;
+    };
+    CHECK (play (true).getMagnitude (0, 4800) > 0.1f);
+}
+
 TEST_CASE ("sample-rate changes re-prepare cleanly", "[engine][lifecycle]")
 {
     SynthProcessor p;

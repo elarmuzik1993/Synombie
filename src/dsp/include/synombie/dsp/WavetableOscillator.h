@@ -1,5 +1,6 @@
 #pragma once
 
+#include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/Wavetable.h"
 
 #include <array>
@@ -58,18 +59,19 @@ public:
         fade's, not the settings': voices both shapes have keep their phase and move to their new
         detune and pan, the others fade in or out. */
     void process (const Fade& fade, const Settings& from, const Settings& to, float* left, float* right,
-                  int numSamples) noexcept;
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
     /** The same with one table and `to`'s unison count. Silent without a table. */
     void process (const Wavetable* table, const Settings& from, const Settings& to, float* left, float* right,
-                  int numSamples) noexcept
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING
     {
         const Shape shape { table, to.unisonVoices };
         process (Fade { shape, shape }, from, to, left, right, numSamples);
     }
 
     /** The same, with settings that hold for the call. */
-    void process (const Wavetable* table, const Settings& settings, float* left, float* right, int numSamples) noexcept
+    void process (const Wavetable* table, const Settings& settings, float* left, float* right,
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING
     {
         process (table, settings, settings, left, right, numSamples);
     }

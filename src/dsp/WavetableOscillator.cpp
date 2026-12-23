@@ -3,9 +3,22 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 
 namespace synombie::dsp
 {
+
+namespace
+{
+/** `phase`, which is at least 0, within one cycle. Runs for every sample of every unison voice, and
+    std::floor is a library call on x86-64 without SSE4.1: only a pitch above the sample rate needs it. */
+double wrapped (double phase) noexcept
+{
+    if (phase < 2.0)
+        return phase >= 1.0 ? phase - 1.0 : phase;
+    return phase - std::floor (phase);
+}
+} // namespace
 
 void WavetableOscillator::prepare (double rate) noexcept
 {
@@ -78,6 +91,8 @@ void WavetableOscillator::process (const Fade& fade, const Settings& from, const
     {
         const auto a = fadedVoice (from, v, fade, fade.start);
         const auto b = fadedVoice (to, v, fade, fade.end);
+        if (! std::isfinite (a.increment) || ! std::isfinite (b.increment)) // silent, never a wild read (R36)
+            continue;
         const auto copy = Wavetable::copyFor (std::max (a.increment, b.increment));
         const auto incrementStep = (b.increment - a.increment) / steps;
         const auto leftStep = (b.toLeft - a.toLeft) / steps;
@@ -94,25 +109,32 @@ void WavetableOscillator::process (const Fade& fade, const Settings& from, const
                 left[i] += static_cast<float> (x * toLeft);
                 right[i] += static_cast<float> (x * toRight);
                 phase += increment;
-                phase -= std::floor (phase);
+                phase = wrapped (phase);
                 increment += incrementStep;
                 toLeft += leftStep;
                 toRight += rightStep;
                 position += positionStep;
             }
         };
-        const auto read = [&] (const Wavetable* table)
-        { return table != nullptr ? static_cast<double> (table->sample (copy, position, phase)) : 0.0; };
-
         if (twoTables)
+        {
+            const auto read = [&] (const std::optional<Wavetable::Copy>& table)
+            { return table ? static_cast<double> (table->sample (position, phase)) : 0.0; };
+            const auto copyOf = [copy] (const Wavetable* table)
+            { return table != nullptr ? std::optional (table->getCopy (copy)) : std::nullopt; };
+            const auto before = copyOf (fade.from.table), after = copyOf (fade.to.table);
             play (
                 [&] (int i)
                 {
                     const auto weight = fade.start + fadeStep * i;
-                    return read (fade.from.table) * (1.0 - weight) + read (fade.to.table) * weight;
+                    return read (before) * (1.0 - weight) + read (after) * weight;
                 });
+        }
         else
-            play ([&] (int) { return static_cast<double> (fade.to.table->sample (copy, position, phase)); });
+        {
+            const auto table = fade.to.table->getCopy (copy);
+            play ([&] (int) { return static_cast<double> (table.sample (position, phase)); });
+        }
     }
 }
 

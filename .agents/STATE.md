@@ -7,6 +7,7 @@ _Updated 2026-12-23_
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and the reverb (ENG-15) play, and every knob is heard
   (env2 and the LFOs through a mod route). No stepped parameter clicks (R15). Ten presets measure
   within 10% of the prototype (ENG-08), and open bright sounds are no longer too dark.
+- The audio thread checks R91 to R96 are built (`docs/design/AUDIO-THREAD.md`); R98 waits for M3.
 - Routes are made in the modulation panel, by presets, saved projects and MCP. Agents can also vary
   a sound, undo their own edits, and save, list and load presets (`engine::McpTools`).
 - The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
@@ -21,8 +22,8 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 3. On the Windows PC: build, install, and measure CPU with the reverb (see Known issues).
 4. M0 leftovers: host matrix (HST-02); load both builds on the M1 Mac; with keys set, run
    `synombie_engine_tests "[.live][hosted]"` and record replies over the `claude_*.json` fixtures.
-5. The audio thread checks R91 to R96, the mid-note renders (R94 to R96) first. Scripted
-   wavetables go through `engine::LockFreeHandOver` (R21, R25, M4).
+5. M2 (`docs/ROADMAP.md`), the `tools` module first: chat and MCP share it. Scripted wavetables go through
+   `engine::LockFreeHandOver` (R21, R25, M4).
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
@@ -34,11 +35,14 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - Windows PC: builds, `verify.sh` and pushes run inside `vcvars64`. The reference step finds only
   the Store `python3` stub: run `python -m pytest` from `reference/` in a venv.
   `scripts/test-checks.sh` takes ~35 min there, over 5 on the M1: split its cases to run at once.
+- On macOS the `asan` preset's leak check is unsupported: after building, run
+  `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
 - Built-in wavetables take about 50 MB per process, a scripted one about 16 MB (R23a).
 - Envelope times step per block (their level never jumps).
 - CPU (NFR-03, budget 10%, quiet machine): about 3% with everything on the M1; 6 to 9% on the
-  Windows PC before the reverb. macOS builds are arm64 only (universal before release).
+  Windows PC before the reverb. A light load reads up to ten times higher per block in real time on the
+  M1, whose cores slow down between blocks. macOS builds are arm64 only (universal before release).
 - Knob moves record no undo step yet (M2 UI); undoing an AI turn puts back later knob moves.
   The patch model asserts the message thread; check hosts restoring state elsewhere (HST-02).
 - Kit check: AGENTS.md's old Rules section; sessions load 14 KB of 9 KB. `/workflow:kit` fixes.

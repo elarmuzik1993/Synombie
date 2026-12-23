@@ -39,7 +39,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `tests/fakes/` | fakes for contracts (`FakeHttpClient.h`); live provider calls are hidden tests: `synombie_engine_tests "[.live]"` |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
-| `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
+| `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`, `rtsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `check-boundaries.sh` (module table, never list), `check-cmake.sh` (target-based CMake), `test-checks.sh` (plants violations, expects both checks to refuse them), `hooks/pre-push`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
 | `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
@@ -53,10 +53,10 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | Quick check (session start) | `bash scripts/verify.sh --quick` |
 | Pre-push check (once per clone; `.agents/bootstrap.sh` does it) | `git config core.hooksPath scripts/hooks` |
 | Linux build packages | `bash scripts/install-linux-deps.sh` |
-| Configure + build + test | `cmake --workflow --preset release` (or `dev`, `asan`, `tsan`), into `build/<preset>/` |
+| Configure + build + test | `cmake --workflow --preset release` (or `dev`, `asan`, `tsan`, `rtsan`), into `build/<preset>/` |
 | Step by step | `cmake --preset release` · `cmake --build --preset release` · `ctest --preset release` |
 | One test group | `ctest --preset release -R '^unit: '` |
-| Sanitizers (Clang, not Windows) | `cmake --workflow --preset asan` (ASan + UBSan) · `tsan` (Ubuntu 24.04 first: `sudo sysctl vm.mmap_rnd_bits=28`) |
+| Sanitizers (Clang, not Windows) | `cmake --workflow --preset asan` (ASan + UBSan) · `tsan` (Ubuntu 24.04 first: `sudo sysctl vm.mmap_rnd_bits=28`) · `rtsan` (Clang 20+ first on `PATH`: `/opt/homebrew/opt/llvm/bin`) |
 | Regenerate reference renders | `SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression`, then listen and commit |
 | Validate a plugin | `bash scripts/pluginval.sh "<path to .vst3 or .component>"` |
 | Format (clang-format 18) | `bash scripts/format.sh` (`--check` changes nothing) |

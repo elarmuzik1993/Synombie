@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/RealTime.h"
 
 #include <array>
 #include <cstddef>
@@ -33,7 +34,8 @@ public:
     /** Clears the line; the next process() takes its settings at once. */
     void reset() noexcept;
 
-    void process (const DelaySettings& settings, float* left, float* right, int numSamples) noexcept;
+    void process (const DelaySettings& settings, float* left, float* right,
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
 private:
     std::array<std::vector<float>, 2> lines;

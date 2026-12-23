@@ -51,6 +51,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/WavFile.cpp
     integration/AgentUndoTests.cpp
     integration/EffectsTests.cpp
+    integration/HandOverStressTests.cpp
     integration/HandOverTests.cpp
     integration/HttpClientTests.cpp
     integration/LiveProviderTests.cpp
@@ -63,6 +64,8 @@ target_sources(synombie_engine_tests PRIVATE
     integration/SoundCheckTests.cpp
     integration/SoundGuideTests.cpp
     integration/VariationToolsTests.cpp
+    audio/MidNoteChangeTests.cpp
+    audio/PatchFuzzTests.cpp
     audio/PerformanceTests.cpp
     audio/ReferenceTests.cpp
     audio/RenderRegressionTests.cpp)
@@ -87,7 +90,10 @@ if(TARGET synombie::ui)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)
-catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: ")
+catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: " TEST_SPEC "~[timing]")
+# Tests that measure time run with nothing beside them, so `ctest -j` is safe.
+catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: " TEST_SPEC "[timing]"
+    PROPERTIES RUN_SERIAL TRUE)
 
 # Real-time handoff stress test from the reference prototype (NFR-01, NFR-02): 10 s with the audio
 # thread paced at 128 frames, 48 kHz, while another thread hammers parameters and swaps
@@ -98,3 +104,16 @@ add_executable(synombie_rt_stress "${PROJECT_SOURCE_DIR}/reference/rt/rt_handoff
 target_compile_features(synombie_rt_stress PRIVATE cxx_std_17)
 target_link_libraries(synombie_rt_stress PRIVATE Threads::Threads)
 add_test(NAME "stress: real-time handoff, 10 s paced" COMMAND synombie_rt_stress paced 10)
+set_tests_properties("stress: real-time handoff, 10 s paced" PROPERTIES RUN_SERIAL TRUE)
+
+# RealtimeSanitizer (R91) proves nothing if it sees nothing: this probe mallocs in a function marked
+# as the audio path is, and passes only when the sanitizer stops it.
+if("realtime" IN_LIST SYNOMBIE_SANITIZERS)
+    add_executable(synombie_rtsan_probe support/RealtimeProbe.cpp)
+    target_link_libraries(synombie_rtsan_probe PRIVATE synombie::dsp)
+    synombie_set_warnings(synombie_rtsan_probe)
+    add_test(NAME "rtsan: a malloc on the audio path is caught" COMMAND synombie_rtsan_probe)
+    set_tests_properties("rtsan: a malloc on the audio path is caught" PROPERTIES
+        ENVIRONMENT "RTSAN_OPTIONS=halt_on_error=0"   # report it and go on: ctest fails any abort
+        PASS_REGULAR_EXPRESSION "RealtimeSanitizer: unsafe-library-call")
+endif()

@@ -182,7 +182,8 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     {
         const auto eventPosition = juce::jlimit (0, numSamples, metadata.samplePosition);
         renderSound (buffer, settings, effects, position, eventPosition - position);
-        handleMidi (metadata.getMessage());
+        if (metadata.numBytes <= 3) // a SysEx means nothing here, and JUCE would malloc to copy it (R01)
+            handleMidi (metadata.getMessage());
         position = eventPosition;
     }
 

@@ -58,7 +58,7 @@ cmake --workflow --preset dev        # Debug build + tests in build/dev/
 
 Requirements: CMake 3.25+, Ninja, a C++20 compiler (MSVC 2022, GCC 11+, Clang 14+, Xcode 15+),
 Git. On Windows, run from an x64 Native Tools (Developer) prompt so Ninja finds MSVC.
-`CMakePresets.json` holds the `dev`, `release`, `asan` and `tsan` builds that CI uses too.
+`CMakePresets.json` holds the `dev`, `release`, `asan`, `tsan` and `rtsan` builds that CI uses too.
 Dependencies (JUCE, Catch2) are cloned at configure time into `.cache/cpm/`, shared by every
 build directory; set `CPM_SOURCE_CACHE` to put them elsewhere. The format check needs
 clang-format 18; without it `verify.sh` skips that check and CI still runs it.
