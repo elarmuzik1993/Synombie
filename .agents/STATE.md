@@ -29,6 +29,8 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
 
 ## Known issues
+- **Look at first:** pluginval crashed once on Linux (segfault as it closed, every test passed; CI run
+  51469389040, seed 0x75fb20b). Unexplained; `engine::ChatWorker`, new then, is not ruled out.
 - Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks. The merge gate runs its own.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
