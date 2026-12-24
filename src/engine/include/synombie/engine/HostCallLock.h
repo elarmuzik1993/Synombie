@@ -20,14 +20,17 @@ namespace synombie::engine
 {
 
 /** Keeps the message thread out of the patch model while the host saves, loads or deletes the
-    instance (AUDIO-THREAD.md R11). Does nothing on the message thread itself. */
+    instance (AUDIO-THREAD.md R11). Does nothing on the message thread itself, or
+    under a lock this thread already holds. */
 class HostCallLock
 {
 public:
     HostCallLock()
     {
 #if SYNOMBIE_LOCKS_HOST_CALLS
-        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        // Not when this thread has it already: JUCE's lock then leaves an inner mutex locked for good.
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr
+            && ! juce::MessageManager::existsAndIsLockedByCurrentThread())
             lock.emplace();
 #endif
     }
