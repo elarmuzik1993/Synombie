@@ -18,6 +18,8 @@ struct Measurements
 
     double centroidHz = 0.0; // brightness: spectral centroid, median over the loud frames
     double rolloff85Hz = 0.0;
+    double lowEndDb = 0.0;  // below 150 Hz, as a share of the whole held note: 0 dB is all of it
+    double highEndDb = 0.0; // from 800 Hz up, likewise: on a bass, its roar
     double noisiness = 0.0; // spectral flatness: 0 tonal, 1 noise
 
     double attackMs = 0.0;         // onset (-60 dB of the peak) to 90 % of the peak

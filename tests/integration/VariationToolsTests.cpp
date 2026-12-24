@@ -1,5 +1,6 @@
 // make_variations and apply_variation (SND-03): measured versions of the live patch, which stays
 // as it is until one is applied, as one undo step.
+#include "synombie/ears/Drift.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/SoundCheck.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -56,6 +57,7 @@ TEST_CASE ("make_variations measures versions and leaves the patch alone (SND-03
     {
         CHECK (v["measurements"].contains ("centroid_hz"));
         CHECK_FALSE (v["changes"].get<std::string>().empty());
+        CHECK (v["style"] == (v["drift"].empty() ? "kept" : "experimental"));
         changes.insert (v["changes"]);
     }
     CHECK (changes.size() == 3);
@@ -128,7 +130,7 @@ TEST_CASE ("variations of every recipe stay clean and mostly keep its words (SND
            "[mcp][ears][engine][guide][variations]")
 {
     const auto guide = json::parse (tools::soundGuide());
-    int met = 0, asked = 0;
+    int met = 0, asked = 0, kept = 0, versions = 0;
     for (const auto& recipe : guide["recipes"])
     {
         patch::Patch p;
@@ -142,9 +144,13 @@ TEST_CASE ("variations of every recipe stay clean and mostly keep its words (SND
         render::Note note;
         note.midiNote = recipe["check"]["note"];
         note.holdSeconds = recipe["check"]["hold_s"];
+        const auto original = engine::measureNote (p.state(), note);
         for (const auto& version : render::makeVariations (p.state(), { 8, 1, 0.5 }))
         {
-            const auto m = json::parse (engine::renderAndAnalyze (version, note));
+            const auto measured = engine::measureNote (version, note);
+            kept += ears::drift (original, measured).empty() ? 1 : 0;
+            ++versions;
+            const auto m = json::parse (engine::toJson (measured));
             INFO (recipe["name"].get<std::string>()
                   << ": " << patch::describeDiff (patch::diff (p.state(), version)) << "\n"
                   << m.dump());
@@ -163,4 +169,9 @@ TEST_CASE ("variations of every recipe stay clean and mostly keep its words (SND
     }
     INFO (met << " of " << asked << " targets met");
     CHECK (met >= asked * 9 / 10);
+
+    // The label says something: most keep the style at the default strength, and some leave it.
+    INFO (kept << " of " << versions << " kept the style");
+    CHECK (kept >= versions / 2);
+    CHECK (kept < versions);
 }

@@ -10,12 +10,13 @@ namespace
 constexpr const char* guide = R"json({
 "steps": [
   "Pick the closest recipe below, or start from the words when none fits.",
-  "Call get_patch. For a new sound, set every listed knob the recipe does not name back to its default and remove the old routes: recipes assume defaults. To change the current sound, skip the recipe and move only the knobs the words ask for.",
+  "Call get_patch. For a new sound, set every listed knob the recipe does not name back to its default and remove the old routes: recipes assume defaults. To change the current sound, skip the recipe and move only the knobs the words ask for. A bit, slightly or a touch is a small step: a cutoff moves by a fifth to a third, never by half or more, and the measure by 10 to 25 percent.",
   "Send the recipe's knobs in one set_params call, then one add_modulation call per route [source, target, amount].",
   "Adapt it to the description before you finish: a recipe is a starting point, not the answer.",
   "Then make one deliberate move beyond what was asked, to surprise: pick a technique below that suits this sound and is not the obvious one, apply it (its knobs in one set_params call, its routes with add_modulation, which also changes the amount of a route that exists), and name it in your reply so it can be kept or taken out. The surprise must still fit the request: a Reese stays a bass, a pad stays soft. Techniques use lfo2, so lfo1 stays the recipe's: use one lfo2 technique at a time.",
-  "When the request is open (surprise me, something like this but different) or the user wants a choice, call make_variations once the sound is close: it nudges and measures several versions. Compare their measurements with the request and each other, apply_variation the most interesting one that still fits, and say what moved and that there are others to hear.",
+  "When the request is open (surprise me, something like this but different) or the user wants a choice, call make_variations once the sound is close: it nudges and measures several versions. Each says whether its style was kept or turned experimental, and how it drifted. Apply the most interesting kept one, also when asked for a surprise: a surprising Reese is still a Reese. Name an experimental one by its number and say what it became, and apply it only when the user asks to leave the style or says yes. If none was kept, call it again with a lower strength. Say what moved and that there are others to hear.",
   "Listen and fix: call render_and_analyze on a note the sound is played at (a recipe's check says which; a bass 36, a pad 60 with hold_s 3) and compare the numbers with the targets of the words asked for (a range [low, high], null for no bound; a recipe's is lists the words it meets). On a miss, move the knobs the words section names and check again, three rounds at most; if it still misses, say which and by how much. Words with no target (gritty, expressive) are judged by ear. Detuned unison voices beat, which can read as a slow attack or level movement: that is not a fault.",
+  "A bass must stay a bass: when you brighten, widen or vary one, compare low_end_db and high_end_db with before. high_end_db is its roar: if it rises by more than 2 dB for a bit brighter, lower filter.resonance and any route to it, then fx.drive, before giving up the cutoff.",
   "Say in a sentence or two what you made and which notes to play. Numbers are not ears: ask how it sounds and adjust."
 ],
 "words": {
@@ -23,6 +24,7 @@ constexpr const char* guide = R"json({
   "bright, open, airy": "raise filter.cutoff_hz (5000 and up), use lp12, or add an octave with osc2.semitones 12",
   "fat, wide, huge": "unison_voices 5 to 7, unison_detune 15 to 30, stereo_spread near 1; osc2 an octave down",
   "clean, mono, tight": "unison_voices 1, short env1.release_ms, no delay",
+  "reese": "two or more detuned saws kept dark (filter.cutoff_hz 300 to 500), moving slowly in the lows and mids; over its high_end_db target, lower filter.resonance and any route to it first, then fx.drive, then the cutoff",
   "sub, deep": "a sine oscillator an octave down, no unison, so the low end stays in the middle",
   "punchy, plucky": "env1.attack_ms under 5 and env1.sustain 0, with env2 to filter.cutoff_hz and a short env2.decay_ms",
   "short, staccato": "env1.release_ms under 150 and no delay tail; a stab also wants env1.sustain under 0.8",
@@ -39,6 +41,7 @@ constexpr const char* guide = R"json({
   "warm": { "centroid_hz": [ 400, 1800 ] },
   "mellow": { "centroid_hz": [ null, 1500 ] },
   "bright": { "centroid_hz": [ 1800, null ] },
+  "reese": { "low_end_db": [ -6, null ], "high_end_db": [ null, -12 ] },
   "sub": { "centroid_hz": [ null, 250 ] },
   "wide": { "stereo_width": [ 0.3, null ] },
   "mono": { "stereo_width": [ null, 0.05 ] },
@@ -95,7 +98,7 @@ constexpr const char* guide = R"json({
     "routes": [ [ "modwheel", "filter.cutoff_hz", 0.25 ], [ "modwheel", "fx.drive", 0.25 ] ] }
 ],
 "recipes": [
-  { "name": "Reese bass", "play": "C1 to C3", "check": { "note": 36, "hold_s": 4 }, "is": [ "dark", "wide", "moving" ],
+  { "name": "Reese bass", "play": "C1 to C3", "check": { "note": 36, "hold_s": 4 }, "is": [ "reese", "dark", "wide", "moving" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 4, "osc1.unison_detune": 22,
                "osc2.enabled": true, "osc2.wavetable": "saw", "osc2.semitones": -12, "osc2.level": 0.5,
                "filter.cutoff_hz": 420, "filter.resonance": 0.15, "env1.sustain": 1, "env1.release_ms": 150,

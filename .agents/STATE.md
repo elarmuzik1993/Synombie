@@ -11,14 +11,13 @@ _Updated 2026-12-24_
 - The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
-Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
-`docs/plans/2026-12-21-surprising-sounds.md`). The guide, ears and variations are in.
+Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
 1. The turn log: `ITurnLog` in `agent`, written by `storage` (EVL-01, `docs/design/TDD.md`).
 2. Undo of an accepted turn in the editor (PAT-05; the last box of its line in `docs/design/PLAN.md`).
 3. With keys set, run `synombie_engine_tests "[.live][hosted]"` (one real chat turn per provider), and
    record replies over the hand-written `claude_*.json` and `openai_*.json` fixtures.
-4. Ask the user, by ear: recipes, techniques and word targets (SND-01, SND-02); whether variations are
-   too timid or too wild (SND-03: `nudge` in `src/schema/Schema.cpp`); reverb, pitch bend, sustain pedal.
+4. Ask the user, by ear: other recipes, techniques, reverb, bend, pedal. Heard 2026-12-24: pad great, first Reese
+   the reference; "a bit brighter" roared, a surprise was cool but no Reese: both answered, not heard again yet.
 5. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
 
 ## Decisions
@@ -32,6 +31,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
   and Windows a host that does so off its main thread still races: a lock there could hang the host.
 - The editor is 1026 px tall (822 with the chat off): more than a laptop may show. Not resizable yet.
 - Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks. The merge gate runs its own.
+- The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
 - Windows PC: builds, `verify.sh` and pushes run inside `vcvars64`. Its `python3` is the Store stub: run

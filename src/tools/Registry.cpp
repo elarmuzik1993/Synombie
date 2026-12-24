@@ -127,13 +127,15 @@ const std::vector<Tool>& allTools()
               "what was asked. Read it before building or changing a sound.",
               json::parse (noArguments) },
             { "render_and_analyze",
-              "Play a test note offline and measure it: brightness (spectral centroid), attack, release, stereo "
+              "Play a test note offline and measure it: brightness (spectral centroid), how much is low and high end, "
+              "attack, release, stereo "
               "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
               "result matches the request. The user hears nothing.",
               json::parse (renderSchema) },
             { "make_variations",
               "Make 2 to 8 versions of the current patch, a few knobs of each nudged within musical ranges, and "
-              "measure each as render_and_analyze does. Use it to explore, or to offer the user a choice. The patch "
+              "measure each as render_and_analyze does, and say which kept the style and which turned experimental. "
+              "Use it to explore, or to offer the user a choice. The patch "
               "does not change until apply_variation. Takes up to a few seconds.",
               json::parse (makeVariationsSchema) },
             { "apply_variation",

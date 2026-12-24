@@ -2,6 +2,8 @@ Sub;peak_dbfs;-6.7
 Sub;rms_db;-18.7
 Sub;centroid_hz;67
 Sub;rolloff85_hz;86
+Sub;low_end_db;-0
+Sub;high_end_db;-60
 Sub;noisiness;0
 Sub;attack_ms;0
 Sub;release_ms;167
@@ -16,6 +18,8 @@ Reese;peak_dbfs;-6
 Reese;rms_db;-9.1
 Reese;centroid_hz;443
 Reese;rolloff85_hz;775
+Reese;low_end_db;-2.5
+Reese;high_end_db;-17.3
 Reese;noisiness;0
 Reese;attack_ms;251
 Reese;release_ms;100
@@ -30,6 +34,8 @@ Wobble;peak_dbfs;1.2
 Wobble;rms_db;-7.1
 Wobble;centroid_hz;1066
 Wobble;rolloff85_hz;1852
+Wobble;low_end_db;-3.1
+Wobble;high_end_db;-9.6
 Wobble;noisiness;0
 Wobble;attack_ms;1383
 Wobble;release_ms;65
@@ -44,6 +50,8 @@ Acid;peak_dbfs;-6
 Acid;rms_db;-6.8
 Acid;centroid_hz;962
 Acid;rolloff85_hz;1830
+Acid;low_end_db;-13.6
+Acid;high_end_db;-11.8
 Acid;noisiness;0
 Acid;attack_ms;1
 Acid;release_ms;50
@@ -58,6 +66,8 @@ Pad in a room;peak_dbfs;-12.4
 Pad in a room;rms_db;-24.1
 Pad in a room;centroid_hz;461
 Pad in a room;rolloff85_hz;797
+Pad in a room;low_end_db;-5.2
+Pad in a room;high_end_db;-14
 Pad in a room;noisiness;0
 Pad in a room;attack_ms;979
 Pad in a room;release_ms;1013
@@ -72,6 +82,8 @@ Open saw;peak_dbfs;-12.2
 Open saw;rms_db;-20.2
 Open saw;centroid_hz;4131
 Open saw;rolloff85_hz;9647
+Open saw;low_end_db;-60
+Open saw;high_end_db;-6.3
 Open saw;noisiness;0
 Open saw;attack_ms;4
 Open saw;release_ms;131
@@ -86,6 +98,8 @@ Supersaw;peak_dbfs;-4.1
 Supersaw;rms_db;-19.1
 Supersaw;centroid_hz;5194
 Supersaw;rolloff85_hz;8742
+Supersaw;low_end_db;-60
+Supersaw;high_end_db;-2.2
 Supersaw;noisiness;0
 Supersaw;attack_ms;67
 Supersaw;release_ms;998
@@ -100,6 +114,8 @@ Pluck;peak_dbfs;-5.7
 Pluck;rms_db;-30.4
 Pluck;centroid_hz;974
 Pluck;rolloff85_hz;1572
+Pluck;low_end_db;-60
+Pluck;high_end_db;-5.9
 Pluck;noisiness;0
 Pluck;attack_ms;20
 Pluck;release_ms;137
@@ -114,6 +130,8 @@ Vowel;peak_dbfs;-20
 Vowel;rms_db;-30.1
 Vowel;centroid_hz;619
 Vowel;rolloff85_hz;797
+Vowel;low_end_db;-21.9
+Vowel;high_end_db;-13.5
 Vowel;noisiness;0
 Vowel;attack_ms;55
 Vowel;release_ms;133
@@ -128,6 +146,8 @@ Gated bell;peak_dbfs;-10.7
 Gated bell;rms_db;-21.8
 Gated bell;centroid_hz;3861
 Gated bell;rolloff85_hz;9388
+Gated bell;low_end_db;-59.1
+Gated bell;high_end_db;-6.6
 Gated bell;noisiness;0
 Gated bell;attack_ms;4
 Gated bell;release_ms;933

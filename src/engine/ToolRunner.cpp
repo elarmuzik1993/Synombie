@@ -1,5 +1,6 @@
 #include "synombie/engine/ToolRunner.h"
 
+#include "synombie/ears/Drift.h"
 #include "synombie/engine/SoundCheck.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/render/Variations.h"
@@ -201,15 +202,19 @@ tools::ToolResult ToolRunner::makeVariations (const json& args)
     if (made->versions.empty())
         return { true, "Nothing to vary: both oscillators are off, so the patch is silent. Turn one on first." };
 
-    const auto original = json::parse (renderAndAnalyze (*base, *note));
+    const auto original = measureNote (*base, *note);
     auto list = json::array();
     for (const auto& version : made->versions)
     {
         if (! alive->load()) // several renders long: a closing plugin does not wait for them all
             return { true, closing };
+        const auto measured = measureNote (version, *note);
+        const auto drifted = ears::drift (original, measured);
         list.push_back ({ { "variation", list.size() + 1 },
                           { "changes", patch::describeDiff (patch::diff (*base, version)) },
-                          { "measurements", json::parse (renderAndAnalyze (version, *note)) } });
+                          { "style", drifted.empty() ? "kept" : "experimental" },
+                          { "drift", drifted },
+                          { "measurements", json::parse (toJson (measured)) } });
     }
 
     const auto kept = onMessageThread (
@@ -222,9 +227,12 @@ tools::ToolResult ToolRunner::makeVariations (const json& args)
         return kept;
     return { false,
              json { { "seed", made->seed },
-                    { "original", original },
+                    { "original", json::parse (toJson (original)) },
                     { "variations", std::move (list) },
-                    { "note", "Nothing has changed yet: apply_variation with this seed picks one." } }
+                    { "note",
+                      "Nothing has changed yet: apply_variation with this seed picks one. Pick a \"kept\" one unless "
+                      "the user asked to leave the style; an \"experimental\" one drifted out of it, as its "
+                      "drift says: offer it by number instead." } }
                  .dump() };
 }
 

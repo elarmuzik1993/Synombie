@@ -1,7 +1,5 @@
 #include "synombie/engine/SoundCheck.h"
 
-#include "synombie/ears/Measurements.h"
-
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -35,7 +33,7 @@ json rounded (const std::optional<double>& value, int places)
 }
 } // namespace
 
-std::string renderAndAnalyze (const patch::PatchState& state, render::Note note)
+ears::Measurements measureNote (const patch::PatchState& state, render::Note note)
 {
     // The release, or a reverb's that outlasts it: long enough to see it fall 40 dB.
     const auto reverb = state.value ("fx.reverb_mix") > 0.0 ? state.value ("fx.reverb_decay_ms") : 0.0;
@@ -51,8 +49,11 @@ std::string renderAndAnalyze (const patch::PatchState& state, render::Note note)
         still = render::renderNote (muted, note);
     }
 
-    const auto m =
-        ears::measure ({ sound.left, sound.right }, note.holdSeconds, note.sampleRate, { still.left, still.right });
+    return ears::measure ({ sound.left, sound.right }, note.holdSeconds, note.sampleRate, { still.left, still.right });
+}
+
+std::string toJson (const ears::Measurements& m)
+{
     if (m.silent)
         return json { { "silent", true }, { "summary", m.summary } }.dump();
 
@@ -61,6 +62,8 @@ std::string renderAndAnalyze (const patch::PatchState& state, render::Note note)
         { "rms_db", rounded (m.rmsDb, 1) },
         { "centroid_hz", rounded (m.centroidHz, 0) },
         { "rolloff85_hz", rounded (m.rolloff85Hz, 0) },
+        { "low_end_db", rounded (m.lowEndDb, 1) },
+        { "high_end_db", rounded (m.highEndDb, 1) },
         { "noisiness", rounded (m.noisiness, 3) },
         { "attack_ms", rounded (m.attackMs, 0) },
         { "release_ms", rounded (m.releaseMs, 0) },
@@ -73,6 +76,11 @@ std::string renderAndAnalyze (const patch::PatchState& state, render::Note note)
         { "clipping", m.clipping },
         { "summary", m.summary }
     }.dump();
+}
+
+std::string renderAndAnalyze (const patch::PatchState& state, const render::Note& note)
+{
+    return toJson (measureNote (state, note));
 }
 
 } // namespace synombie::engine
