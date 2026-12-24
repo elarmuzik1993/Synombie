@@ -13,12 +13,19 @@ namespace synombie::ui
 
 /** The editor: a title, the knob page generated from the schema (RDD SCH-06), the mod routes
     beside it (ENG-05), the chat (CHT-01) and the M0 MCP strip (MCP-05), which the Connect panel of
-    M3 replaces. The chat's on/off toggle (CHT-06) is still to come. Message thread. */
-class SynthEditor : public juce::AudioProcessorEditor
+    M3 replaces. The switch in the header (CHT-06, component id chatSwitch) hides the chat. Message
+    thread. */
+class SynthEditor
+    : public juce::AudioProcessorEditor
+    , private juce::Timer
 {
 public:
     explicit SynthEditor (engine::SynthProcessor& p);
-    ~SynthEditor() override = default;
+    ~SynthEditor() override;
+
+    /** Shows or hides the chat as the user's setting says; a timer calls it, for another instance may
+        have changed it. The window is that much shorter with the chat off. */
+    void followChatSwitch();
 
     KnobPage& getKnobPage() noexcept { return knobs; }
     ChatPanel& getChatPanel() noexcept { return chatPanel; }
@@ -29,8 +36,13 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override { followChatSwitch(); }
+    int heightNow();
+
+    engine::ChatWorker& chat;
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
-    juce::Label hint { {}, "Play MIDI notes. Turn the knobs, or describe a sound in the chat below." };
+    juce::Label hint;
+    juce::ToggleButton chatSwitch { "Chat" };
     KnobPage knobs;
     ModulationPanel modulation;
     ChatPanel chatPanel;

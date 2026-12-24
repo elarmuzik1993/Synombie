@@ -1,0 +1,39 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <atomic>
+#include <memory>
+
+namespace synombie::storage
+{
+
+/** The user's choices, which belong to no patch or DAW project (TDD "Chat off"): settings.json in the
+    app data folder. Read once, when made; written when a choice changes. Without a file they last as
+    long as the object: for tests and headless use. Reading a choice is safe on any thread. */
+class UserSettings
+{
+public:
+    explicit UserSettings (juce::File settingsFile = {});
+
+    /** SYNOMBIE/settings.json in Application Support on macOS, AppData on Windows, ~/.config on Linux. */
+    static juce::File defaultFile();
+
+    /** The one every instance in this process shares, on defaultFile(). */
+    static std::shared_ptr<UserSettings> shared();
+
+    /** Whether the built-in chat is on (CHT-06); it is until the user switches it off. */
+    bool isChatOn() const noexcept { return chatOn.load(); }
+
+    /** Message thread, which writes the few bytes itself until there is an I/O worker. Takes effect at
+        once; false when it could not be written, and so will not be remembered. */
+    bool setChatOn (bool on);
+
+private:
+    juce::File file;
+    std::atomic<bool> chatOn { true };
+
+    JUCE_DECLARE_NON_COPYABLE (UserSettings)
+};
+
+} // namespace synombie::storage

@@ -227,3 +227,30 @@ TEST_CASE ("the editor has room for the chat below the knobs", "[ui][chat]")
     CHECK (panel.getBottom() <= editor.getHeight());
     CHECK (panel.getY() >= editor.getKnobPage().getBottom());
 }
+
+TEST_CASE ("the switch in the header hides the chat in every editor, and brings it back (CHT-06)", "[ui][chat]")
+{
+    const auto settings = std::make_shared<storage::UserSettings>();
+    engine::SynthProcessor p (settings), q (settings);
+    ui::SynthEditor editor (p), other (q);
+    const auto full = editor.getHeight();
+    const auto knobs = editor.getKnobPage().getBounds();
+    auto& chatSwitch = child<juce::ToggleButton> (editor, "chatSwitch");
+    CHECK (chatSwitch.getToggleState());
+
+    chatSwitch.setToggleState (false, juce::sendNotificationSync);
+    CHECK_FALSE (p.getChat().isOn());
+    CHECK_FALSE (editor.getChatPanel().isVisible());
+    CHECK (editor.getHeight() < full);
+    CHECK (editor.getKnobPage().getBounds() == knobs);
+    CHECK (editor.getMcpPanel().getBottom() <= editor.getHeight());
+
+    other.followChatSwitch(); // its timer's work
+    CHECK_FALSE (other.getChatPanel().isVisible());
+    CHECK_FALSE (child<juce::ToggleButton> (other, "chatSwitch").getToggleState());
+    CHECK_FALSE (ui::SynthEditor (q).getChatPanel().isVisible()); // opened while it is off
+
+    chatSwitch.setToggleState (true, juce::sendNotificationSync);
+    CHECK (editor.getChatPanel().isVisible());
+    CHECK (editor.getHeight() == full);
+}

@@ -10,15 +10,23 @@
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/storage/UserSettings.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace synombie::engine
 {
+
+/** The user's settings, one object for every instance in the process (CHT-06). */
+inline std::shared_ptr<storage::UserSettings> sharedUserSettings()
+{
+    return storage::UserSettings::shared();
+}
 
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
@@ -29,7 +37,9 @@ namespace synombie::engine
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
-    SynthProcessor();
+    /** The plugin passes sharedUserSettings(); without them the user's own file is never touched. */
+    explicit SynthProcessor (
+        std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>());
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;

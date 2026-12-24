@@ -20,9 +20,10 @@ juce::String toString (const std::string& s)
 } // namespace
 
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
-                        storage::PresetLibrary presets)
+                        storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings)
     : binding (patchBinding),
       http (std::move (client)),
+      settings (std::move (userSettings)),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
       session (*http, host, clock)
 {
@@ -30,6 +31,7 @@ ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttp
 
 ChatWorker::~ChatWorker()
 {
+    stopTimer();
     alive->store (false); // a reply already posted to the message thread is dropped
     runner.shutdown();    // a tool waiting for the message thread returns now
     cancel();
@@ -43,7 +45,7 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
     JUCE_ASSERT_MESSAGE_THREAD
 
     auto connection = connectionTo (presetId, baseUrl, model);
-    if (connection.preset == nullptr || isBusy())
+    if (connection.preset == nullptr || isBusy() || ! isOn())
         return false;
 
     accept();
@@ -54,6 +56,8 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
     ++revision;
     busy = true;
     cancelled = false;
+    dropTurn = false;
+    startTimerHz (15); // until the turn is decided: another instance may switch the chat off
 
     worker = std::thread (
         [this, to = std::move (connection), text = prompt.trim().toStdString(), onDone = std::move (done),
@@ -85,7 +89,33 @@ ChatWorker::Reply ChatWorker::finish (const agent::TurnResult& result)
     transcript.back().reply = reply;
     transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
     ++revision;
+    if (dropTurn || ! isOn())
+    {
+        reject();
+        reply.changes.clear();
+    }
     return reply;
+}
+
+bool ChatWorker::setOn (bool on)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    const auto saved = settings->setChatOn (on);
+    followSwitch();
+    return saved;
+}
+
+void ChatWorker::followSwitch()
+{
+    if (! isOn())
+    {
+        if (! isBusy())
+            accept();
+        else if (! std::exchange (dropTurn, true))
+            cancel();
+    }
+    if (! isBusy() && ! isUndecided())
+        stopTimer();
 }
 
 void ChatWorker::cancel()

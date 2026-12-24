@@ -54,6 +54,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/OfflineRenderer.cpp
     support/WavFile.cpp
     integration/AgentUndoTests.cpp
+    integration/ChatSwitchTests.cpp
     integration/ChatWorkerTests.cpp
     integration/EffectsTests.cpp
     integration/HandOverStressTests.cpp
