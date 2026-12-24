@@ -59,12 +59,13 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-03 | 2 ADSR envelopes: env1 fixed to amplitude, env2 assignable | Attack and decay times within 10% of the knob value |
 | ENG-04 | 2 LFOs with sine, triangle, saw and square, 0.01 to 40 Hz | Measured rate within 1% |
 | ENG-05 | Mod matrix: sources env2, lfo1, lfo2, velocity and mod wheel to any modulatable parameter, amount −1 to 1 | Each source moves a target by the expected amount |
-| ENG-06 | Drive (amount, mix), delay (time, feedback, mix) and master volume | Unit tests per control |
+| ENG-06 | Drive (amount, mix; a low amount warms, a high one distorts), delay (time, feedback, mix) and master volume | Unit tests per control |
 | ENG-07 | Knob changes are smooth with no zipper noise | Cutoff jump 100 to 10,000 Hz: largest step under 0.01 octave per sample |
 | ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
 | ENG-10 | Pitch bend moves every voice's pitch, range set by `voice.bend_range_st` (0 to 24 semitones, default 2), smoothed with no zipper noise | Full bend up and down lands within 1 cent of the range; a bend sweep's largest pitch step under 0.01 semitone per sample |
 | ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
 | ENG-15 | Reverb after the delay: decay (time to −60 dB), size, damping and mix, off at mix 0 (added by the user, 2026-12-22) | Matches the prototype; falls 60 dB in the decay asked for, or in the room's own ring (0.6 to 2.3 s by size) if that is longer, at every sample rate (the dampers shorten it by up to a quarter at 6 s); no click when a knob jumps; bit-identical output at mix 0 |
+| ENG-16 | Output limiter after the master volume: a patch or chord that is too loud is turned down, never clipped; nothing below −0.3 dBFS is touched (after the user heard distortion, 2026-12-24) | Eight loud notes stay under the ceiling; below it the output is bit for bit the same; a loud low sine keeps its shape within 1% |
 
 ### Parameter schema and presets (SCH)
 

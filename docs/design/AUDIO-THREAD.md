@@ -162,7 +162,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 - **R36. Finite output, whatever the AI writes.** `ScopedNoDenormals` covers the block. The
   filter clamps its state at full resonance, the delay clamps at `fx.delay_feedback` 0.95, the
   drive clamps its input; a voice whose output turns NaN or infinite is reset to silence, and
-  the master stage never passes a non-finite sample to the host.
+  the output limiter (ENG-16) never passes a non-finite sample to the host.
 - **R37. Deterministic.** Unison start phases, the wavescript `noise()` table and anything else
   random use a per-instance generator seeded in `prepareToPlay` and `reset()`, never a global
   one. The same patch, MIDI and block size give the same samples, which the regression renders,

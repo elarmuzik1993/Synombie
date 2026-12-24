@@ -66,6 +66,8 @@ result here as a dated line.
   - [x] Reverb (ENG-15), after the delay: Surge XT's Reverb 2 rewritten in `dsp::Reverb`, with decay,
         size, damping and mix; at 48 kHz within -55 dB of the original for the same
         loop gain (the decay knob counts the whole loop, the dampers follow the sample rate)
+  - [x] A gentle drive and an output limiter (ENG-06, ENG-16, 2026-12-24): the user heard distortion on the
+        basses. They reach the drive 10 dB over full scale, and at 0.1 a third of the sound was distortion
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.

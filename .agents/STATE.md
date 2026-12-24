@@ -4,7 +4,7 @@ _Updated 2026-12-24_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
-- Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and the reverb (ENG-15) play, and every knob is heard
+- Sound: ENG-01 to ENG-07, ENG-10, ENG-11, reverb and limiter (ENG-15, ENG-16) play, and every knob is heard
   (env2 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - The chat panel (`ui::ChatPanel`, `ui::DiffCard`) drives `engine::ChatWorker`; a switch in the header hides
   it (CHT-06). Tested with a scripted model only. The chat and MCP run the same tools (`engine::ToolRunner`).
@@ -16,8 +16,8 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 2. Undo of an accepted turn in the editor (PAT-05; the last box of its line in `docs/design/PLAN.md`).
 3. With keys set, run `synombie_engine_tests "[.live][hosted]"` (one real chat turn per provider), and
    record replies over the hand-written `claude_*.json` and `openai_*.json` fixtures.
-4. Ask the user, by ear: other recipes, techniques, reverb, bend, pedal. Heard 2026-12-24: pad great, first Reese
-   the reference; "a bit brighter" roared, a surprise was cool but no Reese: both answered, not heard again yet.
+4. Ask the user, by ear: other recipes, techniques, reverb, bend, pedal. Heard 2026-12-24: pad great; a Reese is
+   clean (no resonance, no drive), experimental is not a wah. The new guide's four sounds: no verdict yet.
 5. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
 
 ## Decisions

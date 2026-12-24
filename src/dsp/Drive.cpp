@@ -6,6 +6,12 @@
 namespace synombie::dsp
 {
 
+double Drive::gainAt (double amount) noexcept
+{
+    constexpr double least = 0.06, most = 21.0;
+    return least * std::pow (most / least, amount);
+}
+
 void Drive::prepare (double sampleRate) noexcept
 {
     const auto rate = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -60,7 +66,7 @@ void Drive::process (const DriveSettings& settings, const Modulation& modulation
     }
 
     // The gain and its make-up move in a line across the call.
-    const auto gainFrom = 1.0 + 20.0 * a, gainTo = 1.0 + 20.0 * b;
+    const auto gainFrom = gainAt (a), gainTo = gainAt (b);
     const auto scaleFrom = 1.0 / std::tanh (gainFrom), scaleTo = 1.0 / std::tanh (gainTo);
     const auto gainStep = (gainTo - gainFrom) / numSamples, scaleStep = (scaleTo - scaleFrom) / numSamples;
     for (int i = 0; i < numSamples; ++i)

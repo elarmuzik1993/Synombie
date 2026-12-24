@@ -65,7 +65,9 @@ bool allFinite (const juce::AudioBuffer<float>& x)
 
 TEST_CASE ("a chat turn and its Reject change a sounding note without a click (R94)", "[audio][realtime][mid-note]")
 {
-    const Edits base { { "osc1.wt_pos", 0.1 }, { "filter.cutoff_hz", 900 }, { "env1.sustain", 1 } };
+    const Edits base {
+        { "osc1.wt_pos", 0.1 }, { "filter.cutoff_hz", 900 }, { "env1.sustain", 1 }, { "master.volume_db", -18 }
+    }; // clear of the output limiter
     const Edits turn { { "filter.cutoff_hz", 400 },
                        { "filter.resonance", 0.5 },
                        { "osc1.level", 0.4 },

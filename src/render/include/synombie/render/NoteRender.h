@@ -28,7 +28,8 @@ struct StereoBuffer
 /** Renders one note of a patch offline, through the same voice pool and mapping the processor
     plays, in blocks of 128 samples (R37): what the ears and History previews hear (TDD "Ears").
     Today that is the oscillators and amp envelope through the master volume; each engine block
-    joins it as it lands in M1. Any thread but the audio thread; allocates its buffer. */
+    joins it as it lands in M1. Not through the plugin's output limiter (ENG-16), so the ears see a
+    patch that is too loud. Any thread but the audio thread; allocates its buffer. */
 StereoBuffer renderNote (const patch::PatchState& state, const Note& note = {});
 
 } // namespace synombie::render

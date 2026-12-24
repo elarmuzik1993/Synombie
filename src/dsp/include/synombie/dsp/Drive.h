@@ -13,16 +13,20 @@ struct DriveSettings
     double mix = 1.0;    // fx.drive_mix, 0 (dry) to 1
 };
 
-/** The prototype's distortion, on the sum of the voices: tanh (g x) / tanh (g) with g = 1 + 20 amount,
-    mixed with the dry signal.
+/** The prototype's distortion, on the sum of the voices: tanh (g x) / tanh (g), mixed with the dry signal.
+    The knob moves g by equal ratios, from 0.06 to 21: a bass of detuned saws arrives 10 dB over full
+    scale, and a touch of drive warms it (under 1 % distortion at 0.1) where only a high one flattens it.
 
-    At amount 0 it is off, bit for bit. Just above 0 the curve already bends (g is 1, not 0), so
+    At amount 0 it is off, bit for bit. Just above 0 the curve already bends a little, so
     going on or off crossfades over 5 ms (R15). With a route on the amount it stays on while the
     modulation passes through 0, as the prototype does. Amount and mix glide over 20 ms (R13).
     Real-time safe. */
 class Drive
 {
 public:
+    /** g at an amount from 0 to 1. */
+    static double gainAt (double amount) noexcept;
+
     void prepare (double sampleRate) noexcept;
 
     /** The next process() takes its settings at once, with no glide or fade. */

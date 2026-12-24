@@ -104,7 +104,7 @@ constexpr std::array table {
     choice   ("lfo2.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo2.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
 
-    varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount", true)),
+    varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount: warm up to 0.3, plainly dirty from 0.5", true)),
     floating ("fx.drive_mix", 1.0, 0, 1, {}, lin, "Distortion dry/wet"),
     rhythmic (0.19, floating ("fx.delay_ms", 375.0, 1, 2000, "ms", lg, "Delay time")),
     varied (0.3, floating ("fx.delay_feedback", 0.35, 0, 0.95, {}, lin, "Delay feedback")),
