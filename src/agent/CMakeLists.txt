@@ -1,8 +1,7 @@
 # One chat turn (RDD CHT-02, CHT-04) and the contracts it needs (IHttpClient, IToolHost, IClock). Pure C++20: no JUCE, no threads of its own (docs/ARCHITECTURE.md).
 add_library(synombie_agent STATIC
     ChatSession.cpp
-    Exchange.cpp
-    PromptCall.cpp)
+    Exchange.cpp)
 add_library(synombie::agent ALIAS synombie_agent)
 
 target_include_directories(synombie_agent PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")

@@ -19,11 +19,11 @@ result here as a dated line.
   - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
         prototype (40 parameters), host parameters and the knob page generated from it
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
-        `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19 (cold 55 s, warm
+        `agent`, `net`); Ollama verified live 2026-12-19 (cold 55 s, warm
         3 s), OpenRouter waits
         for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
   - [ ] Ahead of M2: Claude (Anthropic Messages adapter, PRV-01) and Gemini (Google's OpenAI
-        endpoint) presets in the same strip, fixture-tested; live check waits for
+        endpoint) presets, fixture-tested; live check waits for
         `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` (`synombie_engine_tests "[.live][hosted]"`)
   - [x] MCP spike: serve set_params on 127.0.0.1 (MCP-01); no library, a hand-written server
         in `net` (PO-03)
@@ -90,7 +90,9 @@ result here as a dated line.
   - [x] The agent loop (CHT-02, CHT-04, CHT-05): `agent::ChatSession`, with budgets, cancel and session
         history, tested with a scripted model on both wires
   - [x] The chat worker (CHT-03, PAT-05): `engine::ChatWorker` runs each turn on its own thread, on the
-        tools MCP uses (`engine::ToolRunner`). The editor has no chat panel yet
+        tools MCP uses (`engine::ToolRunner`)
+  - [x] The chat panel and diff card (CHT-01, PAT-04, PAT-05): `ui::ChatPanel` and `ui::DiffCard`, tested with a
+        scripted model; a chat outlives a closed editor. Undo of an accepted turn is not in the editor yet
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)

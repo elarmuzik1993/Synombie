@@ -32,7 +32,7 @@ add_executable(synombie_unit_tests
     unit/providers/AnthropicMessagesTests.cpp
     unit/providers/OpenAiChatTests.cpp
     unit/agent/ChatSessionTests.cpp
-    unit/agent/PromptCallTests.cpp
+    unit/agent/ProviderRequestTests.cpp
     unit/tools/ArgumentsTests.cpp
     unit/tools/PatchToolsTests.cpp
     unit/tools/RegistryTests.cpp)
@@ -66,7 +66,6 @@ target_sources(synombie_engine_tests PRIVATE
     integration/PatchBindingTests.cpp
     integration/PresetLibraryTests.cpp
     integration/ProcessorTests.cpp
-    integration/ProviderCallTests.cpp
     integration/SoundCheckTests.cpp
     integration/SoundGuideTests.cpp
     integration/VariationToolsTests.cpp
@@ -92,8 +91,8 @@ target_link_libraries(synombie_engine_tests PRIVATE
     Catch2::Catch2WithMain)
 if(TARGET synombie::ui)
     # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
-    target_sources(synombie_engine_tests PRIVATE ui/KnobPageTests.cpp ui/ModulationPanelTests.cpp
-                                                         ui/ProviderPanelTests.cpp)
+    target_sources(synombie_engine_tests PRIVATE ui/ChatPanelTests.cpp ui/KnobPageTests.cpp
+                                                         ui/ModulationPanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)

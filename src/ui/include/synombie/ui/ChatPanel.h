@@ -1,0 +1,64 @@
+#pragma once
+
+#include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/Providers.h"
+#include "synombie/ui/DiffCard.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <vector>
+
+namespace synombie::ui
+{
+
+/** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept or reject
+    what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
+    closing the editor during a turn, or before deciding, loses nothing. Children carry component ids
+    (provider, baseUrl, model, key, newChat, transcript, diff, status, prompt, send, cancel) for tests
+    and accessibility. Message thread. */
+class ChatPanel
+    : public juce::Component
+    , private juce::Timer
+{
+public:
+    explicit ChatPanel (engine::ChatWorker& worker);
+    ~ChatPanel() override;
+
+    static constexpr int preferredHeight = 196;
+
+    /** Shows the chat as it is now; a timer calls it, so a caller seldom has to. */
+    void refresh();
+
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+
+private:
+    /** What refresh() last showed. */
+    struct Shown
+    {
+        int revision = -1;
+        bool busy = false;
+        bool undecided = false;
+        bool operator== (const Shown&) const = default;
+    };
+
+    void timerCallback() override { refresh(); }
+    void choose (int index);
+    void send();
+    void cancel();
+    juce::String transcriptText() const;
+
+    engine::ChatWorker& chat;
+    std::vector<engine::ProviderChoice> choices = engine::providerChoices();
+    Shown shown;
+
+    juce::ComboBox provider;
+    juce::TextEditor baseUrl, model, prompt, transcript;
+    juce::Label key, status;
+    juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" };
+    DiffCard diff;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatPanel)
+};
+
+} // namespace synombie::ui

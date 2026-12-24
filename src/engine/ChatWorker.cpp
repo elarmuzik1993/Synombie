@@ -1,6 +1,6 @@
 #include "synombie/engine/ChatWorker.h"
 
-#include "synombie/engine/ProviderCall.h"
+#include "synombie/engine/Providers.h"
 
 #include <juce_events/juce_events.h>
 
@@ -42,13 +42,16 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    auto connection = ProviderCall::connectionTo (presetId, baseUrl, model);
+    auto connection = connectionTo (presetId, baseUrl, model);
     if (connection.preset == nullptr || isBusy())
         return false;
 
     accept();
     if (worker.joinable()) // the last turn has finished: busy was false
         worker.join();
+    transcript.push_back ({ prompt.trim(), {}, Turn::State::running });
+    provider = { presetId, baseUrl, model };
+    ++revision;
     busy = true;
     cancelled = false;
 
@@ -79,6 +82,9 @@ ChatWorker::Reply ChatWorker::finish (const agent::TurnResult& result)
                   binding.patch().pending() };
     if (reply.changes.empty()) // nothing to decide: close the transaction, which leaves no undo step
         binding.edit ([] (patch::Patch& p) { return p.commit(); });
+    transcript.back().reply = reply;
+    transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
+    ++revision;
     return reply;
 }
 
@@ -109,6 +115,9 @@ void ChatWorker::decide (bool accepted)
             return accepted;
         });
     session.decided (accepted);
+    if (! transcript.empty())
+        transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
+    ++revision;
 }
 
 bool ChatWorker::startNewChat()
@@ -117,6 +126,8 @@ bool ChatWorker::startNewChat()
         return false;
     accept();
     session.clear();
+    transcript.clear();
+    ++revision;
     return true;
 }
 
