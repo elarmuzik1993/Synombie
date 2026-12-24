@@ -1,0 +1,229 @@
+// The chat panel (RDD CHT-01, PAT-04, PAT-05) on a real instance with a scripted model, no window and
+// no network: a turn from prompt to decision, cancelling, and an editor closed on the way.
+#include "fakes/FakeHttpClient.h"
+#include "fakes/ScriptedModel.h"
+#include "synombie/engine/Parameters.h"
+#include "synombie/ui/ChatPanel.h"
+#include "synombie/ui/SynthEditor.h"
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <chrono>
+#include <memory>
+
+using namespace synombie;
+using namespace std::chrono_literals;
+using Catch::Matchers::ContainsSubstring;
+using Results = std::vector<test::ScriptedModel::Result>;
+using Says = test::ScriptedModel::Says;
+
+namespace
+{
+Says closesTheFilter (const Results& results, int)
+{
+    if (! results.empty())
+        return { "Darker now." };
+    return { "", { { "set_params", { { "changes", { { { "id", "filter.cutoff_hz" }, { "value", 900 } } } } } } } };
+}
+
+template<typename T>
+T& child (juce::Component& parent, const char* id)
+{
+    auto* c = dynamic_cast<T*> (parent.findChildWithID (id));
+    REQUIRE (c != nullptr);
+    return *c;
+}
+
+/** An instance, a chat on it whose provider is the test's, and the panel, set to Ollama: no key. */
+struct Fixture
+{
+    explicit Fixture (std::unique_ptr<agent::IHttpClient> client)
+        : chat (processor.getPatchBinding(), std::move (client))
+    {
+        open();
+        child<juce::ComboBox> (*panel, "provider").setSelectedItemIndex (1, juce::sendNotificationSync);
+    }
+
+    void open()
+    {
+        panel = std::make_unique<ui::ChatPanel> (chat);
+        panel->setSize (948, ui::ChatPanel::preferredHeight);
+    }
+
+    void click (const char* id) { child<juce::TextButton> (*panel, id).onClick(); }
+    void clickDiff (const char* id) { child<juce::TextButton> (diff(), id).onClick(); }
+    juce::Component& diff() { return child<juce::Component> (*panel, "diff"); }
+    bool shows (const char* id) { return child<juce::Component> (*panel, id).isVisible(); }
+
+    std::string text (const char* id) { return child<juce::TextEditor> (*panel, id).getText().toStdString(); }
+    std::string status() { return child<juce::Label> (*panel, "status").getText().toStdString(); }
+
+    void send (const char* message)
+    {
+        child<juce::TextEditor> (*panel, "prompt").setText (message, false);
+        click ("send");
+    }
+
+    void waitForTurn()
+    {
+        const auto until = std::chrono::steady_clock::now() + 20s;
+        while (chat.isBusy() && std::chrono::steady_clock::now() < until)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        REQUIRE_FALSE (chat.isBusy());
+        if (panel != nullptr)
+            panel->refresh();
+    }
+
+    double cutoff() { return processor.getPatchBinding().patch().state().value ("filter.cutoff_hz"); }
+
+    engine::SynthProcessor processor;
+    engine::ChatWorker chat;
+    std::unique_ptr<ui::ChatPanel> panel;
+};
+} // namespace
+
+TEST_CASE ("the chat panel offers every preset and fills in its URL and model", "[ui][chat]")
+{
+    engine::SynthProcessor p;
+    ui::ChatPanel panel (p.getChat());
+
+    auto& provider = child<juce::ComboBox> (panel, "provider");
+    REQUIRE (provider.getNumItems() == 4);
+    CHECK (provider.getText() == "OpenRouter");
+    CHECK (child<juce::TextEditor> (panel, "baseUrl").getText() == "https://openrouter.ai/api/v1");
+    CHECK_THAT (child<juce::Label> (panel, "key").getText().toStdString(), ContainsSubstring ("OPENROUTER_API_KEY"));
+
+    provider.setSelectedItemIndex (1, juce::sendNotificationSync);
+    CHECK (child<juce::TextEditor> (panel, "baseUrl").getText() == "http://localhost:11434/v1");
+    CHECK (child<juce::TextEditor> (panel, "model").getText() == "qwen2.5:14b");
+    CHECK (child<juce::Label> (panel, "key").getText() == "No key needed");
+}
+
+TEST_CASE ("a prompt changes the sound and shows its reply and its changes to decide", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    CHECK_FALSE (f.shows ("diff"));
+
+    f.send ("darker");
+    CHECK (f.text ("prompt").empty());
+    CHECK (f.shows ("cancel"));
+    CHECK_FALSE (f.shows ("send"));
+    CHECK_THAT (f.text ("transcript"), ContainsSubstring ("You: darker")); // while it runs
+
+    f.waitForTurn();
+    CHECK (f.shows ("send"));
+    CHECK_FALSE (f.shows ("cancel"));
+    CHECK_THAT (f.text ("transcript"), ContainsSubstring ("Darker now."));
+    REQUIRE (f.shows ("diff"));
+    CHECK (child<juce::TextEditor> (f.diff(), "changes").getText()
+           == juce::String::fromUTF8 ("filter.cutoff_hz 8000 \xe2\x86\x92 900 Hz"));
+    CHECK (f.cutoff() == Catch::Approx (900.0));
+
+    SECTION ("accept keeps it")
+    {
+        f.clickDiff ("accept");
+        CHECK (f.cutoff() == Catch::Approx (900.0));
+        CHECK_THAT (f.text ("transcript"), ContainsSubstring ("[Accepted]"));
+    }
+    SECTION ("reject puts the sound back")
+    {
+        f.clickDiff ("reject");
+        CHECK (f.cutoff() == Catch::Approx (8000.0));
+        CHECK_THAT (f.text ("transcript"), ContainsSubstring ("[Rejected]"));
+    }
+    SECTION ("a new chat accepts it and starts empty")
+    {
+        f.click ("newChat");
+        CHECK (f.cutoff() == Catch::Approx (900.0));
+        CHECK (f.text ("transcript").empty());
+    }
+    CHECK_FALSE (f.shows ("diff"));
+    CHECK (f.status().empty());
+}
+
+TEST_CASE ("the card drops a change once the user moves that knob (PAT-06)", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (
+        [] (const Results& results, int) -> Says
+        {
+            if (! results.empty())
+                return { "Done." };
+            return { "",
+                     { { "set_params",
+                         { { "changes",
+                             { { { "id", "filter.cutoff_hz" }, { "value", 900 } },
+                               { { "id", "fx.drive" }, { "value", 0.5 } } } } } } } };
+        }));
+    f.send ("darker and dirtier");
+    f.waitForTurn();
+    auto& changes = child<juce::TextEditor> (f.diff(), "changes");
+    CHECK (changes.getText().contains ("filter.cutoff_hz"));
+
+    auto& cutoff = *f.processor.getState().getParameter (engine::params::idFor ("filter.cutoff_hz").getParamID());
+    cutoff.setValueNotifyingHost (cutoff.convertTo0to1 (2000.0f));
+    f.processor.getPatchBinding().pullFromHost(); // its timer's work
+    f.panel->refresh();
+    CHECK_FALSE (changes.getText().contains ("filter.cutoff_hz"));
+    CHECK (changes.getText().contains ("fx.drive"));
+
+    f.clickDiff ("reject");
+    CHECK (f.cutoff() == Catch::Approx (2000.0).epsilon (0.001)); // the user's own stays
+}
+
+TEST_CASE ("Cancel ends the turn, and what was typed meanwhile stays", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse {}, 30s));
+    f.send ("darker");
+    f.send ("and wider"); // refused while the turn runs
+
+    f.click ("cancel");
+    CHECK (f.status() == "Cancelling...");
+    f.waitForTurn();
+    CHECK_THAT (f.text ("transcript"), ContainsSubstring ("Cancelled."));
+    CHECK (f.text ("prompt") == "and wider");
+    CHECK (f.shows ("send"));
+    CHECK_FALSE (f.shows ("diff"));
+}
+
+TEST_CASE ("closing the editor during a turn loses nothing", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    child<juce::TextEditor> (*f.panel, "model").setText ("my-model", false);
+    f.send ("darker");
+    f.panel.reset();
+    f.waitForTurn();
+
+    f.open();
+    CHECK (f.text ("model") == "my-model");
+    CHECK (child<juce::ComboBox> (*f.panel, "provider").getText() == "Ollama (local)");
+    CHECK_THAT (f.text ("transcript"), ContainsSubstring ("Darker now."));
+    REQUIRE (f.shows ("diff"));
+    f.clickDiff ("reject");
+    CHECK (f.cutoff() == Catch::Approx (8000.0));
+}
+
+TEST_CASE ("an empty message is not sent, and a failure is told in the conversation", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse { 0, {} }));
+    f.send ("  ");
+    CHECK (f.status() == "Type a message first.");
+    CHECK (f.chat.turns().empty());
+
+    f.send ("darker");
+    f.waitForTurn();
+    CHECK_THAT (f.text ("transcript"), ContainsSubstring ("Could not reach"));
+    CHECK_FALSE (f.shows ("diff"));
+}
+
+TEST_CASE ("the editor has room for the chat below the knobs", "[ui][chat]")
+{
+    engine::SynthProcessor p;
+    ui::SynthEditor editor (p);
+    const auto& panel = editor.getChatPanel();
+
+    CHECK (panel.getHeight() == ui::ChatPanel::preferredHeight);
+    CHECK (panel.getBottom() <= editor.getHeight());
+    CHECK (panel.getY() >= editor.getKnobPage().getBottom());
+}

@@ -53,7 +53,7 @@ Ahead of M2, over MCP ([design note](../plans/2026-12-21-surprising-sounds.md)):
 
 In M2:
 
-- [ ] Chat panel with provider picker, model name and editable base URL (CHT-01, PRV-02)
+- [x] Chat panel with provider picker, model name and editable base URL (CHT-01, PRV-02)
 - [ ] Both adapters with recorded fixtures; non-streaming tool steps; text tool-call fallback; basic schema level (PRV-01, PRV-03 to PRV-05)
 - [ ] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
 - [ ] Plain error messages for each failure (CHT-05)

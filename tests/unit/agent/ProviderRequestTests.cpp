@@ -1,7 +1,7 @@
-// One prompt, one reply (RDD PRV-02), against a fake HTTP client: what is sent, and one plain
+// A chat turn's request to each provider preset (RDD PRV-02), against a fake HTTP client: what is sent, and one plain
 // sentence for each way it can fail (CHT-05).
 #include "fakes/FakeHttpClient.h"
-#include "synombie/agent/PromptCall.h"
+#include "synombie/agent/ChatSession.h"
 #include "synombie/providers/Preset.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,13 +10,46 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 
 using namespace synombie;
 using Catch::Matchers::ContainsSubstring;
 
 namespace
 {
-agent::PromptRequest request (std::string_view presetId, std::string key = {})
+struct Request
+{
+    agent::Connection connection;
+    std::string prompt;
+};
+
+struct Reply
+{
+    bool ok = false;
+    std::string text, error;
+};
+
+/** One turn whose model calls no tools. */
+Reply sendPrompt (agent::IHttpClient& http, const Request& request)
+{
+    struct NoTools final : agent::IToolHost
+    {
+        void beginTurn (std::string_view) override {}
+        tools::ToolResult call (const tools::Tool&, const nlohmann::json&) override { return { true, "none here" }; }
+        std::string changes() override { return {}; }
+        void rejectTurn() override {}
+    } host;
+    struct StoppedClock final : agent::IClock
+    {
+        std::chrono::milliseconds now() const override { return {}; }
+    } clock;
+    const std::atomic<bool> cancelled { false };
+    const auto turn = agent::ChatSession (http, host, clock).run (request.connection, request.prompt, cancelled);
+    return { turn.end == agent::TurnEnd::done, turn.text, turn.note };
+}
+
+Request request (std::string_view presetId, std::string key = {})
 {
     const auto* preset = providers::findPreset (presetId);
     REQUIRE (preset != nullptr);
@@ -30,7 +63,7 @@ const auto okReply = R"({"choices": [{"message": {"role": "assistant", "content"
 TEST_CASE ("a prompt goes to the preset's chat endpoint with the model and, if any, the key", "[agent]")
 {
     test::FakeHttpClient http ({ 200, okReply });
-    const auto result = agent::sendPrompt (http, request ("openrouter", "sk-test"));
+    const auto result = sendPrompt (http, request ("openrouter", "sk-test"));
 
     REQUIRE (result.ok);
     CHECK (result.text == "Try a detuned saw.");
@@ -42,7 +75,7 @@ TEST_CASE ("a prompt goes to the preset's chat endpoint with the model and, if a
 
     const auto body = nlohmann::json::parse (sent[0].body);
     CHECK (body["model"] == "openrouter/auto");
-    CHECK (body["messages"][0]["content"] == "a dark reese bass");
+    CHECK (body["messages"][1]["content"] == "a dark reese bass");
 
     const auto auth = std::find_if (sent[0].headers.begin(), sent[0].headers.end(),
                                     [] (const auto& h) { return h.first == "Authorization"; });
@@ -56,7 +89,7 @@ TEST_CASE ("a local preset sends no key, and an edited base URL is used as typed
     auto r = request ("ollama");
     r.connection.baseUrl = "http://192.168.1.20:11434/v1/"; // trailing slash typed by the user
 
-    REQUIRE (agent::sendPrompt (http, r).ok);
+    REQUIRE (sendPrompt (http, r).ok);
     const auto sent = http.requests();
     CHECK (sent[0].url == "http://192.168.1.20:11434/v1/chat/completions");
     CHECK (sent[0].timeoutMs == 180000); // a cold local model takes a while to load
@@ -69,7 +102,7 @@ TEST_CASE ("Claude gets the Messages endpoint, its key header and the fallback b
     const auto claudeReply =
         R"({"content": [{"type": "text", "text": "Try a detuned saw."}], "stop_reason": "end_turn"})";
     test::FakeHttpClient http ({ 200, claudeReply });
-    const auto result = agent::sendPrompt (http, request ("claude", "sk-ant-test"));
+    const auto result = sendPrompt (http, request ("claude", "sk-ant-test"));
 
     REQUIRE (result.ok);
     CHECK (result.text == "Try a detuned saw.");
@@ -96,18 +129,18 @@ TEST_CASE ("Claude gets the Messages endpoint, its key header and the fallback b
     CHECK (body["messages"][0]["content"] == "a dark reese bass");
 
     test::FakeHttpClient refused ({ 200, R"({"content": [], "stop_reason": "refusal"})" });
-    CHECK_THAT (agent::sendPrompt (refused, request ("claude", "k")).error, ContainsSubstring ("declined"));
+    CHECK_THAT (sendPrompt (refused, request ("claude", "k")).error, ContainsSubstring ("declined"));
 
     test::FakeHttpClient busy (
         { 529, R"({"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}})" });
-    CHECK_THAT (agent::sendPrompt (busy, request ("claude", "k")).error,
+    CHECK_THAT (sendPrompt (busy, request ("claude", "k")).error,
                 ContainsSubstring ("Claude is overloaded") && ContainsSubstring ("Overloaded"));
 }
 
 TEST_CASE ("Gemini goes to Google's OpenAI endpoint with a Bearer key", "[agent]")
 {
     test::FakeHttpClient http ({ 200, okReply });
-    REQUIRE (agent::sendPrompt (http, request ("gemini", "g-test")).ok);
+    REQUIRE (sendPrompt (http, request ("gemini", "g-test")).ok);
 
     const auto sent = http.requests();
     CHECK (sent[0].url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
@@ -121,7 +154,7 @@ TEST_CASE ("Gemini goes to Google's OpenAI endpoint with a Bearer key", "[agent]
 TEST_CASE ("a preset that needs a key makes no call without one", "[agent]")
 {
     test::FakeHttpClient http ({ 200, okReply });
-    const auto result = agent::sendPrompt (http, request ("openrouter"));
+    const auto result = sendPrompt (http, request ("openrouter"));
 
     CHECK_FALSE (result.ok);
     CHECK_THAT (result.error, ContainsSubstring ("OPENROUTER_API_KEY"));
@@ -133,7 +166,7 @@ TEST_CASE ("each failure is one plain sentence (CHT-05)", "[agent]")
     auto failWith = [] (agent::HttpResponse response, std::string_view preset = "openrouter")
     {
         test::FakeHttpClient http (std::move (response));
-        return agent::sendPrompt (http, request (preset, "sk-test"));
+        return sendPrompt (http, request (preset, "sk-test"));
     };
 
     CHECK_THAT (failWith ({ 0, {} }, "ollama").error, ContainsSubstring ("Could not reach http://localhost:11434/v1"));
@@ -153,9 +186,9 @@ TEST_CASE ("an empty prompt or no preset makes no call", "[agent]")
     test::FakeHttpClient http ({ 200, okReply });
     auto r = request ("ollama");
     r.prompt.clear();
-    CHECK_FALSE (agent::sendPrompt (http, r).ok);
+    CHECK_FALSE (sendPrompt (http, r).ok);
 
     r.connection.preset = nullptr;
-    CHECK_FALSE (agent::sendPrompt (http, r).ok);
+    CHECK_FALSE (sendPrompt (http, r).ok);
     CHECK (http.requests().empty());
 }

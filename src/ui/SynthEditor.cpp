@@ -15,7 +15,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
       knobs (p.getState()),
       modulation (p.getPatchBinding()),
-      providerPanel (p.getProviderCall()),
+      chatPanel (p.getChat()),
       mcpPanel (p)
 {
     title.setJustificationType (juce::Justification::centredLeft);
@@ -26,12 +26,12 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (hint);
     addAndMakeVisible (knobs);
     addAndMakeVisible (modulation);
-    addAndMakeVisible (providerPanel);
+    addAndMakeVisible (chatPanel);
     addAndMakeVisible (mcpPanel);
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
     setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin,
-             headerHeight + knobs.getHeightForWidth (mainWidth) + gap + ProviderPanel::preferredHeight + gap
+             headerHeight + knobs.getHeightForWidth (mainWidth) + gap + ChatPanel::preferredHeight + gap
                  + McpPanel::preferredHeight + 2 * margin);
 }
 
@@ -50,7 +50,7 @@ void SynthEditor::resized()
     area.removeFromRight (gap);
     mcpPanel.setBounds (area.removeFromBottom (McpPanel::preferredHeight));
     area.removeFromBottom (gap);
-    providerPanel.setBounds (area.removeFromBottom (ProviderPanel::preferredHeight));
+    chatPanel.setBounds (area.removeFromBottom (ChatPanel::preferredHeight));
     area.removeFromBottom (gap);
     knobs.setBounds (area);
 }

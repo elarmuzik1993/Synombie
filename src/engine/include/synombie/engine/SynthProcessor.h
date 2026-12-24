@@ -8,7 +8,6 @@
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
-#include "synombie/engine/ProviderCall.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/render/VoiceMapping.h"
 
@@ -72,10 +71,6 @@ public:
     /** The patch model and its host parameters (TDD "Patch model"). Message thread. */
     PatchBinding& getPatchBinding() noexcept { return patchBinding; }
 
-    /** The M0 provider spike: one prompt to OpenRouter or Ollama, off the audio and message
-        threads (RDD PRV-02, CHT-03). Message thread. */
-    ProviderCall& getProviderCall() noexcept { return providerCall; }
-
     /** The built-in chat: turns that change this instance's patch (RDD CHT-02 to CHT-05). Message
         thread. */
     ChatWorker& getChat() noexcept { return chat; }
@@ -105,8 +100,7 @@ private:
     RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
     dsp::ModRoutes routes;                               // the audio thread's copy of the newest
     PatchBinding patchBinding { state, routesHandOver }; // after `state`, whose parameters it holds
-    ProviderCall providerCall;                           // composition root: the concrete HTTPS clients are built here
-    ChatWorker chat;
+    ChatWorker chat;                                     // composition root: its HTTPS client is built here
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;

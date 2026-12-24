@@ -35,6 +35,29 @@ public:
         juce::String note;                  // one plain sentence, empty when ok (CHT-05)
         std::vector<patch::Change> changes; // for the diff card (PAT-04); empty: nothing to decide
     };
+
+    /** A message and what came of it, for the chat panel. */
+    struct Turn
+    {
+        enum class State
+        {
+            running,
+            done, // it left nothing to decide
+            undecided,
+            accepted,
+            rejected
+        };
+        juce::String prompt;
+        Reply reply; // empty while it runs
+        State state = State::running;
+    };
+
+    /** Where the last message went, as the user typed it. Empty before the first. */
+    struct Provider
+    {
+        juce::String presetId, baseUrl, model;
+    };
+
     using Done = std::function<void (const Reply&)>;
 
     ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
@@ -54,10 +77,20 @@ public:
     /** Whether the last turn's changes wait for the user. */
     bool isUndecided() const noexcept;
 
+    /** What accept() would keep and reject() take back now: the last turn's changes, less the knobs the
+        user has moved since (PAT-06). Empty when nothing waits. */
+    std::vector<patch::Change> waiting() const;
+
     /** Keeps the last turn's changes as one undo step, or puts the patch back as it was before the
         turn. Do nothing while a turn is running or when nothing waits. */
     void accept() { decide (true); }
     void reject() { decide (false); }
+
+    /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
+        them; getRevision() moves whenever they change. */
+    const std::vector<Turn>& turns() const noexcept { return transcript; }
+    int getRevision() const noexcept { return revision; }
+    const Provider& lastProvider() const noexcept { return provider; }
 
     /** Forgets the conversation; what waits is accepted. False while a turn is running. */
     bool startNewChat();
@@ -94,7 +127,10 @@ private:
     ToolRunner runner;
     Host host { runner };
     Clock clock;
-    agent::ChatSession session; // the turn's thread while busy, the message thread otherwise
+    agent::ChatSession session;   // the turn's thread while busy, the message thread otherwise
+    std::vector<Turn> transcript; // this and the next two: the message thread's
+    Provider provider;
+    int revision = 0;
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     std::atomic<bool> cancelled { false };
     std::atomic<bool> busy { false };
