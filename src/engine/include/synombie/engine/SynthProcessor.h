@@ -3,6 +3,7 @@
 #include "synombie/dsp/Gain.h"
 #include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/SignalPath.h"
+#include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
@@ -73,6 +74,10 @@ public:
         threads (RDD PRV-02, CHT-03). Message thread. */
     ProviderCall& getProviderCall() noexcept { return providerCall; }
 
+    /** The built-in chat: turns that change this instance's patch (RDD CHT-02 to CHT-05). Message
+        thread. */
+    ChatWorker& getChat() noexcept { return chat; }
+
     /** The local MCP endpoint serving McpTools, off until started (RDD MCP-01, MCP-06). The
         token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run. Message
         thread. */
@@ -97,7 +102,8 @@ private:
     RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
     dsp::ModRoutes routes;                               // the audio thread's copy of the newest
     PatchBinding patchBinding { state, routesHandOver }; // after `state`, whose parameters it holds
-    ProviderCall providerCall;                           // composition root: the concrete HTTPS client is built here
+    ProviderCall providerCall;                           // composition root: the concrete HTTPS clients are built here
+    ChatWorker chat;
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;

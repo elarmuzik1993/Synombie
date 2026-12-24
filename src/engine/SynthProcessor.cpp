@@ -23,7 +23,8 @@ SynthProcessor::SynthProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
-      providerCall (std::make_unique<net::JuceHttpClient>())
+      providerCall (std::make_unique<net::JuceHttpClient>()),
+      chat (patchBinding, std::make_unique<net::JuceHttpClient>())
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));

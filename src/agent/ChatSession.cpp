@@ -128,7 +128,7 @@ TurnResult ChatSession::run (const Connection& connection, const std::string& pr
             break;
         }
 
-        auto reply = exchange (http, connection, messages, toolDefinitions);
+        auto reply = exchange (http, connection, messages, toolDefinitions, &cancelled);
         ++result.steps;
         result.inputTokens += reply.inputTokens;
         result.outputTokens += reply.outputTokens;

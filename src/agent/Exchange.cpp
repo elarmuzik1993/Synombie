@@ -59,13 +59,14 @@ std::string whyNotReady (const Connection& connection)
 
 providers::ChatReply exchange (IHttpClient& http, const Connection& connection,
                                std::span<const providers::ChatMessage> messages,
-                               std::span<const providers::ToolDefinition> tools)
+                               std::span<const providers::ToolDefinition> tools, const std::atomic<bool>* cancelled)
 {
     const bool anthropic = connection.preset->wire == providers::Wire::anthropicMessages;
 
     HttpRequest post;
     post.headers.emplace_back ("Content-Type", "application/json");
     post.timeoutMs = connection.preset->timeoutSeconds * 1000;
+    post.cancelled = cancelled;
 
     if (anthropic)
     {

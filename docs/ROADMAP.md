@@ -83,17 +83,19 @@ result here as a dated line.
         with known answers and against the prototype; served over MCP as render_and_analyze, with the
         ears-while-playing test (R97)
   - [x] The `tools` module: one registry for the chat and MCP, with the same instructions (MCP-02) and
-        the basic schema level (PRV-04). Rendering and presets still run in `engine::McpTools`, until
+        the basic schema level (PRV-04). Rendering and presets still run in `engine::ToolRunner`, until
         `IAnalyser` and `IPresetStore`
   - [x] Tool calls in both provider adapters, and calls printed as text (PRV-01, PRV-03, PRV-05); their
         fixtures are hand-written until real replies are recorded
   - [x] The agent loop (CHT-02, CHT-04, CHT-05): `agent::ChatSession`, with budgets, cancel and session
-        history, tested with a scripted model on both wires. The engine does not run it yet
+        history, tested with a scripted model on both wires
+  - [x] The chat worker (CHT-03, PAT-05): `engine::ChatWorker` runs each turn on its own thread, on the
+        tools MCP uses (`engine::ToolRunner`). The editor has no chat panel yet
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)
   - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
-        (`engine::soundGuide()`); the chat's system prompt should send the model to it too
+        (`tools::soundGuide()`); the instructions the chat and MCP share send the model to it first
   - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
         per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
   - [x] Ahead of M2: word targets for listen and fix (SND-01): 15 words with ranges on the ears'
