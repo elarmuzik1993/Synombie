@@ -2,6 +2,7 @@
 // no network: a turn from prompt to decision, cancelling, and an editor closed on the way.
 #include "fakes/FakeHttpClient.h"
 #include "fakes/ScriptedModel.h"
+#include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
 #include "synombie/ui/SynthEditor.h"
 
@@ -140,6 +141,35 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
     }
     CHECK_FALSE (f.shows ("diff"));
     CHECK (f.status().empty());
+}
+
+TEST_CASE ("the card drops a change once the user moves that knob (PAT-06)", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (
+        [] (const Results& results, int) -> Says
+        {
+            if (! results.empty())
+                return { "Done." };
+            return { "",
+                     { { "set_params",
+                         { { "changes",
+                             { { { "id", "filter.cutoff_hz" }, { "value", 900 } },
+                               { { "id", "fx.drive" }, { "value", 0.5 } } } } } } } };
+        }));
+    f.send ("darker and dirtier");
+    f.waitForTurn();
+    auto& changes = child<juce::TextEditor> (f.diff(), "changes");
+    CHECK (changes.getText().contains ("filter.cutoff_hz"));
+
+    auto& cutoff = *f.processor.getState().getParameter (engine::params::idFor ("filter.cutoff_hz").getParamID());
+    cutoff.setValueNotifyingHost (cutoff.convertTo0to1 (2000.0f));
+    f.processor.getPatchBinding().pullFromHost(); // its timer's work
+    f.panel->refresh();
+    CHECK_FALSE (changes.getText().contains ("filter.cutoff_hz"));
+    CHECK (changes.getText().contains ("fx.drive"));
+
+    f.clickDiff ("reject");
+    CHECK (f.cutoff() == Catch::Approx (2000.0).epsilon (0.001)); // the user's own stays
 }
 
 TEST_CASE ("Cancel ends the turn, and what was typed meanwhile stays", "[ui][chat]")

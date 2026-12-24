@@ -1,5 +1,7 @@
 #include "synombie/ui/ChatPanel.h"
 
+#include <utility>
+
 namespace synombie::ui
 {
 
@@ -156,6 +158,13 @@ juce::String ChatPanel::transcriptText() const
 
 void ChatPanel::refresh()
 {
+    // Apart from the rest: a knob moved by hand leaves the card, and the conversation stays where it is.
+    if (auto waiting = chat.waiting(); waiting != shownChanges)
+    {
+        shownChanges = std::move (waiting);
+        diff.show (shownChanges);
+    }
+
     const Shown now { chat.getRevision(), chat.isBusy(), chat.isUndecided() };
     if (now == shown)
         return;
@@ -173,8 +182,6 @@ void ChatPanel::refresh()
                                         : "",
                     juce::dontSendNotification);
 
-    if (now.undecided && ! chat.turns().empty())
-        diff.show (chat.turns().back().reply.changes);
     if (diff.isVisible() != now.undecided)
     {
         diff.setVisible (now.undecided);

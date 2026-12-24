@@ -51,6 +51,7 @@ private:
     engine::ChatWorker& chat;
     std::vector<engine::ProviderChoice> choices = engine::providerChoices();
     Shown shown;
+    std::vector<patch::Change> shownChanges; // on the diff card
 
     juce::ComboBox provider;
     juce::TextEditor baseUrl, model, prompt, transcript;

@@ -99,6 +99,11 @@ bool ChatWorker::isUndecided() const noexcept
     return ! isBusy() && binding.patch().inTransaction();
 }
 
+std::vector<patch::Change> ChatWorker::waiting() const
+{
+    return isUndecided() ? binding.patch().pending() : std::vector<patch::Change>();
+}
+
 void ChatWorker::decide (bool accepted)
 {
     JUCE_ASSERT_MESSAGE_THREAD

@@ -77,6 +77,10 @@ public:
     /** Whether the last turn's changes wait for the user. */
     bool isUndecided() const noexcept;
 
+    /** What accept() would keep and reject() take back now: the last turn's changes, less the knobs the
+        user has moved since (PAT-06). Empty when nothing waits. */
+    std::vector<patch::Change> waiting() const;
+
     /** Keeps the last turn's changes as one undo step, or puts the patch back as it was before the
         turn. Do nothing while a turn is running or when nothing waits. */
     void accept() { decide (true); }
