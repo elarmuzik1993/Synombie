@@ -52,7 +52,9 @@ keeps the never list.
   nothing else. The chat and MCP workers never touch a parameter (TDD: "never touch patch state
   directly"). A chat or MCP edit wraps each parameter it sets in `beginChangeGesture` and
   `endChangeGesture`, as a knob drag does, so a host recording automation in touch or latch mode
-  records it as one move.
+  records it as one move. On Linux a VST3 with no editor open has a message thread of its own, so
+  the host saves, loads and deletes the instance from another thread: `engine::HostCallLock` keeps
+  the message thread out meanwhile.
 - **R12. Host automation may arrive on the audio thread.** Some hosts set parameters from their
   audio thread, so a parameter listener only stores the value and never calls the patch model.
   The patch model notices host changes by comparing the atomics on its own timer and records

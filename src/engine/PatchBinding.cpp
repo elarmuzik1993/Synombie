@@ -22,7 +22,7 @@ PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHan
 
     seenOnHost.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN());
     pushed = model.state().values;
-    pullFromHost(); // whatever the host holds now becomes the patch
+    takeHostValues(); // whatever the host holds now becomes the patch
     startTimerHz (30);
 }
 
@@ -39,7 +39,7 @@ void PatchBinding::timerCallback()
 
 void PatchBinding::publishRoutes()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     handOver.freeRetired();
     if (model.state().mods == published)
         return;
@@ -57,7 +57,12 @@ double PatchBinding::hostValue (std::size_t index) const
 
 void PatchBinding::pullFromHost()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
+    takeHostValues();
+}
+
+void PatchBinding::takeHostValues()
+{
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = hostValue (i);
@@ -77,7 +82,7 @@ void PatchBinding::pullFromHost()
 
 void PatchBinding::pushToHost (bool asGesture)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = model.state().values[i];
@@ -116,7 +121,7 @@ std::string PatchBinding::toPresetJson()
 
 patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     auto loaded = patch::fromPresetJson (text);
     if (! loaded.ok())
         return loaded;

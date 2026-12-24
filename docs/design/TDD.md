@@ -60,8 +60,8 @@ Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod s
   "format": "aisynth-preset",
   "version": 1,
   "meta": {"name": "Dark reese", "tags": ["bass", "reese", "dark"]},
-  "params": {"osc1.unison_voices": 7, "osc1.unison_detune": 32, "filter.cutoff_hz": 420},
-  "mod": [{"source": "lfo1", "target": "filter.cutoff_hz", "amount": 0.35}],
+  "values": {"osc1.unison_voices": 7, "osc1.unison_detune": 32, "filter.cutoff_hz": 420},
+  "mods": [{"source": "lfo1", "target": "filter.cutoff_hz", "amount": 0.35}],
   "wavetables": {"osc2": "sin(x*2*pi) + 0.3*sin(x*6*pi)"}
 }
 ```

@@ -4,6 +4,7 @@
 #include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/SignalPath.h"
 #include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/HostCallLock.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
@@ -14,6 +15,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <optional>
 #include <vector>
 
 namespace synombie::engine
@@ -91,6 +93,7 @@ private:
     void renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,
                       const dsp::EffectSettings& effects, int start, int numSamples) noexcept;
 
+    std::optional<HostCallLock> closing; // taken by the destructor; first, so held until every member is gone
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
