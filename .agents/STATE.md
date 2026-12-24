@@ -27,10 +27,9 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
 
 ## Known issues
-- pluginval's one crash on Linux (CI run 51469389040, seed 0x75fb20b): the likely cause is fixed, a host thread
-  saving or loading beside the patch timer, which could free mod routes twice (`engine::HostCallLock`). Never
-  reproduced on Linux itself: run CI there before merging. On macOS and Windows a host that saves or loads off
-  its main thread still races the timer; a lock there could hang the host.
+- pluginval's one crash on Linux (CI run 51469389040): likely a host thread saving or loading beside the patch
+  timer, now locked out (`engine::HostCallLock`). Not reproduced; a green Linux CI run is the check. On macOS
+  and Windows a host that does so off its main thread still races: a lock there could hang the host.
 - The editor is 1026 px tall: more than a laptop screen may show. Not resizable yet.
 - Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks. The merge gate runs its own.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`.
@@ -43,4 +42,4 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
   Knob moves record no undo step, and undoing an AI turn puts back later ones. Envelope times step per block.
 - Kit check: AGENTS.md's old Rules section, and context over budget. `/workflow:kit` fixes both.
 - `docs/design/` is exported from the working documents; they still need LIB-08, MCP-07, ENG-12 to 15,
-  SND-01 to 05, the TDD's agent loop steps, `AUDIO-THREAD.md`'s bend and pedal rules.
+  SND-01 to 05, the TDD's agent loop steps and preset keys, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
