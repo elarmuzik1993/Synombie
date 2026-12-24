@@ -21,9 +21,10 @@ namespace synombie::engine
 using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
 
 /** One instance's patch model (TDD "Patch model") and its host parameters, kept in step. Message
-    thread only; the audio thread still reads the parameters' atomics and never sees this. What is
-    not a parameter, the mod routes, goes out through the hand-over, after the knobs of the same
-    edit (R16); when it is full the newest routes wait for the next timer tick (R27).
+    thread only, or holding its lock (HostCallLock); the audio thread still reads the parameters'
+    atomics and never sees this. What is not a parameter, the mod routes, goes out through the
+    hand-over, after the knobs of the same edit (R16); when it is full the newest routes wait for
+    the next timer tick (R27).
 
     The patch model is the only writer of patch state. Tool calls, presets and undo edit it
     through edit(), which then sets the host parameters that changed, one gesture each. Values
@@ -68,6 +69,7 @@ public:
 private:
     void timerCallback() override;
     void pushToHost (bool asGesture);
+    void takeHostValues(); // pullFromHost(), also for the constructor, which some hosts run on another thread
     void publishRoutes();
     double hostValue (std::size_t index) const;
 

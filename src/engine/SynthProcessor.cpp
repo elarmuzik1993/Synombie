@@ -57,6 +57,7 @@ double SynthProcessor::getTailLengthSeconds() const
 
 SynthProcessor::~SynthProcessor()
 {
+    closing.emplace(); // no timer or posted call runs while the members go
     stopMcp();
 }
 
@@ -197,6 +198,7 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
 void SynthProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    const HostCallLock lock;
     const auto preset = patchBinding.toPresetJson();
     destData.replaceAll (preset.data(), preset.size());
 }
@@ -206,6 +208,7 @@ void SynthProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (data == nullptr || sizeInBytes <= 0)
         return;
 
+    const HostCallLock lock;
     const std::string_view text (static_cast<const char*> (data), static_cast<size_t> (sizeInBytes));
     if (text.front() == '{')
     {

@@ -58,6 +58,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/EffectsTests.cpp
     integration/HandOverStressTests.cpp
     integration/HandOverTests.cpp
+    integration/HostThreadTests.cpp
     integration/HttpClientTests.cpp
     integration/LiveProviderTests.cpp
     integration/McpServerTests.cpp
@@ -77,6 +78,7 @@ target_sources(synombie_engine_tests PRIVATE
 target_include_directories(synombie_engine_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(synombie_engine_tests PRIVATE
     SYNOMBIE_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+    SYNOMBIE_LOCKS_HOST_CALLS=1     # the Linux behaviour, tested on every platform
     JUCE_MODAL_LOOPS_PERMITTED=1)   # tests pump the message loop while a call runs
 if(SYNOMBIE_SANITIZERS)
     # Sanitized builds are slow by design: the CPU budget test reports but does not enforce.
