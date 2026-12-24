@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace synombie::engine
 {
@@ -19,11 +20,12 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std
 }
 } // namespace
 
-SynthProcessor::SynthProcessor()
+SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSettings)
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
-      chat (patchBinding, std::make_unique<net::JuceHttpClient>())
+      chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
+            storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), std::move (userSettings))
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));

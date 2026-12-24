@@ -6,14 +6,14 @@ _Updated 2026-12-24_
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and the reverb (ENG-15) play, and every knob is heard
   (env2 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
-- The chat panel (`ui::ChatPanel`, `ui::DiffCard`) drives `engine::ChatWorker`: prompt, reply, Cancel, New chat,
-  Accept and Reject. Tested with a scripted model only. The chat and MCP run the same tools (`engine::ToolRunner`).
+- The chat panel (`ui::ChatPanel`, `ui::DiffCard`) drives `engine::ChatWorker`; a switch in the header hides
+  it (CHT-06). Tested with a scripted model only. The chat and MCP run the same tools (`engine::ToolRunner`).
 - The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (SND-01 to SND-05,
 `docs/plans/2026-12-21-surprising-sounds.md`). The guide, ears and variations are in.
-1. The chat's on/off toggle (CHT-06, `docs/design/TDD.md` "Chat off"), then `ITurnLog` in `storage` (EVL-01).
+1. The turn log: `ITurnLog` in `agent`, written by `storage` (EVL-01, `docs/design/TDD.md`).
 2. Undo of an accepted turn in the editor (PAT-05; the last box of its line in `docs/design/PLAN.md`).
 3. With keys set, run `synombie_engine_tests "[.live][hosted]"` (one real chat turn per provider), and
    record replies over the hand-written `claude_*.json` and `openai_*.json` fixtures.
@@ -30,7 +30,7 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - pluginval's one crash on Linux (CI run 51469389040): likely a host thread saving or loading beside the patch
   timer, now locked out (`engine::HostCallLock`). Not reproduced; a green Linux CI run is the check. On macOS
   and Windows a host that does so off its main thread still races: a lock there could hang the host.
-- The editor is 1026 px tall: more than a laptop screen may show. Not resizable yet.
+- The editor is 1026 px tall (822 with the chat off): more than a laptop may show. Not resizable yet.
 - Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks. The merge gate runs its own.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
@@ -40,6 +40,6 @@ Vision (user): a synth that learns its user's taste and surprises them (SND-01 t
 - CPU (NFR-03, budget 10%): about 3% on the M1; 6 to 9% on the Windows PC before the reverb.
 - A route edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back.
   Knob moves record no undo step, and undoing an AI turn puts back later ones. Envelope times step per block.
-- Kit check: AGENTS.md's old Rules section, and context over budget. `/workflow:kit` fixes both.
+- Kit check: AGENTS.md's old Rules section, and context over budget (`/workflow:kit`).
 - `docs/design/` is exported from the working documents; they still need LIB-08, MCP-07, ENG-12 to 15,
   SND-01 to 05, the TDD's agent loop steps and preset keys, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.

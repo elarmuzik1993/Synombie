@@ -93,6 +93,8 @@ result here as a dated line.
         tools MCP uses (`engine::ToolRunner`)
   - [x] The chat panel and diff card (CHT-01, PAT-04, PAT-05): `ui::ChatPanel` and `ui::DiffCard`, tested with a
         scripted model; a chat outlives a closed editor. Undo of an accepted turn is not in the editor yet
+  - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
+        off cancels a running turn, puts the patch back and contacts no provider
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
         (now in `tools`)

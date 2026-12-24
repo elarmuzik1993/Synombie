@@ -1,10 +1,12 @@
-# Everything on disk: today the library folder of saved presets (LIB-04, LIB-08).
+# Everything on disk: today the library folder of saved presets (LIB-04, LIB-08) and the user settings (CHT-06).
 # JUCE-dependent: INTERFACE, compiled into each binary that links it.
 add_library(synombie_storage INTERFACE)
 add_library(synombie::storage ALIAS synombie_storage)
 
-target_sources(synombie_storage INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/PresetLibrary.cpp")
-synombie_add_own_sources(PresetLibrary.cpp)   # warnings as errors where it is compiled
+target_sources(synombie_storage INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/PresetLibrary.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/UserSettings.cpp")
+synombie_add_own_sources(PresetLibrary.cpp UserSettings.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_storage INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_storage INTERFACE
     synombie::patch

@@ -4,8 +4,9 @@
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ToolRunner.h"
 #include "synombie/patch/Diff.h"
+#include "synombie/storage/UserSettings.h"
 
-#include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 
 #include <atomic>
 #include <functional>
@@ -24,7 +25,7 @@ namespace synombie::engine
 
     Everything here is called on the message thread. The destructor cancels a turn in progress and
     waits for its thread; its reply is dropped. */
-class ChatWorker
+class ChatWorker final : private juce::Timer
 {
 public:
     /** How a turn ended, for the chat panel. */
@@ -61,11 +62,21 @@ public:
     using Done = std::function<void (const Reply&)>;
 
     ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
-                storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()));
-    ~ChatWorker();
+                storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
+                std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>());
+    ~ChatWorker() override;
+
+    /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
+        send() refuses. */
+    bool isOn() const noexcept { return settings->isChatOn(); }
+
+    /** Switches it for every instance; each follows within a timer tick. Off cancels a turn in progress
+        and puts the patch back; changes that wait are accepted, for nothing is left to decide them with.
+        The conversation is kept. False when the choice could not be saved for next time. */
+    bool setOn (bool on);
 
     /** Starts a turn; `done` runs later on the message thread. False, and nothing sent, while a turn is
-        running or when the preset id is unknown. */
+        running, when the chat is off or when the preset id is unknown. */
     bool send (const juce::String& presetId, const juce::String& baseUrl, const juce::String& model,
                const juce::String& prompt, Done done);
 
@@ -115,11 +126,14 @@ private:
         std::chrono::milliseconds now() const override;
     };
 
+    void timerCallback() override { followSwitch(); }
+    void followSwitch();
     void decide (bool accepted);
     Reply finish (const agent::TurnResult& result);
 
     PatchBinding& binding;
     std::unique_ptr<agent::IHttpClient> http;
+    std::shared_ptr<storage::UserSettings> settings;
     ToolRunner runner;
     Host host { runner };
     Clock clock;
@@ -127,6 +141,7 @@ private:
     std::vector<Turn> transcript; // this and the next two: the message thread's
     Provider provider;
     int revision = 0;
+    bool dropTurn = false; // the message thread's: the chat went off during this turn
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     std::atomic<bool> cancelled { false };
     std::atomic<bool> busy { false };

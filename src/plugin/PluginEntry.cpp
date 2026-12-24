@@ -7,6 +7,11 @@ namespace
 class PluginProcessor final : public synombie::engine::SynthProcessor
 {
 public:
+    PluginProcessor()
+        : SynthProcessor (synombie::engine::sharedUserSettings())
+    {
+    }
+
     juce::AudioProcessorEditor* createEditor() override { return new synombie::ui::SynthEditor (*this); }
     bool hasEditor() const override { return true; }
 };
