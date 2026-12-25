@@ -196,9 +196,10 @@ value never changes representation between modules.
    there; another module that needs it calls it. Above all: parameter ids and ranges only in
    `schema`, patch rules only in `patch`, the patch-to-sound mapping only in `render`.
 4. **No shared mutable state.** No mutable statics or globals (AUDIO-THREAD.md R62, R63: several
-   instances share one process). There are two exceptions, both off the audio path: `net`'s MCP
-   server, a process-wide singleton by design (TDD, "Local MCP endpoint"), guarded and owned there; and
-   `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06), held through
+   instances share one process). There are three exceptions, all off the audio path: `net`'s MCP
+   server, a process-wide singleton by design (TDD, "Local MCP endpoint"), guarded and owned there;
+   `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06); and
+   `storage::IoWorker::shared()`, the one thread that writes to the disk. The last two are held through
    `juce::SharedResourcePointer`.
 5. **One thread per object.** Every class's header comment names the thread that may call it
    (the *Runs on* column). An object reached from another thread is reached by marshalling

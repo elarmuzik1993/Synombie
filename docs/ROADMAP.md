@@ -95,6 +95,8 @@ result here as a dated line.
         tools MCP uses (`engine::ToolRunner`)
   - [x] The chat panel and diff card (CHT-01, PAT-04, PAT-05): `ui::ChatPanel` and `ui::DiffCard`, tested with a
         scripted model; a chat outlives a closed editor. Undo of an accepted turn is not in the editor yet
+  - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
+        `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
         off cancels a running turn, puts the patch back and contacts no provider
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel

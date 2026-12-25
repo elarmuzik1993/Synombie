@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/agent/ChatSession.h"
+#include "synombie/agent/ITurnLog.h"
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ToolRunner.h"
 #include "synombie/patch/Diff.h"
@@ -11,6 +12,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -63,7 +65,8 @@ public:
 
     ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                 storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
-                std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>());
+                std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
+                std::shared_ptr<agent::ITurnLog> turnLog = nullptr); // without one, no turn is logged
     ~ChatWorker() override;
 
     /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
@@ -133,11 +136,15 @@ private:
     void timerCallback() override { followSwitch(); }
     void followSwitch();
     void decide (bool accepted);
-    Reply finish (const agent::TurnResult& result);
+    Reply finish();
+
+    /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
+    void logTurn (agent::TurnOutcome outcome);
 
     PatchBinding& binding;
     std::unique_ptr<agent::IHttpClient> http;
     std::shared_ptr<storage::UserSettings> settings;
+    std::shared_ptr<agent::ITurnLog> log;
     ToolRunner runner;
     Host host { runner };
     Clock clock;
@@ -145,7 +152,11 @@ private:
     std::vector<Turn> transcript; // this and the next two: the message thread's
     Provider provider;
     int revision = 0;
-    bool dropTurn = false; // the message thread's: the chat went off during this turn
+    const std::string instanceId;
+    std::string sessionId;                     // the message thread's, as the next: new with each chat
+    std::optional<agent::TurnRecord> unlogged; // the last turn, until it is decided (EVL-01)
+    agent::TurnResult lastResult;              // the turn's thread writes it, then the message thread reads it
+    bool dropTurn = false;                     // the message thread's: the chat went off during this turn
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     std::atomic<bool> cancelled { false };
     std::atomic<bool> busy { false };

@@ -17,15 +17,32 @@ juce::String toString (const std::string& s)
 {
     return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size()));
 }
+
+std::string newId()
+{
+    return juce::Uuid().toDashedString().toStdString();
+}
+
+/** What came of a turn that left nothing for the user to decide. */
+agent::TurnOutcome outcomeWithoutChanges (agent::TurnEnd end)
+{
+    if (end == agent::TurnEnd::failed)
+        return agent::TurnOutcome::failed;
+    return end == agent::TurnEnd::cancelled ? agent::TurnOutcome::cancelled : agent::TurnOutcome::unchanged;
+}
 } // namespace
 
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
-                        storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings)
+                        storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings,
+                        std::shared_ptr<agent::ITurnLog> turnLog)
     : binding (patchBinding),
       http (std::move (client)),
       settings (std::move (userSettings)),
+      log (std::move (turnLog)),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
-      session (*http, host, clock)
+      session (*http, host, clock),
+      instanceId (newId()),
+      sessionId (newId())
 {
 }
 
@@ -37,6 +54,14 @@ ChatWorker::~ChatWorker()
     cancel();
     if (worker.joinable())
         worker.join();
+
+    if (isBusy() && unlogged) // its reply was dropped, but it ran and was paid for
+    {
+        unlogged->turn = std::move (lastResult);
+        logTurn (unlogged->turn.changes.empty() ? outcomeWithoutChanges (unlogged->turn.end)
+                                                : agent::TurnOutcome::undecided);
+    }
+    logTurn (agent::TurnOutcome::undecided);
 }
 
 bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl, const juce::String& model,
@@ -49,10 +74,21 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
         return false;
 
     accept();
-    if (worker.joinable()) // the last turn has finished: busy was false
+    logTurn (agent::TurnOutcome::undecided); // a project loaded over it: accept() had nothing to do
+    if (worker.joinable())                   // the last turn has finished: busy was false
         worker.join();
     transcript.push_back ({ prompt.trim(), {}, Turn::State::running });
     provider = { presetId, baseUrl, model };
+    unlogged = agent::TurnRecord { newId(),
+                                   sessionId,
+                                   instanceId,
+                                   juce::Time::getCurrentTime().toISO8601 (true).toStdString(),
+                                   presetId.toStdString(),
+                                   model.toStdString(),
+                                   prompt.trim().toStdString(),
+                                   {},
+                                   agent::TurnOutcome::undecided };
+    lastResult = {};
     ++revision;
     busy = true;
     cancelled = false;
@@ -63,15 +99,15 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
         [this, to = std::move (connection), text = prompt.trim().toStdString(), onDone = std::move (done),
          token = alive]() mutable
         {
-            auto result = session.run (to, text, cancelled);
+            lastResult = session.run (to, text, cancelled);
             to.apiKey.assign (to.apiKey.size(), '\0'); // cleared once the turn is done
 
             juce::MessageManager::callAsync (
-                [this, turn = std::move (result), finished = std::move (onDone), token]
+                [this, finished = std::move (onDone), token]
                 {
                     if (! token->load())
                         return; // the owner is gone
-                    const auto reply = finish (turn);
+                    const auto reply = finish();
                     if (finished)
                         finished (reply);
                 });
@@ -79,9 +115,10 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
     return true;
 }
 
-ChatWorker::Reply ChatWorker::finish (const agent::TurnResult& result)
+ChatWorker::Reply ChatWorker::finish()
 {
     busy = false;
+    const auto result = std::exchange (lastResult, {});
     Reply reply { result.end == agent::TurnEnd::done, toString (result.text), toString (result.note),
                   binding.patch().pending() };
     if (reply.changes.empty()) // nothing to decide: close the transaction, which leaves no undo step
@@ -89,12 +126,30 @@ ChatWorker::Reply ChatWorker::finish (const agent::TurnResult& result)
     transcript.back().reply = reply;
     transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
     ++revision;
+    if (unlogged)
+    {
+        unlogged->turn = result;
+        unlogged->turn.changes = patch::describeDiff (reply.changes); // what the card shows
+    }
+    if (reply.changes.empty())
+        logTurn (outcomeWithoutChanges (result.end));
     if (dropTurn || ! isOn())
     {
+        logTurn (agent::TurnOutcome::cancelled); // the switch took it back, not the user's ears
         reject();
         reply.changes.clear();
     }
     return reply;
+}
+
+void ChatWorker::logTurn (agent::TurnOutcome outcome)
+{
+    if (! unlogged)
+        return;
+    unlogged->outcome = outcome;
+    if (log != nullptr)
+        log->append (*unlogged);
+    unlogged.reset();
 }
 
 bool ChatWorker::setOn (bool on)
@@ -150,6 +205,7 @@ void ChatWorker::decide (bool accepted)
             return accepted;
         });
     session.decided (accepted);
+    logTurn (accepted ? agent::TurnOutcome::accepted : agent::TurnOutcome::rejected);
     if (! transcript.empty())
         transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
     ++revision;
@@ -160,7 +216,9 @@ bool ChatWorker::startNewChat()
     if (isBusy())
         return false;
     accept();
+    logTurn (agent::TurnOutcome::undecided);
     session.clear();
+    sessionId = newId();
     transcript.clear();
     ++revision;
     return true;

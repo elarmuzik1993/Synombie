@@ -11,6 +11,7 @@
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/storage/TurnLog.h"
 #include "synombie/storage/UserSettings.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -29,6 +30,12 @@ inline std::shared_ptr<storage::UserSettings> sharedUserSettings()
     return storage::UserSettings::shared();
 }
 
+/** The user's turn log (EVL-01), written by the one I/O worker of the process. */
+inline std::shared_ptr<agent::ITurnLog> userTurnLog()
+{
+    return std::make_shared<storage::TurnLog> (storage::TurnLog::defaultFolder(), storage::IoWorker::shared());
+}
+
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
@@ -37,9 +44,11 @@ inline std::shared_ptr<storage::UserSettings> sharedUserSettings()
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
-    /** The plugin passes sharedUserSettings(); without them the user's own file is never touched. */
+    /** The plugin passes sharedUserSettings() and userTurnLog(); without them the user's own files are
+        never touched. */
     explicit SynthProcessor (
-        std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>());
+        std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
+        std::shared_ptr<agent::ITurnLog> turnLog = nullptr);
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;

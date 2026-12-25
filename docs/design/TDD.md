@@ -235,18 +235,20 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 **Network (NFR-08):** the chat calls only the base URL of the chosen preset, and nothing at all while it is switched off (CHT-06). No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
 
-**Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder.
+**Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder, written once the turn is decided. A crash loses the turn still waiting; closing the plugin logs it as undecided.
 
 | Field | Example |
 | --- | --- |
 | turn\_id, session\_id, instance\_id | UUIDs |
-| front\_door | chat or mcp |
+| time | When the prompt was sent, ISO 8601 with the local offset |
+| front\_door | chat (mcp joins in M3) |
 | provider, model | openrouter, anthropic/claude-sonnet |
 | prompt | dark reese bass with slow movement |
 | steps, tool\_calls | 4, 5 |
 | input\_tokens, output\_tokens | 7,800, 600 (from the provider's usage field) |
 | duration\_ms | 18,400 |
 | tools | Name, arguments, error flag per call |
-| result | accepted, rejected, cancelled or error, plus the diff |
+| ended, note | done, out\_of\_steps, out\_of\_tool\_calls, out\_of\_time, cancelled or error, and the sentence the user saw |
+| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed |
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.
