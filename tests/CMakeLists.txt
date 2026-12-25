@@ -37,7 +37,8 @@ add_executable(synombie_unit_tests
     unit/agent/ProviderRequestTests.cpp
     unit/tools/ArgumentsTests.cpp
     unit/tools/PatchToolsTests.cpp
-    unit/tools/RegistryTests.cpp)
+    unit/tools/RegistryTests.cpp
+    unit/tools/SoundGuideTests.cpp)
 target_include_directories(synombie_unit_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")   # fakes/
 target_link_libraries(synombie_unit_tests PRIVATE
     synombie::dsp synombie::ears synombie::schema synombie::patch synombie::render synombie::providers

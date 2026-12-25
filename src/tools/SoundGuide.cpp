@@ -1,12 +1,22 @@
 #include "synombie/tools/SoundGuide.h"
 
+#include <algorithm>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
 namespace synombie::tools
 {
 
 namespace
 {
+using json = nlohmann::json;
+using OrderedJson = nlohmann::ordered_json; // keeps the guide's reading order
+
 // Every recipe is written against the defaults: what it leaves out must be at its default. The
-// tests apply each one through the tools and render it.
+// tests apply each one through the tools and render it. `kinds` (the nouns that ask for it, plurals
+// understood) and `suits` (the techniques that fit it) choose what is sent and are never sent.
 constexpr const char* guide = R"json({
 "steps": [
   "Pick the closest recipe below, or start from the words when none fits.",
@@ -111,58 +121,88 @@ constexpr const char* guide = R"json({
     "routes": [ [ "modwheel", "filter.cutoff_hz", 0.25 ], [ "modwheel", "fx.drive", 0.5 ] ] }
 ],
 "recipes": [
-  { "name": "Reese bass", "play": "C1 to C3", "check": { "note": 36, "hold_s": 4 }, "is": [ "reese", "dark", "wide", "moving" ],
+  { "name": "Reese bass",
+    "kinds": [ "reese", "bass", "bassline", "neuro", "neurofunk", "dnb" ],
+    "suits": [ "Wavetable drift", "Trading layers", "Pumping", "Growing from the sub", "Hollow underside" ],
+    "play": "C1 to C3", "check": { "note": 36, "hold_s": 4 }, "is": [ "reese", "dark", "wide", "moving" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 4, "osc1.unison_detune": 22,
                "osc2.enabled": true, "osc2.wavetable": "saw", "osc2.semitones": -12, "osc2.level": 0.5,
                "filter.cutoff_hz": 900, "filter.resonance": 0, "env1.sustain": 1, "env1.release_ms": 150,
                "lfo1.rate_hz": 0.4 },
     "routes": [ [ "lfo1", "filter.cutoff_hz", 0.08 ] ] },
-  { "name": "808 sub bass", "play": "C1 to C2", "check": { "note": 36, "hold_s": 1 }, "is": [ "sub", "mono", "punchy" ],
+  { "name": "808 sub bass",
+    "kinds": [ "808", "sub", "bass", "bassline", "trap" ],
+    "suits": [ "Pulse-width shimmer", "Vowel opening", "Velocity colour", "Mod wheel lift" ],
+    "play": "C1 to C2", "check": { "note": 36, "hold_s": 1 }, "is": [ "sub", "mono", "punchy" ],
     "knobs": { "osc1.wavetable": "sine", "filter.enabled": false, "env1.attack_ms": 2, "env1.decay_ms": 1800,
                "env1.sustain": 0, "env1.release_ms": 250, "fx.drive": 0.5 },
     "routes": [] },
-  { "name": "Wobble bass", "play": "C1 to C3; the rate is eighth notes at 140 BPM", "check": { "note": 36, "hold_s": 2 }, "is": [ "wobble" ],
+  { "name": "Wobble bass",
+    "kinds": [ "wobble", "wobbly", "wub", "dubstep", "growl", "bass", "bassline" ],
+    "suits": [ "Wavetable drift", "Trading layers", "Growing from the sub", "Hollow underside", "Mod wheel lift" ],
+    "play": "C1 to C3; the rate is eighth notes at 140 BPM", "check": { "note": 36, "hold_s": 2 }, "is": [ "wobble" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 3, "osc1.unison_detune": 12,
                "osc2.enabled": true, "osc2.wavetable": "square", "osc2.semitones": -12, "osc2.level": 0.5,
                "filter.cutoff_hz": 500, "filter.resonance": 0.35, "env1.sustain": 1, "env1.release_ms": 80,
                "lfo1.rate_hz": 4.67, "fx.drive": 0.45, "master.volume_db": -12 },
     "routes": [ [ "lfo1", "filter.cutoff_hz", 0.25 ] ] },
-  { "name": "Acid bass", "play": "C1 to C3", "check": { "note": 36, "hold_s": 1 }, "is": [ "squelchy" ],
+  { "name": "Acid bass",
+    "kinds": [ "acid", "squelch", "squelchy", "303", "bass", "bassline" ],
+    "suits": [ "Wavetable drift", "Pulse-width shimmer", "Vowel opening", "Velocity colour", "Mod wheel lift" ],
+    "play": "C1 to C3", "check": { "note": 36, "hold_s": 1 }, "is": [ "squelchy" ],
     "knobs": { "osc1.wavetable": "saw", "filter.cutoff_hz": 200, "filter.resonance": 0.7, "env1.attack_ms": 2,
                "env1.sustain": 0.6, "env1.release_ms": 60, "env2.attack_ms": 1, "env2.decay_ms": 1000,
                "fx.drive": 0.6, "master.volume_db": -9 },
     "routes": [ [ "env2", "filter.cutoff_hz", 0.6 ] ] },
-  { "name": "Warm pad", "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 3 }, "is": [ "warm", "soft", "wide" ],
+  { "name": "Warm pad",
+    "kinds": [ "pad", "ambient", "drone", "string", "choir", "atmosphere", "texture", "chord" ],
+    "suits": [ "Wavetable drift", "Trading layers", "Rhythmic gate", "Pumping", "Growing from the sub" ],
+    "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 3 }, "is": [ "warm", "soft", "wide" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.level": 0.5, "osc1.unison_voices": 5, "osc1.unison_detune": 15,
                "osc1.stereo_spread": 1, "osc2.enabled": true, "osc2.wt_pos": 0.33, "osc2.semitones": -12,
                "osc2.level": 0.4, "filter.cutoff_hz": 1100, "filter.resonance": 0.05, "env1.attack_ms": 900,
                "env1.decay_ms": 1500, "env1.sustain": 0.85, "env1.release_ms": 1500, "lfo1.rate_hz": 0.2,
                "fx.delay_mix": 0.15, "master.volume_db": -12 },
     "routes": [ [ "lfo1", "filter.cutoff_hz", 0.05 ] ] },
-  { "name": "Supersaw lead", "play": "C4 to C6", "check": { "note": 72, "hold_s": 1 }, "is": [ "bright", "wide" ],
+  { "name": "Supersaw lead",
+    "kinds": [ "supersaw", "lead", "trance" ],
+    "suits": [ "Wavetable drift", "Trading layers", "Rhythmic gate", "Dub echoes", "Mod wheel lift" ],
+    "play": "C4 to C6", "check": { "note": 72, "hold_s": 1 }, "is": [ "bright", "wide" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 7, "osc1.unison_detune": 28, "osc1.stereo_spread": 1,
                "osc2.enabled": true, "osc2.wavetable": "saw", "osc2.semitones": 12, "osc2.level": 0.35,
                "osc2.unison_voices": 5, "filter.type": "lp12", "env1.attack_ms": 3, "env1.sustain": 0.9,
                "env1.release_ms": 250, "fx.delay_mix": 0.2, "master.volume_db": -9 },
     "routes": [] },
-  { "name": "Pluck", "play": "C3 to C6", "check": { "note": 60, "hold_s": 1 }, "is": [ "plucky" ],
+  { "name": "Pluck",
+    "kinds": [ "pluck", "plucky", "plucked", "arp", "arpeggio" ],
+    "suits": [ "Pulse-width shimmer", "Vowel opening", "Octave-fifth halo", "Dub echoes", "Velocity colour" ],
+    "play": "C3 to C6", "check": { "note": 60, "hold_s": 1 }, "is": [ "plucky" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 3, "osc1.unison_detune": 8, "osc1.stereo_spread": 0.4,
                "filter.cutoff_hz": 900, "filter.resonance": 0.15, "env1.attack_ms": 1, "env1.decay_ms": 350,
                "env1.sustain": 0, "env2.attack_ms": 0.5, "env2.decay_ms": 200 },
     "routes": [ [ "env2", "filter.cutoff_hz", 0.4 ], [ "velocity", "filter.cutoff_hz", 0.1 ] ] },
-  { "name": "Mellow keys", "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 1 }, "is": [ "mellow" ],
+  { "name": "Mellow keys",
+    "kinds": [ "keys", "keyboard", "piano", "organ", "rhodes", "chord" ],
+    "suits": [ "Trading layers", "Singing resonance", "Dub echoes" ],
+    "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 1 }, "is": [ "mellow" ],
     "knobs": { "osc1.wt_pos": 0.3, "osc2.enabled": true, "osc2.wavetable": "sine", "osc2.semitones": 12,
                "osc2.level": 0.3, "filter.type": "lp12", "filter.cutoff_hz": 1800, "filter.resonance": 0.05,
                "env1.attack_ms": 4, "env1.decay_ms": 1400, "env1.sustain": 0.25, "env1.release_ms": 350,
                "env2.decay_ms": 500, "master.volume_db": -9 },
     "routes": [ [ "env2", "filter.cutoff_hz", 0.15 ], [ "velocity", "filter.cutoff_hz", 0.15 ] ] },
-  { "name": "Brass stab", "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 1 }, "is": [ "wide", "short" ],
+  { "name": "Brass stab",
+    "kinds": [ "brass", "stab", "horn", "trumpet", "chord" ],
+    "suits": [ "Pulse-width shimmer", "Vowel opening", "Octave-fifth halo", "Dub echoes", "Velocity colour" ],
+    "play": "chords, C3 to C5", "check": { "note": 60, "hold_s": 1 }, "is": [ "wide", "short" ],
     "knobs": { "osc1.wavetable": "saw", "osc1.unison_voices": 3, "osc1.unison_detune": 8, "osc1.stereo_spread": 0.9,
                "filter.cutoff_hz": 700, "filter.resonance": 0.1, "env1.attack_ms": 35, "env1.sustain": 0.7,
                "env1.release_ms": 120, "env2.attack_ms": 30, "env2.decay_ms": 350, "env2.sustain": 0.4,
                "master.volume_db": -12 },
     "routes": [ [ "env2", "filter.cutoff_hz", 0.3 ] ] },
-  { "name": "Glass bell", "play": "C4 to C6", "check": { "note": 72, "hold_s": 1 }, "is": [ "bright", "spacious" ],
+  { "name": "Glass bell",
+    "kinds": [ "bell", "glass", "glassy", "chime", "mallet" ],
+    "suits": [ "Trading layers", "Rhythmic gate", "Dub echoes" ],
+    "play": "C4 to C6", "check": { "note": 72, "hold_s": 1 }, "is": [ "bright", "spacious" ],
     "knobs": { "osc1.wavetable": "sine", "osc1.level": 0.5, "osc2.enabled": true, "osc2.wt_pos": 0.5,
                "osc2.semitones": 31, "osc2.level": 0.3, "filter.enabled": false, "env1.attack_ms": 1,
                "env1.decay_ms": 3000, "env1.sustain": 0, "env1.release_ms": 2500, "env2.attack_ms": 0.5,
@@ -170,11 +210,170 @@ constexpr const char* guide = R"json({
     "routes": [ [ "env2", "osc2.level", 0.3 ] ] }
 ]
 })json";
+
+const OrderedJson& parsedGuide()
+{
+    static const auto parsed = OrderedJson::parse (guide);
+    return parsed;
+}
+
+OrderedJson asSent (OrderedJson entry)
+{
+    entry.erase ("kinds");
+    entry.erase ("suits");
+    return entry;
+}
+
+std::string lowerCase (std::string text)
+{
+    for (auto& c : text)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char> (c - 'A' + 'a');
+    return text;
+}
+
+/** The words of a description, lower case: runs of letters and digits. */
+std::set<std::string> wordsIn (const std::string& text)
+{
+    std::set<std::string> words;
+    std::string word;
+    for (const char c : lowerCase (text) + ' ')
+    {
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))
+            word += c;
+        else if (! word.empty())
+            words.insert (std::exchange (word, {}));
+    }
+    return words;
+}
+
+/** The recipe's kinds that the words name, in the singular or the plural. */
+std::set<std::string> kindsNamed (const OrderedJson& recipe, const std::set<std::string>& words)
+{
+    std::set<std::string> named;
+    for (const auto& entry : recipe["kinds"])
+    {
+        const auto kind = entry.get<std::string>();
+        if (words.contains (kind) || words.contains (kind + "s") || words.contains (kind + "es"))
+            named.insert (kind);
+    }
+    return named;
+}
+
+/** The recipes a description asks for. One is left out when another meets the same words and more:
+    "reese bass" is the Reese, not every bass, while "a reese and a pad" is both. */
+std::vector<const OrderedJson*> recipesFor (const std::string& sound)
+{
+    const auto words = wordsIn (sound);
+    std::vector<std::pair<const OrderedJson*, std::set<std::string>>> candidates;
+    for (const auto& recipe : parsedGuide()["recipes"])
+        if (auto named = kindsNamed (recipe, words); ! named.empty())
+            candidates.emplace_back (&recipe, std::move (named));
+
+    std::vector<const OrderedJson*> chosen;
+    for (const auto& [recipe, named] : candidates)
+    {
+        const auto& mine = named;
+        const auto outdone =
+            std::any_of (candidates.begin(), candidates.end(),
+                         [&mine] (const auto& other)
+                         {
+                             return other.second.size() > mine.size()
+                                 && std::includes (other.second.begin(), other.second.end(), mine.begin(), mine.end());
+                         });
+        if (! outdone)
+            chosen.push_back (recipe);
+    }
+    return chosen;
+}
+
+std::string guideFor (const std::string& sound)
+{
+    const auto chosen = recipesFor (sound);
+    if (chosen.empty())
+        return soundGuide();
+
+    std::set<std::string> suited;
+    for (const auto* recipe : chosen)
+        for (const auto& technique : (*recipe)["suits"])
+            suited.insert (technique.get<std::string>());
+
+    const auto& whole = parsedGuide();
+    auto techniques = OrderedJson::array(), recipes = OrderedJson::array(), otherRecipes = OrderedJson::array();
+    auto otherTechniques = OrderedJson::object();
+    const auto asked = lowerCase (sound);
+    for (const auto& technique : whole["techniques"])
+    {
+        const auto name = technique["name"].get<std::string>();
+        if (suited.contains (name) || asked.find (lowerCase (name)) != std::string::npos)
+            techniques.push_back (technique);
+        else
+            otherTechniques[name] = technique["hear"];
+    }
+    for (const auto& recipe : whole["recipes"])
+    {
+        if (std::find (chosen.begin(), chosen.end(), &recipe) != chosen.end())
+            recipes.push_back (asSent (recipe));
+        else
+            otherRecipes.push_back (recipe["name"]);
+    }
+
+    auto answer = whole;
+    answer["techniques"] = std::move (techniques);
+    answer["recipes"] = std::move (recipes);
+    answer["more"] = {
+        { "how",
+          "Not shown in full. To use one, call get_sound_guide with names, a list of these names. A less "
+          "expected technique can surprise more, if it still fits the sound." },
+        { "techniques", std::move (otherTechniques) },
+        { "recipes", std::move (otherRecipes) }
+    };
+    return answer.dump();
+}
+
+ToolResult entriesNamed (const json& names)
+{
+    const auto& whole = parsedGuide();
+    auto answer = OrderedJson::object();
+    for (const auto& entry : names)
+    {
+        const auto name = entry.is_string() ? entry.get<std::string>() : entry.dump();
+        bool found = false;
+        for (const auto* section : { "techniques", "recipes" })
+            for (const auto& candidate : whole[section])
+                if (lowerCase (candidate["name"].get<std::string>()) == lowerCase (name))
+                {
+                    answer[section].push_back (asSent (candidate));
+                    found = true;
+                }
+        if (found)
+            continue;
+
+        std::string known;
+        for (const auto* section : { "techniques", "recipes" })
+            for (const auto& candidate : whole[section])
+                known += (known.empty() ? "" : ", ") + candidate["name"].get<std::string>();
+        return { true, "The sound guide has no entry named " + name + ". It has: " + known + "." };
+    }
+    return { false, answer.dump() };
+}
 } // namespace
 
 std::string soundGuide()
 {
-    return guide;
+    auto whole = parsedGuide();
+    for (auto& recipe : whole["recipes"])
+        recipe = asSent (recipe);
+    return whole.dump();
+}
+
+ToolResult getSoundGuide (const nlohmann::json& args)
+{
+    if (const auto names = args.find ("names"); names != args.end() && ! names->empty())
+        return entriesNamed (names->is_array() ? *names : json::array ({ *names }));
+    if (const auto sound = args.find ("sound"); sound != args.end() && sound->is_string())
+        return { false, guideFor (sound->get<std::string>()) };
+    return { false, soundGuide() };
 }
 
 } // namespace synombie::tools
