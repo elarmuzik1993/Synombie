@@ -35,6 +35,7 @@ add_executable(synombie_unit_tests
     unit/providers/OpenAiChatTests.cpp
     unit/agent/ChatSessionTests.cpp
     unit/agent/ProviderRequestTests.cpp
+    unit/agent/TurnRecordTests.cpp
     unit/tools/ArgumentsTests.cpp
     unit/tools/PatchToolsTests.cpp
     unit/tools/RegistryTests.cpp)
@@ -71,6 +72,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/ProcessorTests.cpp
     integration/SoundCheckTests.cpp
     integration/SoundGuideTests.cpp
+    integration/TurnLogTests.cpp
     integration/VariationToolsTests.cpp
     audio/MidNoteChangeTests.cpp
     audio/PatchFuzzTests.cpp

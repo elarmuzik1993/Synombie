@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-24_
+_Updated 2026-12-25_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
@@ -8,18 +8,18 @@ _Updated 2026-12-24_
   (env2 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - The chat panel (`ui::ChatPanel`, `ui::DiffCard`) drives `engine::ChatWorker`; a switch in the header hides
   it (CHT-06). Tested with a scripted model only. The chat and MCP run the same tools (`engine::ToolRunner`).
-- The M1 Mac has the current build installed as VST3. The Windows PC's is older (unverified).
+- Every chat turn is logged once decided (EVL-01): `agent::ITurnLog`, written by `storage::TurnLog` on the
+  process's one `storage::IoWorker`, which History and the library can use too. MCP edits are not logged yet.
+- The M1 Mac has the turn log build (EVL-01) installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. CI on `main` for the drive and limiter; its macOS job (AU, `auval`) last ran on c0c3416, 2026-12-24.
-2. Ask the user, by ear: the new guide's Reese, "a bit brighter", surprise and experimental sounds (sent as WAVs,
-   no verdict yet), then other recipes, techniques, reverb, bend, pedal. Pad: great.
-3. The turn log: `ITurnLog` in `agent`, written by `storage` (EVL-01, `docs/design/TDD.md`).
-4. Undo of an accepted turn in the editor (PAT-05; the last box of its line in `docs/design/PLAN.md`).
-5. With keys set, run `synombie_engine_tests "[.live][hosted]"` (one real chat turn per provider), and
+1. Ask the user, by ear: "a bit brighter", surprise and experimental sounds (sent as WAVs, no verdict yet),
+   then other recipes, techniques, bend, pedal. The Reese (C2, C4) and the pad with reverb: very good.
+2. Undo of an accepted turn in the editor (PAT-05; the last box of its line in `docs/design/PLAN.md`).
+3. With keys set, run `synombie_engine_tests "[.live][hosted]"` (one real chat turn per provider), and
    record replies over the hand-written `claude_*.json` and `openai_*.json` fixtures.
-6. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
+4. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
@@ -31,7 +31,8 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 - On macOS and Windows a host that saves or loads off its main thread races the patch timer: a lock there could
   hang the host. Linux has one (`engine::HostCallLock`), and its CI passed since (run 51635152712).
 - The editor is 1026 px tall (822 with the chat off): more than a laptop may show. Not resizable yet.
-- Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks. The merge gate runs its own.
+- Run one `verify.sh` at a time, on a quiet machine: R92 counts missed blocks
+  (with REAPER and Chrome open it failed on `main` too, 2026-12-25). The merge gate runs its own.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
