@@ -7,6 +7,7 @@ add_executable(synombie_unit_tests
     unit/dsp/AdsrTests.cpp
     unit/dsp/DelayTests.cpp
     unit/dsp/DriveTests.cpp
+    unit/dsp/LimiterTests.cpp
     unit/dsp/FilterTests.cpp
     unit/dsp/GainTests.cpp
     unit/dsp/LfoTests.cpp
@@ -16,6 +17,7 @@ add_executable(synombie_unit_tests
     unit/dsp/VoicePoolTests.cpp
     unit/dsp/WavetableTests.cpp
     unit/dsp/WavetableOscillatorTests.cpp
+    unit/ears/DriftTests.cpp
     unit/ears/MeasurementsTests.cpp
     unit/schema/SchemaTests.cpp
     unit/schema/ValueTextTests.cpp

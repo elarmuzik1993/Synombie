@@ -89,6 +89,44 @@ TEST_CASE ("pitch is within 1 % from 41 Hz to 1.76 kHz", "[ears]")
     CHECK_THAT (*m.pitchHz, WithinRel (hz, 0.01));
 }
 
+TEST_CASE ("pitch holds when detuned voices cancel the fundamental for a moment", "[ears]")
+{
+    // Right where the pitch is measured, under a resonant eighth harmonic, without and with a saw an
+    // octave down: what a Reese bass on C2 did (it read 546 Hz).
+    const auto sampleRate = GENERATE (44100.0, 48000.0);
+    const auto hz = GENERATE (41.2, 65.4, 73.4, 98.0);
+    const auto sub = GENERATE (0.0, 0.2);
+    CAPTURE (sampleRate, hz, sub);
+    const auto s = signal (
+        2.0,
+        [hz, sub] (double t)
+        {
+            const auto beat = std::sin (0.5 * tau * (t - 0.44));
+            return (beat + sub) * std::sin (tau * hz * t) + 0.35 * std::sin (tau * 8.0 * hz * t)
+                + sub * std::sin (0.5 * tau * hz * t);
+        },
+        sampleRate);
+    const auto m = measureMono (s, 1.5, sampleRate);
+    REQUIRE (m.pitchHz.has_value());
+    CHECK_THAT (*m.pitchHz, WithinRel (hz, 0.02) || WithinRel (0.5 * hz, 0.02));
+}
+
+TEST_CASE ("the balance is the share of lows and highs, in the middle and at the sides", "[ears]")
+{
+    const auto low = tone (60.0), high = tone (2000.0);
+    auto left = low, right = low; // the high tone is only in the side
+    for (std::size_t i = 0; i < low.size(); ++i)
+    {
+        left[i] += high[i];
+        right[i] -= high[i];
+    }
+    const auto m = ears::measure ({ left, right }, 1.0, rate);
+    CHECK_THAT (m.lowEndDb, WithinAbs (-3.0, 0.15));
+    CHECK_THAT (m.highEndDb, WithinAbs (-3.0, 0.15));
+    CHECK_THAT (measureMono (low).lowEndDb, WithinAbs (0.0, 0.05));
+    CHECK (measureMono (low).highEndDb < -40.0);
+}
+
 TEST_CASE ("the movement rate is the rate of an amplitude modulation", "[ears]")
 {
     const auto hz = GENERATE (0.5, 2.0, 6.0);
@@ -182,13 +220,15 @@ TEST_CASE ("every measure of a rich sound equals the prototype's", "[ears]")
     std::string field;
     for (double value = 0.0; in >> field >> value;)
         expected[field] = value;
-    REQUIRE (expected.size() == 14);
+    REQUIRE (expected.size() == 16);
 
     // The prototype rounds: half a unit of its last decimal, and a little for float input.
     CHECK_THAT (m.peakDbfs, WithinAbs (expected["peak_dbfs"], 0.051));
     CHECK_THAT (m.rmsDb, WithinAbs (expected["rms_db"], 0.051));
     CHECK_THAT (m.centroidHz, WithinAbs (expected["centroid_hz"], 0.51));
     CHECK_THAT (m.rolloff85Hz, WithinAbs (expected["rolloff85_hz"], 0.51));
+    CHECK_THAT (m.lowEndDb, WithinAbs (expected["low_end_db"], 0.051));
+    CHECK_THAT (m.highEndDb, WithinAbs (expected["high_end_db"], 0.051));
     CHECK_THAT (m.noisiness, WithinAbs (expected["noisiness"], 0.00051));
     CHECK_THAT (m.attackMs, WithinAbs (expected["attack_ms"], 1.01));
     CHECK_THAT (m.releaseMs, WithinAbs (expected["release_ms"], 1.01));

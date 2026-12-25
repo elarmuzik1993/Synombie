@@ -66,6 +66,8 @@ result here as a dated line.
   - [x] Reverb (ENG-15), after the delay: Surge XT's Reverb 2 rewritten in `dsp::Reverb`, with decay,
         size, damping and mix; at 48 kHz within -55 dB of the original for the same
         loop gain (the decay knob counts the whole loop, the dampers follow the sample rate)
+  - [x] A gentle drive and an output limiter (ENG-06, ENG-16, 2026-12-24): the user heard distortion on the
+        basses. They reach the drive 10 dB over full scale, and at 0.1 a third of the sound was distortion
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.
@@ -102,12 +104,13 @@ result here as a dated line.
         (`tools::soundGuide()`); the instructions the chat and MCP share send the model to it first
   - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
         per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
-  - [x] Ahead of M2: word targets for listen and fix (SND-01): 15 words with ranges on the ears'
+  - [x] Ahead of M2: word targets for listen and fix (SND-01): 16 words with ranges on the ears'
         measures; every recipe lists the words it meets and is measured against them, so each
         target is proven reachable. The automatic loop in the chat waits for M2
   - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the
         patch, one applied as one undo step; checked over every recipe: clean, and nearly all still
-        meet the recipe's words. The chat gets them in M2
+        meet the recipe's words. Each says whether it kept the style or turned experimental
+        (`ears::drift()`). The chat gets them in M2
   - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
         the agent's own, newest first, and is refused once anything else has changed
   - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library

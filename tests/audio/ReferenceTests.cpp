@@ -87,6 +87,11 @@ TEST_CASE ("ten presets measure within 10 % of the prototype (ENG-08)", "[audio]
         CHECK_THAT (m.rmsDb, Catch::Matchers::WithinAbs (theirs.at ("rms_db"), 0.83));
         checkClose ("centroid_hz", m.centroidHz, theirs, 1.0);
         checkClose ("rolloff85_hz", m.rolloff85Hz, theirs, 22.0); // one bin of the ears' spectrum
+        // Below -40 dB a share is not heard, and the two engines' last traces differ.
+        CHECK_THAT (std::max (m.lowEndDb, -40.0),
+                    Catch::Matchers::WithinAbs (std::max (theirs.at ("low_end_db"), -40.0), 0.83));
+        CHECK_THAT (std::max (m.highEndDb, -40.0),
+                    Catch::Matchers::WithinAbs (std::max (theirs.at ("high_end_db"), -40.0), 0.83));
         checkClose ("noisiness", m.noisiness, theirs, 0.005);
         checkClose ("attack_ms", m.attackMs, theirs, 5.0); // the ears' window is 5 ms
         checkClose ("release_ms", m.releaseMs, theirs, 5.0);

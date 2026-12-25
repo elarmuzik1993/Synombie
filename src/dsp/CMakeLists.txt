@@ -5,6 +5,7 @@ add_library(synombie_dsp STATIC
     Drive.cpp
     Filter.cpp
     Gain.cpp
+    Limiter.cpp
     Reverb.cpp
     SignalPath.cpp
     VoicePool.cpp

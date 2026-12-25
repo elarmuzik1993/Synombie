@@ -250,7 +250,9 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
     # --- drive
     drive = modded("fx.drive")
     if np.any(drive > 0):
-        g = 1 + 20 * drive
+        # Equal ratios from 0.06 to 21: a bass of detuned saws arrives 10 dB over full scale, and a
+        # touch of drive should warm it, not flatten it.
+        g = 0.06 * (21 / 0.06) ** drive
         wet = np.tanh(out * g) / np.tanh(g)
         m = v["fx.drive_mix"]
         out = out * (1 - m) + wet * m

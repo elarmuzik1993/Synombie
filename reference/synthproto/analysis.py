@@ -10,6 +10,7 @@ import numpy as np
 from .engine import SR
 
 FRAME, HOP = 2048, 512
+LONG_FRAME, LONG_FFT = 16384, 32768  # fine enough to tell low partials apart
 
 
 def _db(x):
@@ -20,6 +21,74 @@ def _rms_env(mono: np.ndarray, win: int, hop: int) -> np.ndarray:
     sq = np.concatenate([[0.0], np.cumsum(mono.astype(np.float64) ** 2)])
     starts = np.arange(0, len(mono) - win, hop)
     return np.sqrt((sq[starts + win] - sq[starts]) / win)
+
+
+def _long_power(x: np.ndarray, n_gate: int, sr: int) -> np.ndarray:
+    """Power spectrum of the held note, summed over long frames that overlap by half."""
+    start = int(0.1 * sr) if n_gate > int(0.2 * sr) else 0
+    held = x[start:n_gate]
+    size = min(LONG_FRAME, len(held))
+    win = np.hanning(size)
+    power = np.zeros(LONG_FFT // 2 + 1)
+    for i in range(0, len(held) - size + 1, max(1, size // 2)):
+        power += np.abs(np.fft.rfft(held[i:i + size] * win, LONG_FFT)) ** 2
+    return power
+
+
+def _lowest_partial(power: np.ndarray, sr: int) -> float | None:
+    """The lowest partial within 18 dB of the strongest. Movement smears a partial into a cluster
+    of peaks, so it is the strongest peak up to 1.4 times the lowest one."""
+    first = int(25 * LONG_FFT / sr)
+    limit = power[first:].max() * 10 ** -1.8
+    if limit <= 0:
+        return None
+    for k in range(first, len(power) - 1):
+        if power[k] >= limit and power[k] >= power[k - 1] and power[k] > power[k + 1]:
+            return float((k + np.argmax(power[k:int(1.4 * k) + 1])) * sr / LONG_FFT)
+    return None
+
+
+def _pitch(mono: np.ndarray, power: np.ndarray, sr: int) -> float | None:
+    """The fundamental by autocorrelation, 0.4 s into the note, checked against the whole note."""
+    seg = mono[int(0.4 * sr): int(0.4 * sr) + 4096]
+    if len(seg) < 2:
+        return None
+    ac = np.correlate(seg, seg, "full")[len(seg) - 1:]
+    lo, hi = int(sr / 2000), min(int(sr / 40), len(seg) - 1)
+
+    def refined(lag):
+        # Parabolic interpolation between lags: whole-sample lags alone are 1% coarse at 1.7 kHz.
+        y0, y1, y2 = ac[lag - 1], ac[lag], ac[lag + 1]
+        curve = y0 - 2 * y1 + y2
+        return float(sr / (lag + (0.5 * (y0 - y2) / curve if curve < 0 else 0.0)))
+
+    def is_tone(lag):
+        # Biased autocorrelation shrinks with lag; undo that before the voicing check.
+        return ac[lag] * len(seg) / (len(seg) - lag) > 0.3 * ac[0]
+
+    # Search only past the first dip below zero: before it the autocorrelation is still falling
+    # from its lag-0 peak, so for a low tone the shortest lag in range would always win. Only true
+    # peaks count, not a slope cut off by the end of the range.
+    below = np.where(ac[1:hi] < 0)[0]
+    if not len(below):
+        return None
+    lags = np.arange(max(lo, 1 + int(below[0])), hi)
+    lags = lags[(ac[lags] >= ac[lags - 1]) & (ac[lags] >= ac[lags + 1])]
+    if not len(lags):
+        return None
+    lag = int(lags[np.argmax(ac[lags])])
+
+    # Nothing sounds far below a fundamental. Detuned voices cancel theirs for a moment, and a
+    # resonant harmonic then wins this one instant: a strong partial below it is the pitch.
+    # A sub-oscillator's may lie below the range: then it is an octave of it.
+    partial = _lowest_partial(power, sr)
+    while partial and sr / partial >= hi:
+        partial *= 2
+    if partial and partial < 0.75 * sr / lag:
+        near = np.arange(int(0.97 * sr / partial), min(hi, int(1.03 * sr / partial) + 2))
+        if len(near) and is_tone(best := int(near[np.argmax(ac[near])])):
+            return refined(best)
+    return refined(lag) if is_tone(lag) else None
 
 
 def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: np.ndarray | None = None) -> dict:
@@ -85,29 +154,23 @@ def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: 
 
     # --- stereo width and pitch
     width = float(np.sqrt(np.mean(side[:n_gate] ** 2)) / max(np.sqrt(np.mean(mono[:n_gate] ** 2)), 1e-12))
-    seg = mono[int(0.4 * sr): int(0.4 * sr) + 4096]
-    ac = np.correlate(seg, seg, "full")[len(seg) - 1:]
-    lo, hi = int(sr / 2000), int(sr / 40)
-    # Search only past the first dip below zero: before it the autocorrelation is still falling
-    # from its lag-0 peak, so for a low tone the shortest lag in range would always win.
-    below = np.where(ac[1:hi] < 0)[0]
-    pitch = None
-    if len(below):
-        start = max(lo, 1 + int(below[0]))
-        lag = start + int(np.argmax(ac[start:hi]))
-        # Biased autocorrelation shrinks with lag; undo that before the voicing check.
-        if ac[lag] * len(seg) / (len(seg) - lag) > 0.3 * ac[0]:
-            # Parabolic interpolation between lags: whole-sample lags alone are 1% coarse at 1.7 kHz.
-            y0, y1, y2 = ac[lag - 1], ac[lag], ac[lag + 1]
-            curve = y0 - 2 * y1 + y2
-            frac = 0.5 * (y0 - y2) / curve if curve < 0 else 0.0
-            pitch = float(sr / (lag + frac))
+    mid_power = _long_power(mono, n_gate, sr)
+    pitch = _pitch(mono, mid_power, sr)
+
+    # --- balance: how much of the held note is lows and highs, both channels
+    power = mid_power + _long_power(side, n_gate, sr)
+    hz = np.fft.rfftfreq(LONG_FFT, 1 / sr)
+    total = max(float(power[hz >= 20].sum()), 1e-20)
+    low = float(power[(hz >= 20) & (hz < 150)].sum()) / total
+    high = float(power[hz >= 800].sum()) / total
 
     feats = {
         "peak_dbfs": round(float(_db(peak)), 1),
         "rms_db": round(rms_db, 1),
         "centroid_hz": round(centroid),
         "rolloff85_hz": round(float(np.median(roll[loud]))),
+        "low_end_db": round(max(-60.0, 10 * np.log10(max(low, 1e-12))), 1),
+        "high_end_db": round(max(-60.0, 10 * np.log10(max(high, 1e-12))), 1),
         "noisiness": round(float(np.median(flat[loud])), 3),
         "attack_ms": round(attack_ms),
         "release_ms": round(release_ms),

@@ -85,6 +85,7 @@ void SynthProcessor::prepareToPlay (double sampleRate, int)
 {
     path.prepare (sampleRate);
     volume.prepare (sampleRate);
+    limiter.prepare (sampleRate);
     reset();
 }
 
@@ -95,6 +96,7 @@ void SynthProcessor::reset()
     path.reset();
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
     volume.reset();
+    limiter.reset();
 }
 
 bool SynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -193,8 +195,10 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     renderSound (buffer, settings, effects, position, numSamples - position);
 
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
-    volume.process (buffer.getArrayOfWritePointers(), juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels()),
-                    numSamples);
+    const auto channels = juce::jmin (getTotalNumOutputChannels(), buffer.getNumChannels(), 2);
+    volume.process (buffer.getArrayOfWritePointers(), channels, numSamples);
+    if (channels > 0)
+        limiter.process (buffer.getWritePointer (0), channels > 1 ? buffer.getWritePointer (1) : nullptr, numSamples);
 }
 
 void SynthProcessor::getStateInformation (juce::MemoryBlock& destData)

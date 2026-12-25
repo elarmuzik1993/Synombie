@@ -59,12 +59,13 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-03 | 2 ADSR envelopes: env1 fixed to amplitude, env2 assignable | Attack and decay times within 10% of the knob value |
 | ENG-04 | 2 LFOs with sine, triangle, saw and square, 0.01 to 40 Hz | Measured rate within 1% |
 | ENG-05 | Mod matrix: sources env2, lfo1, lfo2, velocity and mod wheel to any modulatable parameter, amount −1 to 1 | Each source moves a target by the expected amount |
-| ENG-06 | Drive (amount, mix), delay (time, feedback, mix) and master volume | Unit tests per control |
+| ENG-06 | Drive (amount, mix; a low amount warms, a high one distorts), delay (time, feedback, mix) and master volume | Unit tests per control |
 | ENG-07 | Knob changes are smooth with no zipper noise | Cutoff jump 100 to 10,000 Hz: largest step under 0.01 octave per sample |
 | ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
 | ENG-10 | Pitch bend moves every voice's pitch, range set by `voice.bend_range_st` (0 to 24 semitones, default 2), smoothed with no zipper noise | Full bend up and down lands within 1 cent of the range; a bend sweep's largest pitch step under 0.01 semitone per sample |
 | ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
 | ENG-15 | Reverb after the delay: decay (time to −60 dB), size, damping and mix, off at mix 0 (added by the user, 2026-12-22) | Matches the prototype; falls 60 dB in the decay asked for, or in the room's own ring (0.6 to 2.3 s by size) if that is longer, at every sample rate (the dampers shorten it by up to a quarter at 6 s); no click when a knob jumps; bit-identical output at mix 0 |
+| ENG-16 | Output limiter after the master volume: a patch or chord that is too loud is turned down, never clipped; nothing below −0.3 dBFS is touched (after the user heard distortion, 2026-12-24) | Eight loud notes stay under the ceiling; below it the output is bit for bit the same; a loud low sine keeps its shape within 1% |
 
 ### Parameter schema and presets (SCH)
 
@@ -138,7 +139,7 @@ The aim: results that surprise the user with something better than they imagined
 | --- | --- | --- |
 | SND-01 | Listen and fix: the guide gives each descriptive word a measurement target; after an edit the agent renders it with the ears, compares it with the targets and adjusts, up to 3 rounds within the turn budgets (CHT-02) | Scripted model whose first try at "darker" misses: corrected to brightness at least 30% below the start; a target it cannot reach stops after 3 rounds and is reported |
 | SND-02 | The guide teaches creative techniques beyond the recipes, and asks for one deliberate move beyond the literal request per answer, named in the reply | Guide test: at least 8 techniques, each naming valid parameter ids and mod routes; the move is judged in blind listening |
-| SND-03 | make\_variations returns 2 to 8 versions of the current patch nudged within musical ranges, each with its measurements and a note of what changed; nothing changes until one is applied, as one undo step | Same seed, same variations; each valid and distinct; live patch bytes unchanged until apply; apply is one undo step |
+| SND-03 | make\_variations returns 2 to 8 versions of the current patch nudged within musical ranges, each with its measurements, a note of what changed and whether it kept the style or turned experimental; nothing changes until one is applied, as one undo step | Same seed, same variations; each valid and distinct; live patch bytes unchanged until apply; apply is one undo step |
 | SND-04 | Taste is learnt from what the user does as well as from ratings: each result records whether it was kept, undone, rejected, tweaked (the knob changes made after it), saved or loaded again, plus an optional thumbs up or down with a note; all of it is saved with its History entry and library preset, with the prompt, patch and measurements | Rate, tweak, save: the preset holds the rating, the note and the tweak's diff; a rejected or undone result is recorded as disliked, a saved or reloaded one as liked, without any rating |
 | SND-05 | Each request gives the model up to 3 of the user's favourite presets closest to it as examples (from ratings and what the user did), and what they disliked to avoid; the user sees which were used and can clear what was learnt | With liked presets: the 3 closest are sent, none disliked sent as examples; after clearing, none are sent |
 

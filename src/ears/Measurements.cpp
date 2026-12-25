@@ -206,8 +206,87 @@ void measureSpectrum (std::span<const double> mono, std::size_t gate, double sam
     }
 }
 
-/** The fundamental by autocorrelation, 0.4 s into the note. */
-std::optional<double> measurePitch (std::span<const double> mono, double sampleRate)
+/** Power spectra of the held note, one value a bin up to half the sample rate. */
+struct LongSpectrum
+{
+    double binHz = 0.0;
+    std::vector<double> mid, side;
+};
+
+/** Summed over long frames that overlap by half: fine enough to tell low partials apart. */
+LongSpectrum longSpectrum (std::span<const double> mid, std::span<const double> side, std::size_t gate,
+                           double sampleRate)
+{
+    constexpr std::size_t longest = 16384, points = 32768;
+    LongSpectrum out { sampleRate / static_cast<double> (points), std::vector<double> (points / 2 + 1),
+                       std::vector<double> (points / 2 + 1) };
+
+    const auto start = gate > samples (0.2, sampleRate) ? samples (0.1, sampleRate) : 0;
+    const auto size = std::min (longest, gate - start);
+    std::vector<double> window (size);
+    for (std::size_t i = 0; i < size; ++i)
+        window[i] = hann (i, size);
+
+    std::vector<std::complex<double>> frame;
+    for (auto from = start; size > 0 && from + size <= gate; from += std::max<std::size_t> (1, size / 2))
+    {
+        // Two real signals in one transform: the mid as its real part, the side as its imaginary.
+        frame.assign (points, {});
+        for (std::size_t i = 0; i < size; ++i)
+            frame[i] = { mid[from + i] * window[i], side[from + i] * window[i] };
+        dsp::fft (frame, false);
+        for (std::size_t k = 0; k < out.mid.size(); ++k)
+        {
+            const auto mirrored = std::conj (frame[(points - k) % points]);
+            out.mid[k] += 0.25 * std::norm (frame[k] + mirrored);
+            out.side[k] += 0.25 * std::norm (frame[k] - mirrored);
+        }
+    }
+    return out;
+}
+
+/** How much of the held note is lows and highs, both channels. */
+void measureBalance (const LongSpectrum& spectrum, Measurements& m)
+{
+    double total = 0.0, low = 0.0, high = 0.0;
+    for (std::size_t k = 0; k < spectrum.mid.size(); ++k)
+    {
+        const auto hz = static_cast<double> (k) * spectrum.binHz;
+        if (hz < 20.0)
+            continue;
+        const auto power = spectrum.mid[k] + spectrum.side[k];
+        total += power;
+        low += hz < 150.0 ? power : 0.0;
+        high += hz >= 800.0 ? power : 0.0;
+    }
+    const auto share = [total] (double part)
+    { return std::max (-60.0, 10.0 * std::log10 (std::max (part / std::max (total, 1e-20), 1e-12))); };
+    m.lowEndDb = share (low);
+    m.highEndDb = share (high);
+}
+
+/** The lowest partial within 18 dB of the strongest. Movement smears a partial into a cluster of
+    peaks, so it is the strongest peak up to 1.4 times the lowest one. */
+std::optional<double> lowestPartial (std::span<const double> power, double binHz)
+{
+    const auto first = static_cast<std::size_t> (25.0 / binHz);
+    const auto limit =
+        *std::max_element (power.begin() + static_cast<std::ptrdiff_t> (first), power.end()) * std::pow (10.0, -1.8);
+    if (limit <= 0.0)
+        return {};
+    for (auto k = first; k + 1 < power.size(); ++k)
+        if (power[k] >= limit && power[k] >= power[k - 1] && power[k] > power[k + 1])
+        {
+            const auto end = std::min (power.size(), static_cast<std::size_t> (1.4 * static_cast<double> (k)) + 1);
+            const auto cluster = power.subspan (k, end - k);
+            const auto strongest = std::max_element (cluster.begin(), cluster.end()) - cluster.begin();
+            return static_cast<double> (k + static_cast<std::size_t> (strongest)) * binHz;
+        }
+    return {};
+}
+
+/** The fundamental by autocorrelation, 0.4 s into the note, checked against the whole note. */
+std::optional<double> measurePitch (std::span<const double> mono, const LongSpectrum& spectrum, double sampleRate)
 {
     const auto from = samples (0.4, sampleRate);
     if (mono.size() < from + 2)
@@ -221,28 +300,53 @@ std::optional<double> measurePitch (std::span<const double> mono, double sampleR
         for (std::size_t i = 0; i + lag < part.size(); ++i)
             correlation[lag] += part[i] * part[i + lag];
 
+    // The correlation shrinks as the lag grows; undo that before asking whether it is a tone.
+    const auto isTone = [&] (std::size_t lag)
+    {
+        const auto size = static_cast<double> (part.size());
+        return correlation[lag] * size / (size - static_cast<double> (lag)) > 0.3 * correlation[0];
+    };
+    // Between lags: whole samples alone are 1 % coarse at 1.7 kHz.
+    const auto refined = [&] (std::size_t lag)
+    {
+        const auto before = correlation[lag - 1], at = correlation[lag], after = correlation[lag + 1];
+        const auto curve = before - 2.0 * at + after;
+        return sampleRate / (static_cast<double> (lag) + (curve < 0.0 ? 0.5 * (before - after) / curve : 0.0));
+    };
+
     // Search only past the first dip below zero: before it the correlation is still falling from
-    // its peak at lag 0, so for a low tone the shortest lag in range would always win.
+    // its peak at lag 0, so for a low tone the shortest lag in range would always win. Only true
+    // peaks count, not a slope cut off by the end of the range.
     std::size_t dip = 1;
     while (dip < longest && correlation[dip] >= 0.0)
         ++dip;
-    const auto start = std::max (shortest, dip);
-    if (start >= longest)
-        return {};
-    auto lag = start;
-    for (auto i = start; i < longest; ++i)
-        if (correlation[i] > correlation[lag])
+    std::size_t lag = 0;
+    for (auto i = std::max (shortest, dip); i < longest; ++i)
+        if (correlation[i] >= correlation[i - 1] && correlation[i] >= correlation[i + 1]
+            && (lag == 0 || correlation[i] > correlation[lag]))
             lag = i;
-
-    // The correlation shrinks as the lag grows; undo that before asking whether it is a tone.
-    const auto size = static_cast<double> (part.size());
-    if (correlation[lag] * size / (size - static_cast<double> (lag)) <= 0.3 * correlation[0])
+    if (lag == 0)
         return {};
 
-    // Between lags: whole samples alone are 1 % coarse at 1.7 kHz.
-    const auto before = correlation[lag - 1], at = correlation[lag], after = correlation[lag + 1];
-    const auto curve = before - 2.0 * at + after;
-    return sampleRate / (static_cast<double> (lag) + (curve < 0.0 ? 0.5 * (before - after) / curve : 0.0));
+    // Nothing sounds far below a fundamental. Detuned voices cancel theirs for a moment, and a
+    // resonant harmonic then wins this one instant: a strong partial below it is the pitch.
+    // A sub-oscillator's may lie below the range: then it is an octave of it.
+    if (auto partial = lowestPartial (spectrum.mid, spectrum.binHz))
+    {
+        while (sampleRate / *partial >= static_cast<double> (longest))
+            *partial *= 2.0;
+        if (*partial < 0.75 * sampleRate / static_cast<double> (lag))
+        {
+            auto near = samples (0.97 / *partial, sampleRate);
+            const auto end = std::min (longest, samples (1.03 / *partial, sampleRate) + 2);
+            for (auto i = near; i < end; ++i)
+                if (correlation[i] > correlation[near])
+                    near = i;
+            if (near < end && isTone (near))
+                return refined (near);
+        }
+    }
+    return isTone (lag) ? std::optional (refined (lag)) : std::nullopt;
 }
 
 /** At most `places` decimals, without trailing zeros. */
@@ -320,7 +424,9 @@ Measurements measure (StereoView sound, double holdSeconds, double sampleRate, S
 
     measureTiming (timing.left.empty() ? mid : mix (timing, 1.0), gate, sampleRate, m);
     measureSpectrum (mid, gate, sampleRate, m);
-    m.pitchHz = measurePitch (mid, sampleRate);
+    const auto spectrum = longSpectrum (mid, side, gate, sampleRate);
+    measureBalance (spectrum, m);
+    m.pitchHz = measurePitch (mid, spectrum, sampleRate);
     m.summary = summarise (m);
     return m;
 }

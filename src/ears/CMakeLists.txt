@@ -1,6 +1,7 @@
 # The AI's ears (docs/ARCHITECTURE.md): a rendered note in, its measurements and a one-line summary
 # out. A port of reference/synthproto/analysis.py. Pure C++20: no JUCE.
 add_library(synombie_ears STATIC
+    Drift.cpp
     Measurements.cpp)
 add_library(synombie::ears ALIAS synombie_ears)
 

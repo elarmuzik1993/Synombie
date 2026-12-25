@@ -117,7 +117,7 @@ PARAMS: list[Param] = [
     *_env(2, 5, 400, 0.0, 300, "Mod envelope (use as modulation source)"),
     *_lfo(1),
     *_lfo(2),
-    Param("fx.drive", "float", 0.0, 0, 1, desc="Distortion amount", modulatable=True),
+    Param("fx.drive", "float", 0.0, 0, 1, desc="Distortion amount: warm up to 0.3, plainly dirty from 0.5", modulatable=True),
     Param("fx.drive_mix", "float", 1.0, 0, 1, desc="Distortion dry/wet"),
     Param("fx.delay_ms", "float", 375.0, 1, 2000, "ms", "log", desc="Delay time"),
     Param("fx.delay_feedback", "float", 0.35, 0, 0.95, desc="Delay feedback"),

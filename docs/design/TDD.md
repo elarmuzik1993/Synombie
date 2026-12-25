@@ -187,6 +187,7 @@ The ears give the model numbers about the sound it just made, which is how it ch
 | --- | --- | --- |
 | Level | peak\_dbfs, rms\_db, clipping | Loudness and whether it clips |
 | Brightness | centroid\_hz | Spectral centroid over the sustain |
+| Balance | low\_end\_db, high\_end\_db | Share of the held note below 150 Hz and from 800 Hz up; 0 dB is all of it. On a bass the second is its roar |
 | Noisiness | noisiness | Spectral flatness, 0 tonal to 1 noise |
 | Attack | attack\_ms | Time to reach the sustain level |
 | Release | release\_ms, release\_truncated | Time to −40 dB after note-off, about 60% of the knob value |

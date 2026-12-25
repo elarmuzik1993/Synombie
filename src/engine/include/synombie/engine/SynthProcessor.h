@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/Gain.h"
+#include "synombie/dsp/Limiter.h"
 #include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/SignalPath.h"
 #include "synombie/engine/ChatWorker.h"
@@ -32,8 +33,7 @@ inline std::shared_ptr<storage::UserSettings> sharedUserSettings()
     exercise exactly the audio path that ships.
 
     Sound: the signal path (the voices, drive, delay and reverb, RDD ENG-01 to
-    ENG-06, ENG-15) through the master
-    volume. */
+    ENG-06, ENG-15) through the master volume and the output limiter (ENG-16). */
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
@@ -107,6 +107,7 @@ private:
     render::VoiceMapping voiceMapping;
     dsp::SignalPath path;
     dsp::Gain volume;
+    dsp::Limiter limiter;
     RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
     dsp::ModRoutes routes;                               // the audio thread's copy of the newest
     PatchBinding patchBinding { state, routesHandOver }; // after `state`, whose parameters it holds
