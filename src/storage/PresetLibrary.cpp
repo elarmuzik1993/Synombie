@@ -41,8 +41,15 @@ juce::String folderNameFor (std::string_view name)
 
 std::string read (const juce::File& file)
 {
-    return file.existsAsFile() && file.getSize() <= largestPreset ? file.loadFileAsString().toStdString()
-                                                                  : std::string();
+    // Windows refuses to open a file in the moment another thread replaces it, so try again.
+    for (int tries = 5; --tries >= 0 && file.existsAsFile() && file.getSize() <= largestPreset;)
+    {
+        juce::FileInputStream stream (file);
+        if (stream.openedOk())
+            return stream.readEntireStreamAsString().toStdString();
+        juce::Thread::sleep (10);
+    }
+    return {};
 }
 
 bool write (const juce::File& file, const PresetLibrary::Preview& preview)

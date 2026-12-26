@@ -93,11 +93,13 @@ void McpPanel::refresh()
 
 void McpPanel::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
+    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId)); // it lies over the knobs
+    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId));
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    g.drawText ("MCP (M0)", getLocalBounds().reduced (padding).removeFromTop (row), juce::Justification::centredLeft);
+    g.drawText ("Connect an AI agent (MCP)", getLocalBounds().reduced (padding).removeFromTop (row),
+                juce::Justification::centredLeft);
 }
 
 void McpPanel::resized()

@@ -29,9 +29,19 @@ public:
         once; false when it could not be written, and so will not be remembered. */
     bool setChatOn (bool on);
 
+    /** The size of the window, 1 being its designed one; what was written, whatever it was. */
+    double getWindowScale() const noexcept { return windowScale.load(); }
+
+    /** As setChatOn. */
+    bool setWindowScale (double scale);
+
 private:
+    template<typename Value>
+    bool write (const char* key, Value value) const;
+
     juce::File file;
     std::atomic<bool> chatOn { true };
+    std::atomic<double> windowScale { 1.0 };
 
     JUCE_DECLARE_NON_COPYABLE (UserSettings)
 };

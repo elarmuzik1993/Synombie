@@ -15,9 +15,10 @@ namespace synombie::ui
 
 /** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept, reject
     or undo what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
-    closing the editor during a turn, or before deciding, loses nothing. Children carry component ids
-    (provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, prompt, send, cancel)
-   for tests and accessibility. Message thread. */
+    closing the editor during a turn, or before deciding, loses nothing. The provider, its address, the
+    model and the key fold into one button, which starts open when a key is missing. Children carry component ids
+    (connection, provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, prompt,
+   send, cancel) for tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -26,7 +27,7 @@ public:
     explicit ChatPanel (engine::ChatWorker& worker);
     ~ChatPanel() override;
 
-    static constexpr int preferredHeight = 196;
+    static constexpr int preferredHeight = 412; // in a column as wide as ModulationPanel::preferredWidth
 
     /** Shows the chat as it is now; a timer calls it, so a caller seldom has to. */
     void refresh();
@@ -49,6 +50,7 @@ private:
 
     void timerCallback() override { refresh(); }
     void choose (int index);
+    void showConnection (bool open);
     void send();
     void cancel();
     void rate (engine::History::Rating rating);
@@ -60,6 +62,7 @@ private:
     Shown shown;
     std::vector<patch::Change> shownChanges; // on the diff card
 
+    juce::TextButton connection; // names the provider and model; opens the four below
     juce::ComboBox provider;
     juce::TextEditor baseUrl, model, prompt, transcript;
     juce::Label key, status;

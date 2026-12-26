@@ -162,7 +162,7 @@ TEST_CASE ("the editor shows the modulation panel beside the knobs", "[ui][mod]"
     ui::SynthEditor editor (p);
     auto& panel = editor.getModulationPanel();
 
-    CHECK (editor.getLocalBounds().contains (panel.getBounds()));
+    CHECK (editor.getContent().getLocalBounds().contains (panel.getBounds()));
     CHECK_FALSE (panel.getBounds().intersects (editor.getKnobPage().getBounds()));
     auto* row = panel.findRow ("lfo1", "osc2.level");
     REQUIRE (row != nullptr);

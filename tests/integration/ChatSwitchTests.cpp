@@ -8,6 +8,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -90,6 +91,21 @@ TEST_CASE ("the chat is on until switched off, and the choice is remembered", "[
         REQUIRE (temp.file.replaceWithText (broken));
         CHECK (storage::UserSettings (temp.file).isChatOn());
     }
+}
+
+TEST_CASE ("the window's size is remembered beside the chat's switch", "[storage][ui]")
+{
+    const TemporaryFile temp;
+    {
+        storage::UserSettings settings (temp.file);
+        CHECK (settings.getWindowScale() == Catch::Approx (1.0));
+        CHECK (settings.setChatOn (false));
+        CHECK (settings.setWindowScale (1.25));
+    }
+    CHECK (storage::UserSettings (temp.file).getWindowScale() == Catch::Approx (1.25));
+    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
+    REQUIRE (temp.file.replaceWithText (R"({"windowScale": "large"})"));
+    CHECK (storage::UserSettings (temp.file).getWindowScale() == Catch::Approx (1.0));
 }
 
 TEST_CASE ("every instance in the process shares one settings object", "[storage][chat]")

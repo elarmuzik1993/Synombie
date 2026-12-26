@@ -12,8 +12,9 @@ _Updated 2026-12-26_
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. LFO plan (`docs/plans/2026-12-26-lfo-improvements.md`): the user hears steps 1 to 3 in a DAW; step 4 is LFO 3
-   and 4 and envelope 3, after CPU is measured on the Windows PC. Also a usability pass on the window.
+1. Usability pass (`docs/plans/2026-12-26-usability-pass.md`): step 2, names. The user tries the new window (step 1)
+   and LFO steps 1 to 3 in a DAW. LFO 3 and 4 follow, after CPU is measured on the Windows PC
+   (`docs/plans/2026-12-26-lfo-improvements.md`, step 4).
 2. M1 Mac: the user tries it in a DAW with a real model: rate and save a few basses and
    pads, then ask for similar ones. Do the examples (`agent::tasteFor`) help, or make every sound alike?
 3. Read its turn log: surprises still varied with the shorter sound guide? Turn cost against NFR-05?
@@ -31,7 +32,6 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 ## Known issues
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
-- The editor is 1026 px tall (822 with the chat off): more than a laptop may show. Not resizable yet.
 - Run one `verify.sh` at a time (the CPU tests measure time); `git add` new files first.
 - JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up.

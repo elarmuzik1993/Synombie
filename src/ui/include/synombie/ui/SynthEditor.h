@@ -14,9 +14,13 @@ namespace synombie::ui
 {
 
 /** The editor: a title, the knob page generated from the schema (RDD SCH-06), the mod routes
-    beside it (ENG-05), the chat (CHT-01) and the M0 MCP strip (MCP-05), which the Connect panel of
-    M3 replaces. The switch in the header (CHT-06, component id chatSwitch) hides the chat;
-    History (LIB-02, component id history) and Library (LIB-04, library) beside it stay. Message thread. */
+    beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
+    chatSwitch) hides the chat, whose room the routes take; History (LIB-02, component id history),
+    Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Connect opens the MCP panel
+    over the knobs; a click elsewhere closes it.
+
+    Everything lies on one component of a fixed size, which is scaled to the window: dragging the
+    corner scales the whole editor, and the size is a user setting. Message thread. */
 class SynthEditor
     : public juce::AudioProcessorEditor
     , private juce::Timer
@@ -25,9 +29,23 @@ public:
     explicit SynthEditor (engine::SynthProcessor& p);
     ~SynthEditor() override;
 
+    static constexpr double smallestScale = 0.6, largestScale = 1.5;
+
+    /** The scale to open at: the user's, or less when the window would not fit this screen area. */
+    static double openingScale (double wanted, juce::Rectangle<int> designed, juce::Rectangle<int> screen);
+
     /** Shows or hides the chat as the user's setting says; a timer calls it, for another instance may
-        have changed it. The window is that much shorter with the chat off. */
+        have changed it. */
     void followChatSwitch();
+
+    /** Keeps the size the user has given the window, once the mouse is let go; a timer calls it. */
+    void rememberSize();
+
+    /** 1 at the designed size. */
+    double getScale() const noexcept { return static_cast<double> (getWidth()) / content.getWidth(); }
+
+    /** What the window shows, at its designed size: the panels' bounds are in it. */
+    juce::Component& getContent() noexcept { return content; }
 
     KnobPage& getKnobPage() noexcept { return knobs; }
     ChatPanel& getChatPanel() noexcept { return chatPanel; }
@@ -36,22 +54,28 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& event) override;
 
 private:
-    void timerCallback() override { followChatSwitch(); }
-    int heightNow();
+    void timerCallback() override;
+    void layOut();
+    void showConnect (bool open);
 
+    engine::SynthProcessor& synth;
     engine::ChatWorker& chat;
+    juce::Component content; // before what lies on it
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
     juce::Label hint;
     juce::ToggleButton chatSwitch { "Chat" };
+    juce::TextButton connectButton { "Connect" };
     HistoryButton historyButton;
     LibraryButton libraryButton;
     KnobPage knobs;
     ModulationPanel modulation;
     ChatPanel chatPanel;
     McpPanel mcpPanel;
-    juce::TooltipWindow tooltips { this };
+    juce::TooltipWindow tooltips { &content };
+    double rememberedScale = 1.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthEditor)
 };

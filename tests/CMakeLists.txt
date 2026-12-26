@@ -100,7 +100,7 @@ target_link_libraries(synombie_engine_tests PRIVATE
     Catch2::Catch2WithMain)
 if(TARGET synombie::ui)
     # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
-    target_sources(synombie_engine_tests PRIVATE ui/ChatPanelTests.cpp ui/KnobPageTests.cpp
+    target_sources(synombie_engine_tests PRIVATE ui/ChatPanelTests.cpp ui/KnobPageTests.cpp ui/SynthEditorTests.cpp
                                                          ui/ModulationPanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()

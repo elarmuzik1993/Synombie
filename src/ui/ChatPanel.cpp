@@ -1,5 +1,7 @@
 #include "synombie/ui/ChatPanel.h"
 
+#include <algorithm>
+#include <initializer_list>
 #include <utility>
 
 namespace synombie::ui
@@ -13,7 +15,8 @@ constexpr int padding = 6;
 constexpr int titleWidth = 46;
 constexpr int buttonWidth = 80;
 constexpr int ratingWidth = 58;
-constexpr int diffWidth = 320;
+constexpr int statusHeight = 18;
+constexpr int diffHeight = 150;
 constexpr int refreshHz = 15;
 
 using Turn = engine::ChatWorker::Turn;
@@ -29,9 +32,14 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     provider.setTitle ("Provider");
     baseUrl.setTitle ("Base URL");
     model.setTitle ("Model");
+    connection.setTooltip ("Which AI answers: the provider, its address and the model");
+    connection.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
+    connection.onClick = [this] { showConnection (! connection.getToggleState()); };
+    model.onTextChange = [this] { showConnection (connection.getToggleState()); };
+    status.setFont (juce::FontOptions (13.0f));
 
     prompt.setTitle ("Message");
-    prompt.setTextToShowWhenEmpty ("Describe a sound, or how to change this one", juce::Colours::grey);
+    prompt.setTextToShowWhenEmpty ("Describe a sound or a change", juce::Colours::grey);
     prompt.onReturnKey = [this] { send(); };
     sendButton.onClick = [this] { send(); };
     cancelButton.onClick = [this] { cancel(); };
@@ -77,9 +85,10 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         const char* id;
     };
     for (auto [component, id] :
-         { Named { provider, "provider" }, Named { baseUrl, "baseUrl" }, Named { model, "model" }, Named { key, "key" },
-           Named { newChatButton, "newChat" }, Named { transcript, "transcript" }, Named { status, "status" },
-           Named { prompt, "prompt" }, Named { sendButton, "send" } })
+         { Named { connection, "connection" }, Named { provider, "provider" }, Named { baseUrl, "baseUrl" },
+           Named { model, "model" }, Named { key, "key" }, Named { newChatButton, "newChat" },
+           Named { transcript, "transcript" }, Named { status, "status" }, Named { prompt, "prompt" },
+           Named { sendButton, "send" } })
     {
         component.setComponentID (id);
         addAndMakeVisible (component);
@@ -109,6 +118,8 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         baseUrl.setText (last.baseUrl, false);
         model.setText (last.model, false);
     }
+    const auto& chosen = choices[static_cast<std::size_t> (index)];
+    showConnection (chosen.keyVariable.isNotEmpty() && ! chosen.keyIsSet);
 
     refresh();
     startTimerHz (refreshHz);
@@ -131,6 +142,16 @@ void ChatPanel::choose (int index)
                      : c.keyIsSet        ? "Key from " + c.keyVariable
                                          : "Set " + c.keyVariable + " and restart",
                  juce::dontSendNotification);
+    showConnection (connection.getToggleState());
+}
+
+void ChatPanel::showConnection (bool open)
+{
+    connection.setToggleState (open, juce::dontSendNotification);
+    connection.setButtonText (provider.getText() + ", " + model.getText());
+    for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model, &key })
+        setting->setVisible (open);
+    resized();
 }
 
 void ChatPanel::send()
@@ -147,7 +168,10 @@ void ChatPanel::send()
 
     if (chat.send (choices[static_cast<std::size_t> (index)].id, baseUrl.getText(), model.getText(), prompt.getText(),
                    {}))
+    {
         prompt.clear();
+        showConnection (false); // room for the answer
+    }
     refresh();
 }
 
@@ -279,22 +303,17 @@ void ChatPanel::resized()
 
     auto top = area.removeFromTop (row);
     top.removeFromLeft (titleWidth);
-    provider.setBounds (top.removeFromLeft (150));
-    top.removeFromLeft (gap);
-    baseUrl.setBounds (top.removeFromLeft (230));
-    top.removeFromLeft (gap);
-    model.setBounds (top.removeFromLeft (160));
-    top.removeFromLeft (gap);
     newChatButton.setBounds (top.removeFromRight (buttonWidth));
     top.removeFromRight (gap);
-    key.setBounds (top);
-
+    connection.setBounds (top);
     area.removeFromTop (gap);
-    if (diff.isVisible())
-    {
-        diff.setBounds (area.removeFromRight (diffWidth));
-        area.removeFromRight (gap);
-    }
+
+    if (connection.getToggleState())
+        for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model, &key })
+        {
+            setting->setBounds (area.removeFromTop (row));
+            area.removeFromTop (gap);
+        }
 
     auto bottom = area.removeFromBottom (row);
     const auto button = bottom.removeFromRight (buttonWidth);
@@ -302,16 +321,27 @@ void ChatPanel::resized()
     cancelButton.setBounds (button);
     bottom.removeFromRight (gap);
     prompt.setBounds (bottom);
+    area.removeFromBottom (gap);
+    status.setBounds (area.removeFromBottom (statusHeight));
 
-    area.removeFromBottom (gap); // Undo is not next to Send by a slip of the mouse
-    auto above = area.removeFromBottom (22);
-    for (auto* extra : { &undoButton, &noteButton, &dislikeButton, &likeButton })
-        if (extra->isVisible())
-        {
-            extra->setBounds (above.removeFromRight (extra == &undoButton ? buttonWidth : ratingWidth));
-            above.removeFromRight (gap);
-        }
-    status.setBounds (above);
+    const std::initializer_list<juce::TextButton*> extras { &undoButton, &noteButton, &dislikeButton, &likeButton };
+    if (std::any_of (extras.begin(), extras.end(), [] (const auto* extra) { return extra->isVisible(); }))
+    {
+        auto about = area.removeFromBottom (22); // about the sound that plays
+        area.removeFromBottom (gap);
+        for (auto* extra : extras)
+            if (extra->isVisible())
+            {
+                extra->setBounds (about.removeFromRight (extra == &undoButton ? buttonWidth : ratingWidth));
+                about.removeFromRight (gap);
+            }
+    }
+
+    if (diff.isVisible())
+    {
+        diff.setBounds (area.removeFromBottom (diffHeight));
+        area.removeFromBottom (gap);
+    }
     transcript.setBounds (area);
 }
 

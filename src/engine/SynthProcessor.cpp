@@ -24,11 +24,12 @@ SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSetti
                                 std::shared_ptr<agent::ITurnLog> turnLog,
                                 std::shared_ptr<const storage::TasteMemory> taste)
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      choices (std::move (userSettings)),
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
-            storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), std::move (userSettings),
-            std::move (turnLog), storage::IoWorker::shared(), std::move (taste))
+            storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
+            storage::IoWorker::shared(), std::move (taste))
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));
