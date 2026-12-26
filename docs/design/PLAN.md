@@ -35,6 +35,7 @@ Gate: reference test passes on 10 presets, real-time suite and sanitizers are cl
 - [x] Engine: oscillators with unison, filter, envelopes, LFOs, mod matrix, drive, delay (ENG-01 to ENG-06)
 - [x] Log-domain smoothing on knob targets (ENG-07)
 - [x] Pitch bend and sustain pedal (ENG-10, ENG-11), also in the Python prototype so ENG-08 covers them
+- [x] LFOs in time with the song (ENG-17), the first step of the [LFO plan](../plans/2026-12-26-lfo-improvements.md)
 - [x] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
 - [x] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
 - [x] Reference test against the Python prototype (ENG-08)

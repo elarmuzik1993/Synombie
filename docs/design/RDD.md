@@ -66,6 +66,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
 | ENG-15 | Reverb after the delay: decay (time to −60 dB), size, damping and mix, off at mix 0 (added by the user, 2026-12-22) | Matches the prototype; falls 60 dB in the decay asked for, or in the room's own ring (0.6 to 2.3 s by size) if that is longer, at every sample rate (the dampers shorten it by up to a quarter at 6 s); no click when a knob jumps; bit-identical output at mix 0 |
 | ENG-16 | Output limiter after the master volume: a patch or chord that is too loud is turned down, never clipped; nothing below −0.3 dBFS is touched (after the user heard distortion, 2026-12-24) | Eight loud notes stay under the ceiling; below it the output is bit for bit the same; a loud low sine keeps its shape within 1% |
+| ENG-17 | LFOs in time with the song: `lfo*.sync` sets how long one cycle lasts, from 8 bars to 1/32 with dotted and triplet lengths; off uses `rate_hz` (asked for by the user, 2026-12-26) | Every length within 1% at 60, 120 and 174 BPM, at any block size; a tempo change adds no click; without a tempo from the host, 120 or the last one told |
 
 ### Parameter schema and presets (SCH)
 

@@ -14,8 +14,9 @@ namespace synombie::ui
 
 /** Every parameter of the schema as a control, generated from the table (RDD SCH-06): a knob for
     float and int, a toggle for bool, a menu for enum, each attached to its host parameter and
-    laid out in one box per group (osc1, filter, master...). A new schema row shows up here with
-    no change to this code. Message thread. */
+    laid out in one box per group (osc1, filter, master...). The envelopes share a box, and so do
+    the LFOs, with a tab each, so more of them need no more room. A new schema row shows up here
+    with no change to this code. Message thread. */
 class KnobPage : public juce::Component
 {
 public:
@@ -27,6 +28,9 @@ public:
 
     /** The control for a schema id (a Slider, ToggleButton or ComboBox), or nullptr. */
     juce::Component* findControl (std::string_view schemaId) const;
+
+    /** Brings this group's tab to the front (env2, lfo1...); one without a tab always shows. */
+    void showGroup (const juce::String& name);
 
     int getNumControls() const noexcept { return static_cast<int> (controls.size()); }
 
@@ -49,8 +53,13 @@ private:
     {
         juce::String name;
         size_t first = 0, count = 0;
+        juce::String family;                   // "env", "lfo": groups in a row that share a box; else empty
+        std::unique_ptr<juce::TextButton> tab; // of a group with a family
+        bool shown = true;
         juce::Rectangle<int> bounds;
     };
+
+    void addTab (Group& group);
 
     /** Places every group at this width; returns the height used. With apply false, only measures. */
     int layout (int width, bool apply);

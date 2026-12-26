@@ -51,6 +51,8 @@ The schema is a single C++ table compiled into the plugin. Everything else is ge
 
 Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod sources: env2, lfo1, lfo2, velocity, modwheel.
 
+**Song tempo (ENG-17):** the audio thread reads the host's tempo and time signature once per block and keeps the last ones told, 120 BPM in 4/4 before any. A synced LFO's rate comes from them and `lfo*.sync` in the patch-to-sound mapping; bars follow the time signature, note lengths do not. Offline renders (the ears, variations, previews) take the song's tempo too.
+
 **LLM schema.** A compact text form of the table, one line per parameter, about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
 
 **Preset file** (SCH-04, SCH-05). Sparse JSON with only non-default values:

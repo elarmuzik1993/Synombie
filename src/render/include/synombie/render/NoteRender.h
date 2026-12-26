@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/patch/PatchState.h"
+#include "synombie/render/Tempo.h"
 
 #include <vector>
 
@@ -17,6 +18,7 @@ struct Note
     double sampleRate = 44100.0;
     double bend = 0.0;         // the pitch wheel all through, -1 to 1 (ENG-10)
     double pedalSeconds = 0.0; // the sustain pedal is down until then (ENG-11); the tail follows
+    Tempo tempo {};            // the song's, for synced LFOs (ENG-17)
 };
 
 /** A rendered note: two channels of equal length. */

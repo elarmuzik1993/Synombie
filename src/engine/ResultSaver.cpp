@@ -53,11 +53,12 @@ juce::String unusedName (const storage::PresetLibrary& library, const juce::Stri
 }
 
 /** Four seconds of C3, the last one its release (TDD "Saved preset"), brought under full scale if it is over. */
-storage::PresetLibrary::Preview previewOf (const patch::PatchState& state)
+storage::PresetLibrary::Preview previewOf (const patch::PatchState& state, const render::Tempo& tempo)
 {
     render::Note note;
     note.holdSeconds = 3.0;
     note.tailSeconds = 1.0;
+    note.tempo = tempo;
     auto sound = render::renderNote (state, note);
 
     float peak = 0.0f;
@@ -89,11 +90,14 @@ json tasteOf (const History::Entry& entry)
              { "tweaks", patch::describeDiff (entry.tweaks) } };
 }
 
-SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry)
+SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry,
+                           const render::Tempo& tempo)
 {
+    render::Note testNote;
+    testNote.tempo = tempo;
     const auto prompt = agent::maskKeys (entry.prompt.toStdString());
     const auto name = unusedName (library, nameFrom (toJuce (prompt))).toStdString();
-    const auto measurements = json::parse (renderAndAnalyze (entry.tweaked.value_or (entry.patch), {}));
+    const auto measurements = json::parse (renderAndAnalyze (entry.tweaked.value_or (entry.patch), testNote));
 
     // A loaded preset's name stays with the patch through later edits: what this sound grew from.
     const auto grewFrom = entry.patch.meta.value ("name", std::string());
@@ -108,7 +112,7 @@ SavedResult saveToLibrary (const storage::PresetLibrary& library, const History:
                       { "measurements", measurements },
                       { "taste", tasteOf (entry) },
                       { "parent", grewFrom.empty() || grewFrom == untouched ? json() : json (grewFrom) } };
-    const auto preview = previewOf (state);
+    const auto preview = previewOf (state, tempo);
     const auto saved = library.save (state, info, &preview);
     return { name, saved.folder, saved.error };
 }

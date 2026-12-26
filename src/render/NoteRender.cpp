@@ -27,7 +27,7 @@ StereoBuffer renderNote (const patch::PatchState& state, const Note& note)
     out.right.assign (length, 0.0f);
 
     const VoiceMapping mapping;
-    auto settings = mapping.map (state.values);
+    auto settings = mapping.map (state.values, note.tempo);
     settings.routes = voiceRoutes (state);
     const auto effects = mapping.mapEffects (state.values);
     dsp::SignalPath path;

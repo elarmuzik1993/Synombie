@@ -111,6 +111,23 @@ bool SynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
 }
 
+void SynthProcessor::readTempo() noexcept
+{
+    // What the host leaves out stays as it was last told: a stopped song keeps its tempo.
+    const auto* head = getPlayHead();
+    const auto position = head != nullptr ? head->getPosition() : juce::nullopt;
+    if (! position)
+        return;
+
+    auto tempo = songTempo.get();
+    if (const auto bpm = position->getBpm(); bpm && std::isfinite (*bpm) && *bpm > 0.0)
+        tempo.bpm = juce::jlimit (1.0, 1000.0, *bpm);
+    if (const auto signature = position->getTimeSignature();
+        signature && signature->numerator > 0 && signature->denominator > 0)
+        tempo.beatsPerBar = 4.0 * signature->numerator / signature->denominator;
+    songTempo.set (tempo);
+}
+
 void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
 {
     auto& voices = path.voices();
@@ -172,7 +189,8 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // Every knob's target, read once for the block (R10, R34); the voices glide to them (R13).
     for (size_t i = 0; i < parameterValues.size(); ++i)
         blockValues[i] = static_cast<double> (parameterValues[i]->load (std::memory_order_relaxed));
-    auto settings = voiceMapping.map (blockValues);
+    readTempo();
+    auto settings = voiceMapping.map (blockValues, songTempo.get());
     const auto effects = voiceMapping.mapEffects (blockValues);
 
     // The newest mod routes, copied out so their object goes straight back to be freed (R21).

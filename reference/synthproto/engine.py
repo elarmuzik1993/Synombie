@@ -51,6 +51,16 @@ def lfo(shape: str, rate: float, n: int, sr=SR) -> np.ndarray:
     return np.interp(np.arange(n), at, _lfo_shape(shape, np.mod(at * rate / sr, 1.0)))
 
 
+def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
+    """Cycles a second of an LFO whose cycle lasts `length`, an option of lfo*.sync but "off" (ENG-17).
+    Beats are quarter notes, whatever the time signature."""
+    if length.endswith("bar"):
+        beats = float(length[:-3]) * beats_per_bar
+    else:
+        beats = 4 / float(length[2:].rstrip("dt")) * {"d": 1.5, "t": 2 / 3}.get(length[-1], 1.0)
+    return bpm / 60 / beats
+
+
 def _lfo_shape(shape: str, ph: np.ndarray) -> np.ndarray:
     if shape == "sine":
         return np.sin(2 * np.pi * ph)
@@ -161,10 +171,11 @@ def reverb(x: np.ndarray, decay_ms: float, size: float, damping: float, sr=SR) -
 
 def render(state: PatchState, note: int = 48, velocity: float = 0.8,
            hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR,
-           bend: float = 0.0, pedal_s: float = 0.0,
+           bend: float = 0.0, pedal_s: float = 0.0, bpm: float = 120.0, beats_per_bar: float = 4.0,
            phases: dict[str, list[float]] | None = None) -> np.ndarray:
     """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
     the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11).
+    `bpm` and `beats_per_bar` are the song's, for synced LFOs (ENG-17).
     `phases` sets each oscillator's unison start phases (0..1), random by default."""
     v = state.values
     n_gate = int(max(hold_s, pedal_s) * sr)
@@ -172,10 +183,14 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
     f0 = midi_to_hz(note)
 
     # --- modulation sources
+    def rate(name: str) -> float:
+        length = v[f"{name}.sync"]
+        return v[f"{name}.rate_hz"] if length == "off" else sync_hz(length, bpm, beats_per_bar)
+
     src = {
         "env2": adsr(n, n_gate, v["env2.attack_ms"], v["env2.decay_ms"], v["env2.sustain"], v["env2.release_ms"], sr),
-        "lfo1": lfo(v["lfo1.shape"], v["lfo1.rate_hz"], n, sr),
-        "lfo2": lfo(v["lfo2.shape"], v["lfo2.rate_hz"], n, sr),
+        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr),
+        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr),
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

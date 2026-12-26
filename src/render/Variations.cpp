@@ -1,6 +1,7 @@
 #include "synombie/render/Variations.h"
 
 #include "synombie/render/BuiltinWavetables.h"
+#include "synombie/render/Tempo.h"
 #include "synombie/schema/Schema.h"
 
 #include <algorithm>
@@ -17,6 +18,9 @@ namespace
 {
 using patch::PatchState;
 using schema::ParamSpec;
+
+/** What keeps a rhythm in time: half, two thirds, three quarters, and back. */
+constexpr std::array<double, 6> simpleRatios { 1.0 / 2.0, 2.0 / 3.0, 3.0 / 4.0, 4.0 / 3.0, 3.0 / 2.0, 2.0 };
 
 /** Random numbers that are the same on every platform, which the standard distributions are not. */
 class Dice
@@ -86,6 +90,8 @@ bool isHeard (const PatchState& state, const ParamSpec& spec)
         return isOn (state, group);
     if (spec.id == "env1.decay_ms")
         return state.value ("env1.sustain") < 1.0;
+    if (name == "rate_hz" && state.value (std::string (group) + ".sync") > 0.5)
+        return false; // the song's tempo sets it
     if (group == "env2" || group == "lfo1" || group == "lfo2")
         return std::any_of (state.mods.begin(), state.mods.end(),
                             [&] (const auto& route) { return route.source == group && isHeard (state, route); });
@@ -96,16 +102,38 @@ bool isHeard (const PatchState& state, const ParamSpec& spec)
     return true;
 }
 
+/** Another length of lfo*.sync, by a simple ratio, at most two octaves times the strength away: as far
+    as rate_hz moves. The old one when there is none. */
+double nudgedLength (const ParamSpec& spec, double value, double strength, Dice& dice)
+{
+    const Tempo tempo; // the ratios do not depend on it, but a bar's to a note's take 4/4
+    const auto length = [&] (std::size_t option) { return SyncLength::from (spec.options[option]); };
+    const auto now = length (static_cast<std::size_t> (value));
+    std::vector<double> allowed;
+    for (std::size_t i = 0; i < spec.options.size(); ++i)
+    {
+        if (length (i).isOff() || now.isOff())
+            continue;
+        const auto ratio = length (i).hertz (tempo) / now.hertz (tempo);
+        const auto simple = std::any_of (simpleRatios.begin(), simpleRatios.end(),
+                                         [ratio] (double r) { return std::abs (ratio - r) < 1.0e-6; });
+        if (simple && std::abs (std::log2 (ratio)) <= 2.0 * strength + 1.0e-6)
+            allowed.push_back (static_cast<double> (i));
+    }
+    return allowed.empty() ? value : allowed[dice.below (allowed.size())];
+}
+
 /** The new value, or the old one when it cannot move. */
 double nudged (const ParamSpec& spec, double value, double strength, Dice& dice)
 {
     const auto reach = spec.nudge * strength;
 
+    if (spec.rhythmic && spec.kind == schema::Kind::choice)
+        return nudgedLength (spec, value, strength, dice);
     if (spec.rhythmic)
     {
-        constexpr std::array<double, 6> ratios { 1.0 / 2.0, 2.0 / 3.0, 3.0 / 4.0, 4.0 / 3.0, 3.0 / 2.0, 2.0 };
         std::vector<double> allowed;
-        for (const auto ratio : ratios)
+        for (const auto ratio : simpleRatios)
         {
             const auto moved = value * ratio;
             if (moved >= spec.minimum && moved <= spec.maximum

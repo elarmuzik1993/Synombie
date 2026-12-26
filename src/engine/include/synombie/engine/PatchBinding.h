@@ -2,6 +2,7 @@
 
 #include "synombie/dsp/ModRoutes.h"
 #include "synombie/engine/LockFreeHandOver.h"
+#include "synombie/engine/SongTempo.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/patch/Preset.h"
 
@@ -34,10 +35,13 @@ using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
 class PatchBinding final : private juce::Timer
 {
 public:
-    PatchBinding (juce::AudioProcessorValueTreeState& parameters, RoutesHandOver& routes);
+    PatchBinding (juce::AudioProcessorValueTreeState& parameters, RoutesHandOver& routes, const SongTempo& tempo);
     ~PatchBinding() override;
 
     const patch::Patch& patch() const noexcept { return model; }
+
+    /** The song the patch plays in, for whoever renders it offline. Any thread. */
+    render::Tempo songTempo() const noexcept { return tempo.get(); }
 
     /** Runs `change` on the patch model, the host's latest values taken in first, then sets the
         host parameters it changed. Returns what `change` returns. */
@@ -78,6 +82,7 @@ private:
     std::vector<double> pushed;                          // the patch value the host was last given or followed
     patch::Patch model;
     RoutesHandOver& handOver;
+    const SongTempo& tempo;
     std::vector<patch::ModRoute> published; // the routes the audio thread was last given
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchBinding)

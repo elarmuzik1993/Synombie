@@ -14,6 +14,9 @@ constexpr std::array<std::string_view, 7> wavetables { "basic_shapes", "sine",  
                                                        "pwm",          "formant", "custom" };
 constexpr std::array<std::string_view, 4> filterTypes { "lp12", "lp24", "hp12", "bp12" };
 constexpr std::array<std::string_view, 4> lfoShapes { "sine", "triangle", "saw", "square" };
+constexpr std::array<std::string_view, 18> syncLengths { "off",  "8bar",  "4bar", "2bar", "1bar", "1/2",
+                                                         "1/4",  "1/8",   "1/16", "1/32", "1/2d", "1/4d",
+                                                         "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t" };
 constexpr std::array<std::string_view, 5> sources { "env2", "lfo1", "lfo2", "velocity", "modwheel" };
 
 constexpr ParamSpec floating (std::string_view id, double def, double lo, double hi, std::string_view unit, Scale scale,
@@ -101,8 +104,10 @@ constexpr std::array table {
 
     choice   ("lfo1.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo1.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
+    rhythmic (0.17, choice ("lfo1.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
     choice   ("lfo2.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo2.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
+    rhythmic (0.17, choice ("lfo2.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
 
     varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount: warm up to 0.3, plainly dirty from 0.5", true)),
     floating ("fx.drive_mix", 1.0, 0, 1, {}, lin, "Distortion dry/wet"),

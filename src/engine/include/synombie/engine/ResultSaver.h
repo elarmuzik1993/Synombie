@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/engine/History.h"
+#include "synombie/render/Tempo.h"
 #include "synombie/storage/PresetLibrary.h"
 
 #include <nlohmann/json.hpp>
@@ -25,6 +26,7 @@ nlohmann::json tasteOf (const History::Entry& entry);
     taken, tagged from the prompt and what the ears measure, and with an info.json and a 4 s preview beside
     it. With the user's own tweaks when it has some, as they heard it. Anything like an API key in the prompt is masked
    (NFR-06). Renders and writes, so a second or more: the I/O worker. */
-SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry);
+SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry,
+                           const render::Tempo& tempo = {});
 
 } // namespace synombie::engine
