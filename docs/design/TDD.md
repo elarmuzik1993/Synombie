@@ -57,6 +57,8 @@ Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod s
 
 **Random LFO shapes (ENG-19):** a level is a hash of a seed and the number of its cycle, so nothing is stored and any place can be worked out again. Each note since the last reset has a seed of its own; a free LFO has one fixed seed, and its cycle's number comes from the song position.
 
+**Names.** People see names, never ids: "Osc 1 Position" for `osc1.wt_pos`, "Low-pass 24 dB" for `lp24` (`schema/DisplayNames.h`). The knob page, mod routes, diff card and host parameter names use them. The LLM, MCP, presets, logs and saved state keep the ids, and typed text may be either.
+
 **LLM schema.** A compact text form of the table, one line per parameter, about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
 
 **Preset file** (SCH-04, SCH-05). Sparse JSON with only non-default values:

@@ -121,7 +121,7 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
     REQUIRE (f.shows ("diff"));
     CHECK_FALSE (f.shows ("undo"));
     CHECK (child<juce::TextEditor> (f.diff(), "changes").getText()
-           == juce::String::fromUTF8 ("filter.cutoff_hz 8000 \xe2\x86\x92 900 Hz"));
+           == juce::String::fromUTF8 ("Filter Cutoff: 8.00 kHz \xe2\x86\x92 900 Hz"));
     CHECK (f.cutoff() == Catch::Approx (900.0));
 
     SECTION ("accept keeps it")
@@ -193,14 +193,14 @@ TEST_CASE ("the card drops a change once the user moves that knob (PAT-06)", "[u
     f.send ("darker and dirtier");
     f.waitForTurn();
     auto& changes = child<juce::TextEditor> (f.diff(), "changes");
-    CHECK (changes.getText().contains ("filter.cutoff_hz"));
+    CHECK (changes.getText().contains ("Filter Cutoff"));
 
     auto& cutoff = *f.processor.getState().getParameter (engine::params::idFor ("filter.cutoff_hz").getParamID());
     cutoff.setValueNotifyingHost (cutoff.convertTo0to1 (2000.0f));
     f.processor.getPatchBinding().pullFromHost(); // its timer's work
     f.panel->refresh();
-    CHECK_FALSE (changes.getText().contains ("filter.cutoff_hz"));
-    CHECK (changes.getText().contains ("fx.drive"));
+    CHECK_FALSE (changes.getText().contains ("Filter Cutoff"));
+    CHECK (changes.getText().contains ("Drive: "));
 
     f.clickDiff ("reject");
     CHECK (f.cutoff() == Catch::Approx (2000.0).epsilon (0.001)); // the user's own stays
@@ -436,4 +436,23 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     chatSwitch.setToggleState (true, juce::sendNotificationSync);
     CHECK (editor.getChatPanel().isVisible());
     CHECK (editor.getHeight() == full);
+}
+
+TEST_CASE ("the card names what changed as the knobs do", "[ui][names]")
+{
+    using Kind = patch::Change::Kind;
+    ui::DiffCard card;
+    const std::vector<patch::Change> changes {
+        { Kind::param, "filter.type", "lp24", "bp12" },    { Kind::param, "osc2.enabled", false, true },
+        { Kind::param, "osc1.unison_voices", 1, 5 },       { Kind::mod, "lfo1->osc1.wt_pos", nullptr, 0.3 },
+        { Kind::mod, "modwheel->fx.drive", 0.5, nullptr }, { Kind::wavetable, "osc1", nullptr, "a script" },
+    };
+    card.show (changes);
+    CHECK (child<juce::TextEditor> (card, "changes").getText()
+           == juce::String::fromUTF8 ("Filter Type: Low-pass 24 dB \xe2\x86\x92 Band-pass 12 dB\n"
+                                      "Osc 2 On: off \xe2\x86\x92 on\n"
+                                      "Osc 1 Unison: 1 \xe2\x86\x92 5\n"
+                                      "LFO 1 \xe2\x86\x92 Osc 1 Position: none \xe2\x86\x92 0.30\n"
+                                      "Mod wheel \xe2\x86\x92 Drive: 0.50 \xe2\x86\x92 none\n"
+                                      "Osc 1 wavetable script set"));
 }

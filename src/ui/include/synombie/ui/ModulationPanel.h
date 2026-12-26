@@ -49,7 +49,8 @@ private:
     engine::PatchBinding& binding;
     std::vector<patch::ModRoute> shown;
 
-    juce::ComboBox source, target;
+    juce::ComboBox source, target; // show names; the ids by item index:
+    std::vector<std::string> sourceIds, targetIds;
     juce::TextButton addButton { "Add" };
     juce::Label count, status;
     juce::Component list;

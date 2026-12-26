@@ -1,6 +1,7 @@
 #include "synombie/ui/KnobPage.h"
 
 #include "synombie/engine/Parameters.h"
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 
 namespace synombie::ui
@@ -15,23 +16,11 @@ constexpr int cellHeight = labelHeight + widgetHeight;
 constexpr int groupHeader = 22;
 constexpr int groupPadding = 6;
 constexpr int gap = 8;
-constexpr int tabWidth = 48;
+constexpr int tabWidth = 70;
 
 juce::String toString (std::string_view s)
 {
     return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size()));
-}
-
-/** "cutoff_hz" -> "cutoff", "unison_voices" -> "unison voices": the unit is on the value. */
-juce::String labelFor (const schema::ParamSpec& spec)
-{
-    auto text = toString (spec.name());
-
-    for (const auto* suffix : { "_hz", "_ms", "_db" })
-        if (text.endsWith (suffix))
-            text = text.dropLastCharacters (3);
-
-    return text.replaceCharacter ('_', ' ');
 }
 
 /** "lfo2" -> "lfo" for the groups that share a box, else empty. */
@@ -81,9 +70,8 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
             case schema::Kind::choice:
             {
                 auto menu = std::make_unique<juce::ComboBox>();
-                int itemId = 1;
-                for (const auto option : spec.options)
-                    menu->addItem (toString (option), itemId++);
+                for (std::size_t i = 0; i < spec.options.size(); ++i)
+                    menu->addItem (toString (schema::optionName (spec, i)), static_cast<int> (i) + 1);
                 c.comboBox =
                     std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, paramId, *menu);
                 c.widget = std::move (menu);
@@ -92,12 +80,12 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
         }
 
         c.widget->setComponentID (toString (spec.id));
-        c.widget->setTitle (toString (spec.id)); // accessibility
-        c.widget->setHelpText (toString (spec.description));
+        c.widget->setTitle (toString (schema::fullName (spec))); // accessibility
+        c.widget->setHelpText (toString (schema::displayDescription (spec)));
         if (auto* tooltipClient = dynamic_cast<juce::SettableTooltipClient*> (c.widget.get()))
-            tooltipClient->setTooltip (toString (spec.description));
+            tooltipClient->setTooltip (toString (schema::displayDescription (spec)));
 
-        c.label = std::make_unique<juce::Label> (juce::String(), labelFor (spec));
+        c.label = std::make_unique<juce::Label> (juce::String(), toString (schema::displayName (spec)));
         c.label->setJustificationType (juce::Justification::centred);
         c.label->setFont (juce::FontOptions (13.0f));
 
@@ -108,6 +96,7 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
         {
             Group group;
             group.name = toString (spec.group());
+            group.title = toString (schema::groupName (spec.group()));
             group.first = controls.size();
             group.family = familyOf (group.name);
             if (group.family.isNotEmpty())
@@ -140,7 +129,7 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
 
 void KnobPage::addTab (Group& group)
 {
-    group.tab = std::make_unique<juce::TextButton> (group.name);
+    group.tab = std::make_unique<juce::TextButton> (group.title);
     group.tab->setComponentID ("tab." + group.name);
     group.tab->setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     group.tab->onClick = [this, name = group.name] { showGroup (name); };
@@ -264,7 +253,7 @@ void KnobPage::paint (juce::Graphics& g)
 
         g.setColour (text);
         g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-        g.drawText (group.name, group.bounds.withHeight (groupHeader).reduced (groupPadding, 0),
+        g.drawText (group.title, group.bounds.withHeight (groupHeader).reduced (groupPadding, 0),
                     juce::Justification::centredLeft);
     }
 }

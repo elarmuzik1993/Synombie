@@ -3,6 +3,7 @@
 #include "support/AllocationTracker.h"
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 #include "synombie/schema/ValueText.h"
 
@@ -136,6 +137,7 @@ TEST_CASE ("every schema row is a host parameter with its id, range and default 
 
         // The text is the schema's and carries the unit; no separate label (no "8.00 kHz Hz").
         CHECK (param->getLabel().isEmpty());
+        CHECK (param->getName (64).toStdString() == synombie::schema::fullName (spec));
         CHECK (param->getCurrentValueAsText().toStdString() == synombie::schema::formatValue (spec, spec.defaultValue));
         CHECK_THAT (param->convertFrom0to1 (param->getDefaultValue()),
                     Catch::Matchers::WithinRel (spec.defaultValue, 1e-6)
@@ -165,7 +167,7 @@ TEST_CASE ("hosts show and read the schema's text", "[engine][parameters]")
                 Catch::Matchers::WithinRel (8000.0f, 1e-4f));
 
     auto* type = p.getState().getParameter ("filter.type");
-    CHECK (type->getText (type->getDefaultValue(), 32) == "lp24");
+    CHECK (type->getText (type->getDefaultValue(), 32) == "Low-pass 24 dB");
     CHECK (p.getState().getParameter ("osc1.enabled")->getCurrentValueAsText() == "on");
 }
 
@@ -177,7 +179,8 @@ TEST_CASE ("host parameters are grouped by the id's group, in table order", "[en
     REQUIRE (groups.size() == 10);
     CHECK (groups.getFirst()->getID() == "osc1");
     CHECK (groups.getLast()->getID() == "master");
-    CHECK (p.getParameterTree().getParameters (true).getFirst()->getName (64) == "osc1.enabled");
+    CHECK (p.getParameterTree().getParameters (true).getFirst()->getName (64) == "Osc 1 On");
+    CHECK (groups.getFirst()->getName() == "Osc 1");
 }
 
 TEST_CASE ("state round-trips through get/setStateInformation", "[engine][state]")

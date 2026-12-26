@@ -293,7 +293,7 @@ void ChatPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    g.drawText ("chat", getLocalBounds().reduced (padding).removeFromTop (row).removeFromLeft (titleWidth),
+    g.drawText ("Chat", getLocalBounds().reduced (padding).removeFromTop (row).removeFromLeft (titleWidth),
                 juce::Justification::centredLeft);
 }
 

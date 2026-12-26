@@ -1,5 +1,7 @@
 #include "synombie/schema/ValueText.h"
 
+#include "synombie/schema/DisplayNames.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -80,7 +82,7 @@ std::string formatValue (const ParamSpec& spec, double value)
         case Kind::boolean:
             return v >= 0.5 ? "on" : "off";
         case Kind::choice:
-            return std::string (spec.options[static_cast<size_t> (v)]);
+            return optionName (spec, static_cast<size_t> (v));
         case Kind::integer:
             return withUnit (fixed (v, 0), spec.unit);
         case Kind::floating:
@@ -118,7 +120,7 @@ std::optional<double> parseValue (const ParamSpec& spec, std::string_view text)
     if (spec.kind == Kind::choice)
     {
         for (size_t i = 0; i < spec.options.size(); ++i)
-            if (typed == lower (spec.options[i]))
+            if (typed == lower (spec.options[i]) || typed == lower (optionName (spec, i)))
                 return static_cast<double> (i);
         return std::nullopt;
     }

@@ -51,7 +51,8 @@ private:
 
     struct Group
     {
-        juce::String name;
+        juce::String name;  // the id's: osc1, lfo2
+        juce::String title; // what people read
         size_t first = 0, count = 0;
         juce::String family;                   // "env", "lfo": groups in a row that share a box; else empty
         std::unique_ptr<juce::TextButton> tab; // of a group with a family

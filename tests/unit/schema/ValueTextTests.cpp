@@ -52,8 +52,8 @@ TEST_CASE ("ints, bools and enums show as whole steps, words and option names", 
     CHECK (formatValue (row ("osc1.unison_voices"), 7.4) == "7");
     CHECK (formatValue (row ("osc1.enabled"), 1.0) == "on");
     CHECK (formatValue (row ("osc2.enabled"), 0.0) == "off");
-    CHECK (formatValue (row ("filter.type"), 1.0) == "lp24");
-    CHECK (formatValue (row ("osc1.wavetable"), 4.0) == "pwm");
+    CHECK (formatValue (row ("filter.type"), 1.0) == "Low-pass 24 dB");
+    CHECK (formatValue (row ("osc1.wavetable"), 4.0) == "Pulse width");
 }
 
 TEST_CASE ("typed values are read back, with or without their unit", "[schema][text]")
@@ -73,6 +73,7 @@ TEST_CASE ("typed values are read back, with or without their unit", "[schema][t
     CHECK (parseValue (row ("osc1.enabled"), "off").value() == 0);
     CHECK (parseValue (row ("osc1.enabled"), "On").value() == 1);
     CHECK (parseValue (row ("filter.type"), "bp12").value() == 3);
+    CHECK (parseValue (row ("filter.type"), "band-pass 12 db").value() == 3);
 }
 
 TEST_CASE ("typed values are clamped to the range; text that is no value is refused", "[schema][text]")

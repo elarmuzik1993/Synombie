@@ -1,6 +1,7 @@
 // The modulation panel against the processor, with no window (docs/ARCHITECTURE.md: ui tests):
 // routes added, changed and removed by hand reach the patch (RDD ENG-05), and routes made
 // elsewhere (an agent, a preset) show up in the panel.
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 #include "synombie/ui/SynthEditor.h"
 
@@ -24,10 +25,11 @@ Widget& child (const juce::Component& parent, const char* id)
 
 void pick (ui::ModulationPanel& panel, const char* source, const char* target)
 {
-    for (auto [id, text] : { std::pair { "modSource", source }, std::pair { "modTarget", target } })
+    for (const auto& [id, text] : { std::pair { "modSource", schema::sourceName (source) },
+                                    std::pair { "modTarget", schema::fullName (*schema::find (target)) } })
     {
         auto& menu = child<juce::ComboBox> (panel, id);
-        menu.setText (text, juce::sendNotificationSync);
+        menu.setText (juce::String (text), juce::sendNotificationSync);
         REQUIRE (menu.getSelectedId() != 0); // the menu has this name
     }
 }
