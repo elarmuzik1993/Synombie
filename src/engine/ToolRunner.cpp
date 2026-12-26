@@ -341,7 +341,7 @@ tools::ToolResult ToolRunner::run (const std::string& name, const json& args)
                 return tools::getPatch (b.patch().state());
             });
     if (name == "get_sound_guide")
-        return { false, tools::soundGuide() }; // fixed text: no need of the message thread
+        return tools::getSoundGuide (args); // fixed text: no need of the message thread
     if (name == "render_and_analyze")
     {
         const auto note = testNote (args);

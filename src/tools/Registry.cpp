@@ -35,6 +35,17 @@ constexpr const char* setParamsSchema = R"({
   },
   "required": [ "changes" ]
 })";
+
+constexpr const char* soundGuideSchema = R"json({
+  "type": "object",
+  "properties": {
+    "sound": { "type": "string",
+               "description": "What was asked for, with its kind of sound: dark reese bass. For a change, name the kind it is now: brighter pad. Left out: the whole guide" },
+    "names": { "type": "array", "items": { "type": "string" },
+               "description": "Only these recipes or techniques, by the names the guide lists under more" }
+  }
+})json";
+
 constexpr const char* renderSchema = R"json({
   "type": "object",
   "properties": {
@@ -124,8 +135,8 @@ const std::vector<Tool>& allTools()
             { "get_sound_guide",
               "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
               "what words like warm, fat or squelchy mean on the knobs, and creative techniques for one move beyond "
-              "what was asked. Read it before building or changing a sound.",
-              json::parse (noArguments) },
+              "what was asked. Read it before building or changing a sound, saying which: it answers with what fits.",
+              json::parse (soundGuideSchema) },
             { "render_and_analyze",
               "Play a test note offline and measure it: brightness (spectral centroid), how much is low and high end, "
               "attack, release, stereo "
@@ -182,7 +193,8 @@ const Tool* findTool (std::string_view name)
 std::string instructions()
 {
     return "SYNOMBIE is a wavetable synth. Asked for a sound (a Reese bass, a warm pad, something "
-           "darker), call get_sound_guide first: it has recipes to start from and techniques to surprise with. Read "
+           "darker), call get_sound_guide with it first: it has recipes to start from and techniques to surprise with. "
+           "Read "
            "the patch with "
            "get_patch, change its knobs with set_params, using the exact ids below (id kind range default unit), and "
            "make it move with "

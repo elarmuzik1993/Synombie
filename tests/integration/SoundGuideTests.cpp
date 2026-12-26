@@ -37,6 +37,11 @@ TEST_CASE ("agents are sent to the sound guide, in text Claude Code does not cut
     CHECK (guide["words"].size() > 0);
     CHECK (guide["recipes"].size() >= 10);
     CHECK (guide["techniques"].size() >= 8); // SND-02
+
+    const auto focused = tools.call ("get_sound_guide", R"({"sound":"a dark reese bass"})");
+    REQUIRE_FALSE (focused.isError);
+    CHECK (json::parse (focused.text)["recipes"].size() == 1);
+    CHECK (tools.call ("get_sound_guide", R"({"names":["Kazoo"]})").isError);
 }
 
 namespace
@@ -153,6 +158,41 @@ TEST_CASE ("every creative technique applies on its own and over every recipe, a
             CHECK (heard == 0);
         else
             CHECK (heard * 2 > bases.size());
+    }
+}
+
+TEST_CASE ("every technique the guide picks for a recipe is heard over it", "[mcp][engine][guide]")
+{
+    const auto whole = json::parse (tools::soundGuide());
+    for (const auto& recipe : whole["recipes"])
+    {
+        const auto name = recipe["name"].get<std::string>();
+        INFO (name);
+        const auto focused = json::parse (tools::getSoundGuide ({ { "sound", name } }).text);
+        CHECK (focused["techniques"].size() >= 3);
+        CHECK (focused["techniques"].size() <= 5);
+
+        for (const auto& technique : focused["techniques"])
+        {
+            INFO (technique["name"].get<std::string>());
+            if (technique["name"] == "Mod wheel lift")
+                continue; // the offline note leaves the wheel down
+
+            engine::SynthProcessor p;
+            engine::McpTools tools (p.getPatchBinding());
+            const int midiNote = recipe["check"]["note"];
+            applyThroughTools (tools, recipe);
+            const auto before = renderAt (p, midiNote);
+            applyThroughTools (tools, technique);
+            const auto after = renderAt (p, midiNote);
+
+            CHECK (peakOf (after) < 1.0f);
+            REQUIRE (before.left.size() == after.left.size());
+            float difference = 0.0f;
+            for (size_t i = 0; i < after.left.size(); ++i)
+                difference = std::max (difference, std::abs (after.left[i] - before.left[i]));
+            CHECK (difference > 0.01f);
+        }
     }
 }
 
