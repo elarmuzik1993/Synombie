@@ -153,6 +153,45 @@ TEST_CASE ("pending shows an open transaction's changes and leaves it open", "[p
     CHECK (p.pending().empty());
 }
 
+TEST_CASE ("a knob moved after a turn stands when the turn is undone and redone", "[patch]") // PAT-06
+{
+    Patch p;
+    p.begin ("darker");
+    set (p, { { "filter.cutoff_hz", 900 }, { "filter.resonance", 0.4 } });
+    p.commit();
+    p.follow (*indexOf ("fx.drive"), 0.5);
+    p.follow (*indexOf ("filter.cutoff_hz"), 2000);
+
+    p.undo();
+    CHECK (p.state().value ("filter.resonance") == PatchState().value ("filter.resonance"));
+    CHECK (p.state().value ("filter.cutoff_hz") == 2000.0); // the turn's knob, but the user's value
+    CHECK (p.state().value ("fx.drive") == 0.5);
+
+    p.follow (*indexOf ("fx.drive"), 0.7);
+    p.redo();
+    CHECK (p.state().value ("filter.resonance") == 0.4);
+    CHECK (p.state().value ("fx.drive") == 0.7);
+}
+
+TEST_CASE ("a reset clears the history and never uses a step's number again", "[patch]")
+{
+    Patch p;
+    p.begin ("one");
+    set (p, { { "fx.drive", 0.5 } });
+    p.commit();
+    const auto old = p.newestStep();
+    p.begin ("open");
+
+    p.reset (PatchState());
+    CHECK (p.state() == PatchState());
+    CHECK_FALSE (p.inTransaction());
+    CHECK_FALSE (p.newestStep().has_value());
+    p.begin ("two");
+    set (p, { { "fx.drive", 0.5 } });
+    p.commit();
+    CHECK (p.newestStep() != old);
+}
+
 TEST_CASE ("follow snaps, records no undo step, ignores a bad index", "[patch]")
 {
     Patch p;

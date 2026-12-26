@@ -58,7 +58,7 @@ In M2:
 - [x] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
 - [x] Plain error messages for each failure (CHT-05)
 - [x] Chat on/off toggle in the editor header, remembered in the user settings; off hides the panel and makes no provider calls (CHT-06)
-- [ ] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
+- [x] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
 - [x] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
 - [ ] Keys in the OS keychain (NFR-06)
 - [ ] History of every result; load any entry (LIB-01, LIB-02)

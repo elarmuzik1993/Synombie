@@ -10,6 +10,8 @@
 #include <juce_events/juce_events.h>
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -48,7 +50,8 @@ public:
             done, // it left nothing to decide
             undecided,
             accepted,
-            rejected
+            rejected,
+            undone // accepted, then taken back
         };
         juce::String prompt;
         Reply reply; // empty while it runs
@@ -100,6 +103,14 @@ public:
     void accept() { decide (true); }
     void reject() { decide (false); }
 
+    /** Whether undo() would do something: a turn of this chat was accepted, nothing runs or waits, and
+        the patch's newest undo step is still that turn's. An agent's edit, or a route edited by hand
+        since, hides it: undoing would take those too. A knob moved since does not, it stays (PAT-06). */
+    bool canUndo() const noexcept;
+
+    /** Takes back the newest accepted turn (PAT-05); call again for the one before it. */
+    void undo();
+
     /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
         them; getRevision() moves whenever they change. */
     const std::vector<Turn>& turns() const noexcept { return transcript; }
@@ -138,6 +149,15 @@ private:
     void decide (bool accepted);
     Reply finish();
 
+    /** An accepted turn's undo step, and what the patch had then that knobs do not show. */
+    struct AcceptedTurn
+    {
+        std::uint64_t step = 0;
+        std::size_t index = 0; // in the transcript
+        std::vector<patch::ModRoute> mods;
+        decltype (patch::PatchState::wavetableScripts) scripts;
+    };
+
     /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
     void logTurn (agent::TurnOutcome outcome);
 
@@ -148,8 +168,9 @@ private:
     ToolRunner runner;
     Host host { runner };
     Clock clock;
-    agent::ChatSession session;   // the turn's thread while busy, the message thread otherwise
-    std::vector<Turn> transcript; // this and the next two: the message thread's
+    agent::ChatSession session;              // the turn's thread while busy, the message thread otherwise
+    std::vector<Turn> transcript;            // this and the next three: the message thread's
+    std::vector<AcceptedTurn> acceptedTurns; // oldest first
     Provider provider;
     int revision = 0;
     const std::string instanceId;
