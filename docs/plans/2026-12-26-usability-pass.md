@@ -55,7 +55,8 @@ nothing looks like any other. This pass fixes those; the look stays as it is unt
 ## Example chips (UX-02)
 
 "Darker", "Wider", "More movement" and "Punchier" above the prompt. A click writes the words into the
-prompt; the user still presses Send, so no click costs a model call by itself.
+prompt, after anything typed there; the user still presses Send, so no click costs a model call by itself.
+They hide while the provider's settings are open, which take their room.
 
 ## Steps
 
@@ -66,7 +67,7 @@ Each is its own PR, with its tests, a picture of the window, and can be used bef
 | 1 (built) | The window: chat on the right, Connect button, scaling | At 100% it is at most 720 px tall, chat on or off; every control is inside it at 60, 100 and 150%; the size comes back in a new instance; pluginval passes |
 | 2 (built) | Names | No control, route or diff row shows an id; every parameter's host name is unique; ids, presets and saved states are unchanged; the AI's instructions are the same text |
 | 3 (built) | Grouping and dimming | Each case above dims and comes back, also when the host or the AI moves the knob; a dimmed knob still turns |
-| 4 | Example chips | A click fills the prompt and sends nothing |
+| 4 (built) | Example chips | A click fills the prompt and sends nothing |
 
 LFO 3 and 4 and envelope 3 (step 4 of the [LFO plan](2026-12-26-lfo-improvements.md)) then need a tab each
 and no more room.

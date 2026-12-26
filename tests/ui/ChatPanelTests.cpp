@@ -14,6 +14,8 @@
 
 #include <chrono>
 #include <memory>
+#include <utility>
+#include <vector>
 
 using namespace synombie;
 using namespace std::chrono_literals;
@@ -84,6 +86,22 @@ struct Fixture
     engine::ChatWorker chat;
     std::unique_ptr<ui::ChatPanel> panel;
 };
+
+void checkNothingOverlaps (const juce::Component& panel)
+{
+    std::vector<juce::Component*> shown;
+    for (auto* c : panel.getChildren())
+        if (c->isVisible())
+            shown.push_back (c);
+    for (std::size_t i = 0; i < shown.size(); ++i)
+    {
+        INFO (shown[i]->getComponentID().toStdString());
+        CHECK_FALSE (shown[i]->getBounds().isEmpty());
+        CHECK (panel.getLocalBounds().contains (shown[i]->getBounds()));
+        for (std::size_t j = i + 1; j < shown.size(); ++j)
+            CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
+    }
+}
 } // namespace
 
 TEST_CASE ("the chat panel offers every preset and fills in its URL and model", "[ui][chat]")
@@ -391,21 +409,41 @@ TEST_CASE ("the provider folds away, and the chat says which one it is", "[ui][c
     f.waitForTurn();
     CHECK_FALSE (f.shows ("baseUrl")); // room for the answer
 
-    // Everything that shows has its own place, with the changes waiting and the provider open too.
-    f.click ("connection");
+    // Everything that shows has its own place while the changes wait, with the provider folded and open.
     REQUIRE (f.shows ("diff"));
-    std::vector<juce::Component*> shown;
-    for (auto* c : f.panel->getChildren())
-        if (c->isVisible())
-            shown.push_back (c);
-    for (std::size_t i = 0; i < shown.size(); ++i)
+    CHECK (f.shows ("darker"));
+    checkNothingOverlaps (*f.panel);
+    f.click ("connection");
+    CHECK_FALSE (f.shows ("darker"));
+    checkNothingOverlaps (*f.panel);
+}
+
+TEST_CASE ("an example fills in the message and sends nothing (UX-02)", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    for (auto [id, words] : { std::pair { "darker", "Darker" }, std::pair { "wider", "Wider" },
+                              std::pair { "moreMovement", "More movement" }, std::pair { "punchier", "Punchier" } })
     {
-        INFO (shown[i]->getComponentID().toStdString());
-        CHECK_FALSE (shown[i]->getBounds().isEmpty());
-        CHECK (f.panel->getLocalBounds().contains (shown[i]->getBounds()));
-        for (std::size_t j = i + 1; j < shown.size(); ++j)
-            CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
+        child<juce::TextEditor> (*f.panel, "prompt").clear();
+        f.click (id);
+        CHECK (f.text ("prompt") == words);
     }
+    CHECK_FALSE (f.chat.isBusy());
+    CHECK (f.chat.turns().empty());
+
+    // What was typed stays, and the same example is not written twice.
+    child<juce::TextEditor> (*f.panel, "prompt").setText ("A soft pad ", false);
+    f.click ("wider");
+    f.click ("moreMovement");
+    f.click ("wider");
+    CHECK (f.text ("prompt") == "A soft pad, wider, more movement");
+    CHECK (f.chat.turns().empty());
+
+    f.click ("send");
+    f.waitForTurn();
+    REQUIRE (f.chat.turns().size() == 1);
+    CHECK (f.chat.turns().front().prompt == "A soft pad, wider, more movement");
+    CHECK (f.text ("prompt").empty());
 }
 
 TEST_CASE ("the switch in the header hides the chat in every editor, and brings it back (CHT-06)", "[ui][chat]")
