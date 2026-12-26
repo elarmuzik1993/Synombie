@@ -53,6 +53,8 @@ Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod s
 
 **Song tempo (ENG-17):** the audio thread reads the host's tempo and time signature once per block and keeps the last ones told, 120 BPM in 4/4 before any. A synced LFO's rate comes from them and `lfo*.sync` in the patch-to-sound mapping; bars follow the time signature, note lengths do not. Offline renders (the ears, variations, previews) take the song's tempo too.
 
+**Song position (ENG-18):** while the song plays, each block also reads its position in quarter notes, and a free synced LFO is placed at position / length; the voices share it, and a jump fades over 5 ms. Bars are counted from the song's start in the current time signature, so after a change of signature in the middle of a song a bar-long cycle may start off the bar. A free LFO in Hz has a clock of its own, set to 0 when the song starts. When the song is stopped, or the host gives no position, both run on.
+
 **LLM schema.** A compact text form of the table, one line per parameter, about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
 
 **Preset file** (SCH-04, SCH-05). Sparse JSON with only non-default values:

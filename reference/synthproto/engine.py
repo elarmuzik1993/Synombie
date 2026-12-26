@@ -44,11 +44,13 @@ def adsr(n_total: int, n_gate: int, a_ms, d_ms, s, r_ms, sr=SR) -> np.ndarray:
     return env
 
 
-def lfo(shape: str, rate: float, n: int, sr=SR) -> np.ndarray:
+def lfo(shape: str, rate: float, n: int, sr=SR, phase: float = 0.0, fade_ms: float = 1.0) -> np.ndarray:
     """Worked out every BLOCK samples and a line between, as the plugin does, so a saw's or
-    square's jump does not click."""
+    square's jump does not click. It starts at `phase` and reaches its full depth in `fade_ms`,
+    1 being no fade (ENG-18)."""
     at = np.arange(0, n + BLOCK, BLOCK)
-    return np.interp(np.arange(n), at, _lfo_shape(shape, np.mod(at * rate / sr, 1.0)))
+    depth = np.clip(at / (fade_ms / 1000 * sr), 0, 1) if fade_ms > 1 else 1.0
+    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, np.mod(at * rate / sr + phase, 1.0)))
 
 
 def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
@@ -176,6 +178,7 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
     """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
     the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11).
     `bpm` and `beats_per_bar` are the song's, for synced LFOs (ENG-17).
+    The song starts with the note, so an LFO's start, "note" or "free", is the same here (ENG-18).
     `phases` sets each oscillator's unison start phases (0..1), random by default."""
     v = state.values
     n_gate = int(max(hold_s, pedal_s) * sr)
@@ -189,8 +192,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
 
     src = {
         "env2": adsr(n, n_gate, v["env2.attack_ms"], v["env2.decay_ms"], v["env2.sustain"], v["env2.release_ms"], sr),
-        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr),
-        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr),
+        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr, v["lfo1.phase"], v["lfo1.fade_ms"]),
+        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr, v["lfo2.phase"], v["lfo2.fade_ms"]),
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

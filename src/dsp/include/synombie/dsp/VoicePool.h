@@ -30,7 +30,7 @@ struct VoiceSettings
     FilterSettings filter {};
     Adsr::Params amp {}; // env1, fixed to amplitude (ENG-03)
     Adsr::Params env2 { 5.0, 400.0, 0.0, 300.0 };
-    std::array<LfoSettings, 2> lfos {};
+    std::array<LfoSettings, numLfos> lfos {};
     ModRoutes routes {};
     double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
 };
@@ -39,7 +39,8 @@ struct VoiceSettings
     oscillators through the filter and the amp envelope, scaled by velocity as the prototype does
     (0.3 + 0.7 velocity).
 
-    Each voice has its own env2, LFOs (from phase 0 at the note) and velocity, which with the mod
+    Each voice has its own env2, LFOs (from the start of their cycle at the note; a free one is shared and
+    runs on, ENG-18) and velocity, which with the mod
     wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
     worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
     targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
@@ -80,6 +81,10 @@ public:
     /** The mod wheel, 0 to 1 (CC 1): a mod source, gliding like a knob. */
     void setModWheel (float value) noexcept;
 
+    /** Puts a free LFO at this point of its cycle, in cycles: where the song is, once per block while it
+        plays. A real jump, as when the song loops, fades over 5 ms (R14). */
+    void placeFreeLfo (std::size_t lfo, double cycles) noexcept;
+
     /** The pitch wheel, -1 to 1 (ENG-10): bends every voice by up to bendRangeSemitones, gliding
         like a knob but never faster than maxBendStep. */
     void setPitchBend (double value) noexcept;
@@ -106,6 +111,7 @@ public:
 private:
     static constexpr int poolSize = 2 * maxVoices;
     static constexpr int numOscillators = 2;
+    static constexpr double largestDrift = 0.002; // cycles a free LFO is moved without a fade
 
     using ModOffsets = std::array<double, numModTargets>;
 
@@ -119,7 +125,9 @@ private:
         double velocity = 0.0; // the mod source, 0 to 1
         float fade = 0.0f;     // 1, or falling to 0 once stolen
         Adsr amp, env2;
-        std::array<Lfo, 2> lfos;
+        std::array<Lfo, numLfos> lfos;
+        std::array<double, numLfos> lfoDepths {};     // 0 to 1, rising through the fade-in
+        std::array<LinearGlide, numLfos> lfoJumps {}; // what is left of the value before a jump
         std::array<WavetableOscillator, numOscillators> oscillators;
         VoiceFilter filter;
 
@@ -153,11 +161,14 @@ private:
             std::array<double, numOscillators> on {};
             ModRoutes routes {};
             double wheel = 0.0;
+            std::array<Lfo, numLfos> freeLfos {};
+            std::array<double, numLfos> lfoPhases {}; // the knobs
         };
         End from {}, to {};
         std::array<WavetableOscillator::Fade, numOscillators> shapes {};
         FilterControl::Plan filter {};
-        std::array<double, 2> lfoCycles {};
+        std::array<double, numLfos> lfoCycles {};
+        std::array<bool, numLfos> lfoJumped {}; // a free one was placed elsewhere, or `free` was switched
         Adsr::Coefficients amp {}, env2 {};
         bool routed = false; // some amount is not 0
         int numSamples = 0;
@@ -172,6 +183,7 @@ private:
                                                         int numSamples) noexcept;
     [[nodiscard]] const Voice* newestVoice() const noexcept;
     void followDrive (const Voice* newest, int numSamples) noexcept;
+    void startLfoJumps (Voice& v, const VoiceSettings& targets) const noexcept;
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
                                                const Chunk::End& at) noexcept;
     void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
@@ -185,8 +197,13 @@ private:
         WavetableOscillator::Shape from {}, to {};
         int remaining = 0; // samples left; 0 when `to` plays alone
     };
-    std::array<ShapeFade, numOscillators> shapes {};                              // R15, R25
-    std::array<LinearGlide, 2> lfoOctaves {};                                     // log2 of the rates
+    std::array<ShapeFade, numOscillators> shapes {}; // R15, R25
+    std::array<LinearGlide, numLfos> lfoOctaves {};  // log2 of the rates
+    std::array<LinearGlide, numLfos> lfoPhases {};
+    std::array<Lfo, numLfos> freeLfos {};    // where the shared ones are now
+    std::array<Lfo, numLfos> freeBefore {};  // and were at the end of the last chunk
+    std::array<bool, numLfos> freePlaced {}; // placed further than largestDrift since then
+    std::array<bool, numLfos> wasFree {};    // the last chunk's settings
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};
     double wheelTarget = 0.0;

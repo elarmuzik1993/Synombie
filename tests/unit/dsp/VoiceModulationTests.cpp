@@ -255,3 +255,74 @@ TEST_CASE ("every route at full amount stays finite (R36)", "[dsp][modulation]")
     CHECK (std::all_of (out.begin(), out.end(), [] (float v) { return std::isfinite (v) && std::abs (v) < 1000.0f; }));
     CHECK (voices.getNumActiveVoices() == VoicePool::maxVoices); // none was silenced for going non-finite
 }
+
+namespace
+{
+/** Two seconds of a note whose level a 1 Hz square LFO moves between 0.1 and 0.9, played this long after the start. */
+std::vector<float> chopped (LfoSettings lfo, int noteAt)
+{
+    auto s = plain (0.5);
+    lfo.shape = LfoShape::square;
+    s.lfos[0] = lfo;
+    s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    render (voices, s, noteAt);
+    voices.noteOn (93, 1.0f);
+    return render (voices, s, 96000);
+}
+
+LfoSettings oneHertz (bool free, double phase = 0.0, double fadeSeconds = 0.0)
+{
+    return { LfoShape::square, 1.0, free, phase, fadeSeconds };
+}
+} // namespace
+
+TEST_CASE ("a free LFO is in the same place for every note, one that starts with the note is not (ENG-18)",
+           "[dsp][modulation]")
+{
+    // Played 0.25 s in, the free one falls at 0.5 s: a quarter of a second into the note.
+    const auto free = chopped (oneHertz (true), 12000);
+    CHECK_THAT (peak (free, 4800, 11000), WithinRel (0.9, 0.01));
+    CHECK_THAT (peak (free, 13000, 35000), WithinRel (0.1, 0.02));
+    const auto own = chopped (oneHertz (false), 12000);
+    CHECK_THAT (peak (own, 13000, 23000), WithinRel (0.9, 0.01));
+    CHECK_THAT (peak (own, 25000, 47000), WithinRel (0.1, 0.02));
+}
+
+TEST_CASE ("an LFO starts at its phase and fades in on time (ENG-18)", "[dsp][modulation]")
+{
+    const auto start = chopped (oneHertz (false, 0.5), 0); // a square's low half first
+    CHECK_THAT (peak (start, 2400, 23000), WithinRel (0.1, 0.02));
+    CHECK_THAT (peak (start, 25000, 47000), WithinRel (0.9, 0.01));
+
+    const auto faded = chopped (oneHertz (false, 0.0, 0.4), 0);
+    CHECK_THAT (peak (faded, 9400, 9600), WithinRel (0.5 + 0.4 * 0.5, 0.01));
+    CHECK_THAT (peak (faded, 19400, 23000), WithinRel (0.9, 0.01));
+    CHECK_THAT (peak (faded, 200, 400), WithinRel (0.505, 0.02));
+}
+
+TEST_CASE ("placing a free LFO elsewhere fades, and a small correction does not", "[dsp][modulation]")
+{
+    const auto largestStep = [] (double to)
+    {
+        auto s = plain (0.5);
+        s.lfos[0] = { LfoShape::sine, 0.5, true, 0.0, 0.0 };
+        s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+        VoicePool voices;
+        voices.prepare (sampleRate);
+        voices.noteOn (33, 1.0f); // 55 Hz, so a step in the level shows
+        auto audio = render (voices, s, 24640);
+        voices.placeFreeLfo (0, to);
+        const auto after = render (voices, s, 24000);
+        audio.insert (audio.end(), after.begin(), after.end());
+        double step = 0.0;
+        for (std::size_t i = 4801; i < audio.size(); ++i)
+            step = std::max (step, static_cast<double> (std::abs (audio[i] - audio[i - 1])));
+        return step;
+    };
+    const auto still = largestStep (0.5 * 24640 / sampleRate); // where it is anyway
+    CHECK_THAT (largestStep (0.5 * 24640 / sampleRate + 0.001), WithinRel (still, 0.01));
+    // From near its top to its bottom: 0.8 of level in 5 ms is at most 0.0034 a sample on top.
+    CHECK (largestStep (0.75) <= still + 0.004);
+}

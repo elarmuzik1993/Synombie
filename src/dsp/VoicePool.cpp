@@ -33,6 +33,8 @@ void VoicePool::reset() noexcept
     nextAge = 0;
     seedState = 0x2545f491u;
     glidesSet = false;
+    freeLfos = freeBefore = {};
+    freePlaced = {};
     wheelTarget = 0.0;
     bendTarget = 0.0;
     pedalDown = false;
@@ -104,6 +106,8 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
         chosen->filter.reset();
         for (auto& lfo : chosen->lfos)
             lfo.reset();
+        for (auto& jump : chosen->lfoJumps)
+            jump.jump (0.0);
         for (auto& osc : chosen->oscillators)
             osc.start (noteToHertz (midiNote), nextSeed());
         chosen->offsets = {};
@@ -202,7 +206,12 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
             shapes[o] = { {}, { t.table, t.settings.unisonVoices }, 0 };
     }
     for (std::size_t i = 0; i < lfoOctaves.size(); ++i)
+    {
         send (lfoOctaves[i], std::log2 (std::max (targets.lfos[i].rateHz, 1.0e-3)));
+        send (lfoPhases[i], std::clamp (targets.lfos[i].phase, 0.0, 1.0));
+        if (! glidesSet)
+            wasFree[i] = targets.lfos[i].free;
+    }
     for (std::size_t s = 0; s < numModSources; ++s)
         for (std::size_t t = 0; t < numModTargets; ++t)
             send (amounts[s][t], targets.routes.amounts[s][t]);
@@ -238,6 +247,9 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
         for (std::size_t t = 0; t < numModTargets; ++t)
             out.routes.amounts[s][t] = amounts[s][t].value;
     out.wheel = wheel.value;
+    out.freeLfos = freeLfos;
+    for (std::size_t i = 0; i < numLfos; ++i)
+        out.lfoPhases[i] = lfoPhases[i].value;
 }
 
 WavetableOscillator::Fade VoicePool::nextShapes (std::size_t o, const VoiceSettings& targets, int n) noexcept
@@ -272,6 +284,10 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         const auto before = std::exp2 (lfoOctaves[i].value);
         lfoOctaves[i].advance (n);
         current.lfoCycles[i] = 0.5 * (before + std::exp2 (lfoOctaves[i].value)) * n / sampleRate;
+        lfoPhases[i].advance (n);
+        freeLfos[i].advance (current.lfoCycles[i]);
+        const auto isFree = targets.lfos[i].free;
+        current.lfoJumped[i] = isFree != wasFree[i] || (isFree && freePlaced[i]);
     }
     for (auto& source : amounts)
         for (auto& g : source)
@@ -286,6 +302,27 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         for (const auto& source : end->routes.amounts)
             for (const auto amount : source)
                 current.routed = current.routed || std::abs (amount) > 0.0;
+}
+
+void VoicePool::placeFreeLfo (std::size_t lfo, double cycles) noexcept
+{
+    if (std::isfinite (cycles) && freeLfos[lfo].place (cycles) > largestDrift)
+        freePlaced[lfo] = true;
+}
+
+void VoicePool::startLfoJumps (Voice& v, const VoiceSettings& targets) const noexcept
+{
+    for (std::size_t i = 0; i < numLfos; ++i)
+    {
+        if (! current.lfoJumped[i])
+            continue;
+        const auto& lfo = targets.lfos[i];
+        const auto offset = current.from.lfoPhases[i];
+        const auto before = (wasFree[i] ? freeBefore[i] : v.lfos[i]).value (lfo.shape, offset);
+        const auto after = (lfo.free ? current.from.freeLfos[i] : v.lfos[i]).value (lfo.shape, offset);
+        v.lfoJumps[i].jump (v.lfoJumps[i].value + before - after);
+        v.lfoJumps[i].aim (0.0, std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds))));
+    }
 }
 
 const VoicePool::Voice* VoicePool::newestVoice() const noexcept
@@ -328,8 +365,13 @@ void VoicePool::followDrive (const Voice* newest, int n) noexcept
 
 VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings& targets, const Chunk::End& at) noexcept
 {
-    const std::array<double, numModSources> sources { v.env2.value(), v.lfos[0].value (targets.lfos[0].shape),
-                                                      v.lfos[1].value (targets.lfos[1].shape), v.velocity, at.wheel };
+    const auto lfo = [&] (std::size_t i)
+    {
+        const auto& settings = targets.lfos[i];
+        const auto& running = settings.free ? at.freeLfos[i] : v.lfos[i];
+        return v.lfoDepths[i] * (running.value (settings.shape, at.lfoPhases[i]) + v.lfoJumps[i].value);
+    };
+    const std::array<double, numModSources> sources { v.env2.value(), lfo (0), lfo (1), v.velocity, at.wheel };
     ModOffsets offsets {};
     for (std::size_t s = 0; s < numModSources; ++s)
         for (std::size_t t = 0; t < numModTargets; ++t)
@@ -356,6 +398,10 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
             if (v.isActive())
                 renderVoice (v, targets, left + start, right + start);
         followDrive (newest, n);
+        for (std::size_t i = 0; i < numLfos; ++i)
+            wasFree[i] = targets.lfos[i].free;
+        freeBefore = freeLfos;
+        freePlaced = {};
     }
 }
 
@@ -405,10 +451,21 @@ void VoicePool::filterVoice (Voice& v, const ModOffsets& from, const ModOffsets&
 void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept
 {
     const auto numSamples = current.numSamples;
+    if (v.fresh)
+        for (std::size_t i = 0; i < numLfos; ++i)
+            v.lfoDepths[i] = targets.lfos[i].fadeSeconds > 0.0 ? 0.0 : 1.0;
+    else
+        startLfoJumps (v, targets);
     const auto from = v.fresh && current.routed ? offsetsOf (v, targets, current.from) : v.offsets;
     v.env2.advance (current.env2, numSamples);
     for (std::size_t i = 0; i < v.lfos.size(); ++i)
+    {
         v.lfos[i].advance (current.lfoCycles[i]);
+        v.lfoJumps[i].advance (numSamples);
+        // A shorter fade only rises faster, so turning the knob mid-note does not jump.
+        const auto fade = std::max (targets.lfos[i].fadeSeconds, 0.001);
+        v.lfoDepths[i] = std::min (1.0, v.lfoDepths[i] + numSamples / (fade * sampleRate));
+    }
     const auto to = current.routed ? offsetsOf (v, targets, current.to) : ModOffsets {};
     v.driveStart = from[static_cast<std::size_t> (ModTarget::drive)];
     v.offsets = to;

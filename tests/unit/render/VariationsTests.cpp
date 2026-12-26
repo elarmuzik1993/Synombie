@@ -37,6 +37,8 @@ patch::PatchState richPatch (const char* sync = "off")
     return patchWith (
         { { "lfo1.sync", sync },
           { "lfo2.sync", sync },
+          { "lfo1.fade_ms", 200 },
+          { "lfo2.fade_ms", 200 },
           { "osc1.unison_voices", 5 },
           { "osc2.enabled", true },
           { "osc2.wavetable", "pwm" },

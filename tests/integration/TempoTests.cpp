@@ -34,6 +34,14 @@ struct Host : juce::AudioPlayHead
         position = info;
     }
 
+    /** Plays from this beat on; beforeBlock() of a render at 48 kHz then keeps the place. */
+    void playFrom (double beat, double bpm)
+    {
+        say (bpm);
+        position->setIsPlaying (true);
+        position->setPpqPosition (beat);
+    }
+
     juce::Optional<PositionInfo> position;
 };
 
@@ -175,4 +183,117 @@ TEST_CASE ("the ears hear a synced LFO at the song's tempo", "[engine][tempo][ea
     while (answer.wait_for (std::chrono::seconds (0)) != std::future_status::ready)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
     CHECK_THAT (nlohmann::json::parse (answer.get())["movement_rate_hz"].get<double>(), WithinRel (3.0, 0.1));
+}
+
+namespace
+{
+/** The samples where the level rises through its middle. */
+std::vector<int> risesOf (const juce::AudioBuffer<float>& audio)
+{
+    constexpr int window = 48; // one cycle of the tone
+    std::vector<int> rises;
+    const auto middle = 0.5f * audio.getMagnitude (0, 4800, audio.getNumSamples() - 4800);
+    for (int start = 2 * window; start + window <= audio.getNumSamples(); start += window)
+        if (audio.getMagnitude (0, start, window) >= middle && audio.getMagnitude (0, start - window, window) < middle)
+            rises.push_back (start);
+    return rises;
+}
+
+void setStart (engine::SynthProcessor& p, const char* start)
+{
+    REQUIRE (p.getPatchBinding()
+                 .edit ([start] (patch::Patch& model)
+                        { return model.setParams (std::vector<patch::ParamEdit> { { "lfo1.start", start } }); })
+                 .ok());
+}
+
+/** 4 s at 120 BPM from beat 1.3, looping back to beat 1 at beat 5, a note from 0.4 s on: where the
+    level rises, in beats of the song. */
+std::vector<double> beatsOfRises (const char* start, int blockSize)
+{
+    engine::SynthProcessor p;
+    Host host;
+    chopped (p, "1/4");
+    setStart (p, start);
+    p.setPlayHead (&host);
+    const auto beatAt = [] (int sample)
+    {
+        const auto beat = 1.3 + sample / 24000.0;
+        return beat < 5.0 ? beat : 1.0 + std::fmod (beat - 1.0, 4.0);
+    };
+    RenderSettings settings;
+    settings.blockSizes = { blockSize };
+    settings.midi = { { 19200, juce::MidiMessage::noteOn (1, 84, 0.8f) } };
+    settings.beforeBlock = [&] (int sample) { host.playFrom (beatAt (sample), 120.0); };
+    const auto result = renderOffline (p, silence (4 * 48000), settings);
+    CHECK (result.allocationsInProcessBlock == 0);
+
+    std::vector<double> beats;
+    for (const auto sample : risesOf (result.output))
+        if (sample > 19200 + 4800) // not the note's own start
+            beats.push_back (beatAt (sample));
+    REQUIRE (beats.size() >= 5);
+    return beats;
+}
+
+double offTheGrid (double beat, double grid)
+{
+    return std::abs (beat - grid - std::round (beat - grid));
+}
+} // namespace
+
+TEST_CASE ("a free synced LFO stays on the song's grid, after a loop too; one per note does not (ENG-18)",
+           "[engine][tempo]")
+{
+    const auto blockSize = GENERATE (64, 480);
+    // The route is negative: the square's low half, from the middle of each beat, is the loud one.
+    for (const auto beat : beatsOfRises ("free", blockSize))
+    {
+        INFO ("beat " << beat);
+        CHECK (offTheGrid (beat, 0.5) < 0.03); // 15 ms: a block at the loop's end, and the 5 ms fade
+    }
+    // From the note, at beat 2.1, until the loop moves the song under it.
+    CHECK (offTheGrid (beatsOfRises ("note", blockSize).front(), 0.6) < 0.01);
+}
+
+TEST_CASE ("a free LFO runs the same each time the song starts", "[engine][tempo]")
+{
+    engine::SynthProcessor p;
+    Host host;
+    chopped (p, "off"); // 1 Hz, on its own clock
+    setStart (p, "free");
+    p.setPlayHead (&host);
+    p.setRateAndBufferSizeDetails (48000.0, 480);
+    p.prepareToPlay (48000.0, 480);
+    juce::AudioBuffer<float> audio (2, 480);
+
+    const auto firstRise = [&] (int blocksBefore)
+    {
+        juce::MidiBuffer midi;
+        host.position = juce::AudioPlayHead::PositionInfo(); // stopped
+        for (int i = 0; i < blocksBefore; ++i)
+            p.processBlock (audio, midi);
+        host.playFrom (0.0, 120.0);
+        host.position->setPpqPosition (juce::nullopt); // a host that says only that it plays
+        midi.addEvent (juce::MidiMessage::noteOn (1, 84, 0.8f), 0);
+        juce::AudioBuffer<float> played (2, 48000);
+        for (int i = 0; i < 100; ++i)
+        {
+            p.processBlock (audio, midi);
+            midi.clear();
+            played.copyFrom (0, i * 480, audio, 0, 0, 480);
+        }
+        midi.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+        for (int i = 0; i < 100; ++i) // plays on until the note is gone
+        {
+            p.processBlock (audio, midi);
+            midi.clear();
+        }
+        const auto rises = risesOf (played);
+        REQUIRE_FALSE (rises.empty());
+        return rises.back();
+    };
+    const auto first = firstRise (0);
+    CHECK (std::abs (first - 24000) < 480); // half a second in
+    CHECK (std::abs (firstRise (37) - first) < 480);
 }

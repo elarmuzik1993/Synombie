@@ -46,7 +46,8 @@ keeps the never list.
   constructor resolves each parameter's `std::atomic<float>` once into a fixed table in schema
   order. The audio thread reads each target once per block, `memory_order_relaxed`, and never
   looks a parameter up by its id string, at any parameter count (ENG-09 included). The host's
-  tempo and time signature are read once per block as well, and kept in atomics (ENG-17).
+  tempo and time signature are read once per block as well, and kept in atomics (ENG-17); the song's position
+  too, which only the audio thread uses (ENG-18).
 - **R11. Every writer goes through the patch model, on the message thread.** The knob page,
   `set_params` from the chat or MCP, Accept, Reject, Undo, a History or preset load: each sets
   the APVTS value on the message thread, so the host sees the change and can record it, and

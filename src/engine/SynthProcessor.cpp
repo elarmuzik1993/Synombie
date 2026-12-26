@@ -97,6 +97,7 @@ void SynthProcessor::releaseResources() {}
 void SynthProcessor::reset()
 {
     path.reset();
+    songPlays = false;
     volume.setGainDecibels (volumeDb.load (std::memory_order_relaxed));
     volume.reset();
     limiter.reset();
@@ -111,13 +112,19 @@ bool SynthProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
 }
 
-void SynthProcessor::readTempo() noexcept
+void SynthProcessor::readSong() noexcept
 {
     // What the host leaves out stays as it was last told: a stopped song keeps its tempo.
     const auto* head = getPlayHead();
     const auto position = head != nullptr ? head->getPosition() : juce::nullopt;
+    const auto plays = position && position->getIsPlaying();
+    songStarted = plays && ! songPlays;
+    songPlays = plays;
+    songBeats.reset();
     if (! position)
         return;
+    if (const auto beats = position->getPpqPosition(); plays && beats)
+        songBeats = *beats;
 
     auto tempo = songTempo.get();
     if (const auto bpm = position->getBpm(); bpm && std::isfinite (*bpm) && *bpm > 0.0)
@@ -126,6 +133,20 @@ void SynthProcessor::readTempo() noexcept
         signature && signature->numerator > 0 && signature->denominator > 0)
         tempo.beatsPerBar = 4.0 * signature->numerator / signature->denominator;
     songTempo.set (tempo);
+}
+
+void SynthProcessor::placeFreeLfos() noexcept
+{
+    const auto tempo = songTempo.get();
+    for (std::size_t i = 0; i < dsp::numLfos; ++i)
+    {
+        const auto cycles =
+            songBeats ? voiceMapping.songCycles (blockValues, i, *songBeats, tempo) : std::optional<double>();
+        if (cycles)
+            path.voices().placeFreeLfo (i, *cycles);
+        else if (songStarted) // no place in the song: at least each run through it is the same
+            path.voices().placeFreeLfo (i, 0.0);
+    }
 }
 
 void SynthProcessor::handleMidi (const juce::MidiMessage& message) noexcept
@@ -189,7 +210,7 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     // Every knob's target, read once for the block (R10, R34); the voices glide to them (R13).
     for (size_t i = 0; i < parameterValues.size(); ++i)
         blockValues[i] = static_cast<double> (parameterValues[i]->load (std::memory_order_relaxed));
-    readTempo();
+    readSong();
     auto settings = voiceMapping.map (blockValues, songTempo.get());
     const auto effects = voiceMapping.mapEffects (blockValues);
 
@@ -200,6 +221,7 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
         routesHandOver.retire (newest);
     }
     settings.routes = routes;
+    placeFreeLfos();
 
     // Split the block at each MIDI event, so notes start on their exact sample.
     int position = 0;

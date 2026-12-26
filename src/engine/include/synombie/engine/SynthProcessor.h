@@ -111,7 +111,8 @@ public:
     const juce::String& getMcpToken() const noexcept { return mcpToken; }
 
 private:
-    void readTempo() noexcept;
+    void readSong() noexcept;
+    void placeFreeLfos() noexcept;
     void handleMidi (const juce::MidiMessage& message) noexcept;
     void renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,
                       const dsp::EffectSettings& effects, int start, int numSamples) noexcept;
@@ -126,9 +127,11 @@ private:
     dsp::SignalPath path;
     dsp::Gain volume;
     dsp::Limiter limiter;
-    RoutesHandOver routesHandOver;                                  // patchBinding publishes, processBlock takes
-    dsp::ModRoutes routes;                                          // the audio thread's copy of the newest
-    SongTempo songTempo;                                            // processBlock keeps it up to date
+    RoutesHandOver routesHandOver;               // patchBinding publishes, processBlock takes
+    dsp::ModRoutes routes;                       // the audio thread's copy of the newest
+    SongTempo songTempo;                         // processBlock keeps it up to date
+    std::optional<double> songBeats;             // where a playing song is, when the host says (audio thread)
+    bool songPlays = false, songStarted = false; // now, and since this block (audio thread)
     PatchBinding patchBinding { state, routesHandOver, songTempo }; // after `state`, whose parameters it holds
     ChatWorker chat;                                                // composition root: its HTTPS client is built here
     McpTools mcpTools { patchBinding };

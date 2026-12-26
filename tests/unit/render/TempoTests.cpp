@@ -78,3 +78,38 @@ TEST_CASE ("a synced LFO sounds exactly as one set to that rate by hand", "[rend
     CHECK (play ({ { "lfo1.sync", "1/8" }, { "lfo1.rate_hz", 0.3 } }, 120.0)
            == play ({ { "lfo1.rate_hz", 4.0 } }, 90.0));
 }
+
+TEST_CASE ("start, phase and fade reach the voices, and the lowest fade is none (ENG-18)", "[render][tempo]")
+{
+    const render::VoiceMapping mapping;
+    patch::Patch p;
+    const auto before = mapping.map (p.state().values);
+    for (const auto& lfo : before.lfos)
+    {
+        CHECK_FALSE (lfo.free);
+        CHECK (lfo.phase == Catch::Approx (0.0));
+        CHECK (lfo.fadeSeconds == Catch::Approx (0.0));
+    }
+    REQUIRE (p.setParams (std::vector<patch::ParamEdit> {
+                              { "lfo2.start", "free" }, { "lfo2.phase", 0.25 }, { "lfo2.fade_ms", 1500 } })
+                 .ok());
+    const auto after = mapping.map (p.state().values);
+    CHECK (after.lfos[1].free);
+    CHECK (after.lfos[1].phase == Catch::Approx (0.25));
+    CHECK (after.lfos[1].fadeSeconds == Catch::Approx (1.5));
+    CHECK_FALSE (after.lfos[0].free);
+}
+
+TEST_CASE ("a synced LFO has a place in the song, one in Hz has none (ENG-18)", "[render][tempo]")
+{
+    const render::VoiceMapping mapping;
+    patch::Patch p;
+    REQUIRE (p.setParams (std::vector<patch::ParamEdit> { { "lfo1.sync", "1/4d" }, { "lfo2.sync", "2bar" } }).ok());
+    const auto& values = p.state().values;
+    CHECK (mapping.songCycles (values, 0, 3.0, {}).value_or (-9.0) == Catch::Approx (2.0));
+    CHECK (mapping.songCycles (values, 1, 12.0, { 90.0, 3.0 }).value_or (-9.0) == Catch::Approx (2.0));
+    CHECK (mapping.songCycles (values, 1, -4.0, {}).value_or (-9.0) == Catch::Approx (-0.5)); // a lead-in
+
+    const patch::Patch unsynced;
+    CHECK_FALSE (mapping.songCycles (unsynced.state().values, 0, 3.0, {}).has_value());
+}
