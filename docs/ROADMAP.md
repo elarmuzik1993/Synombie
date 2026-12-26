@@ -67,6 +67,9 @@ result here as a dated line.
         loop gain (the decay knob counts the whole loop, the dampers follow the sample rate)
   - [x] A gentle drive and an output limiter (ENG-06, ENG-16, 2026-12-24): the user heard distortion on the
         basses. They reach the drive 10 dB over full scale, and at 0.1 a third of the sound was distortion
+  - [x] LFOs in time with the song (ENG-17): `lfo*.sync`, turned into a rate by `render::SyncLength` from the
+        host's tempo (`engine::SongTempo`), which the ears and previews use too. Start, phase, fade, random
+        shapes and more LFOs are to come ([plan](plans/2026-12-26-lfo-improvements.md))
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.

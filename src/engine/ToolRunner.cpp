@@ -182,9 +182,10 @@ tools::ToolResult ToolRunner::copyPatch (const std::shared_ptr<patch::PatchState
 
 tools::ToolResult ToolRunner::makeVariations (const json& args)
 {
-    const auto note = testNote (args);
+    auto note = testNote (args);
     if (! note)
         return { true, badNote };
+    note->tempo = binding.songTempo();
     const auto count = numberIn (args, "count", 4), strength = numberIn (args, "strength", 0.5),
                seed = numberIn (args, "seed", std::random_device {}() % 1000000u); // short enough to read
     if (! isWholeWithin (count, 2, 8) || ! (strength > 0.0 && strength <= 1.0) || ! isWholeWithin (seed, 0, 2147483647))
@@ -344,9 +345,10 @@ tools::ToolResult ToolRunner::run (const std::string& name, const json& args)
         return tools::getSoundGuide (args); // fixed text: no need of the message thread
     if (name == "render_and_analyze")
     {
-        const auto note = testNote (args);
+        auto note = testNote (args);
         if (! note)
             return { true, badNote };
+        note->tempo = binding.songTempo();
         // A copy of the patch from the message thread; the work happens here, on the worker (R60).
         const auto state = std::make_shared<patch::PatchState>();
         const auto copied = copyPatch (state);

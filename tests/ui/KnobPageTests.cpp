@@ -106,9 +106,48 @@ TEST_CASE ("the editor is as tall as the page needs, and every control is on it"
     for (const auto& spec : schema::parameters())
     {
         INFO (std::string (spec.id));
+        page.showGroup (juce::String (std::string (spec.group())));
         const auto* control = page.findControl (spec.id);
         CHECK (control->isVisible());
         CHECK (! control->getBounds().isEmpty());
         CHECK (page.getLocalBounds().contains (control->getBounds()));
     }
+}
+
+TEST_CASE ("the LFOs share a box with a tab each, and so do the envelopes", "[ui]")
+{
+    engine::SynthProcessor p;
+    ui::KnobPage page (p.getState());
+    page.setSize (948, page.getHeightForWidth (948));
+    auto* first = page.findControl ("lfo1.shape");
+    auto* second = page.findControl ("lfo2.shape");
+
+    CHECK (first->isVisible());
+    CHECK_FALSE (second->isVisible());
+    CHECK (first->getBounds() == second->getBounds());
+    CHECK (page.findControl ("env1.attack_ms")->isVisible());
+    CHECK_FALSE (page.findControl ("env2.attack_ms")->isVisible());
+    CHECK (page.findControl ("osc2.level")->isVisible()); // the oscillators keep a box each
+
+    auto* tab = dynamic_cast<juce::TextButton*> (page.findChildWithID ("tab.lfo2"));
+    REQUIRE (tab != nullptr);
+    tab->onClick();
+    CHECK_FALSE (first->isVisible());
+    CHECK (second->isVisible());
+    CHECK (page.findControl ("env1.attack_ms")->isVisible()); // the other box stays
+}
+
+TEST_CASE ("a synced LFO's rate knob is off (ENG-17)", "[ui]")
+{
+    engine::SynthProcessor p;
+    ui::KnobPage page (p.getState());
+    const auto* rate = page.findControl ("lfo1.rate_hz");
+    CHECK (rate->isEnabled());
+
+    auto& sync = parameter (p, "lfo1.sync");
+    sync.setValueNotifyingHost (sync.convertTo0to1 (6.0f));
+    CHECK_FALSE (rate->isEnabled());
+    CHECK (page.findControl ("lfo2.rate_hz")->isEnabled());
+    sync.setValueNotifyingHost (0.0f);
+    CHECK (rate->isEnabled());
 }

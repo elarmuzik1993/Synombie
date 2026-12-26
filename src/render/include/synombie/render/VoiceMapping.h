@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/dsp/SignalPath.h"
+#include "synombie/render/Tempo.h"
 
 #include <array>
 #include <cstddef>
@@ -22,8 +23,9 @@ class VoiceMapping
 public:
     VoiceMapping();
 
-    /** `values` in schema order, as patch::PatchState holds them. Real-time safe. */
-    [[nodiscard]] dsp::VoiceSettings map (std::span<const double> values) const noexcept;
+    /** `values` in schema order, as patch::PatchState holds them; the tempo is for synced LFOs (ENG-17).
+        Real-time safe. */
+    [[nodiscard]] dsp::VoiceSettings map (std::span<const double> values, const Tempo& tempo = {}) const noexcept;
 
     /** The drive, delay and reverb, from the same values. Real-time safe. */
     [[nodiscard]] dsp::EffectSettings mapEffects (std::span<const double> values) const noexcept;
@@ -42,7 +44,7 @@ private:
     };
     struct LfoIndices
     {
-        std::size_t shape, rate;
+        std::size_t shape, rate, sync;
     };
 
     std::array<EnvelopeIndices, 2> envelopes {};
@@ -50,6 +52,7 @@ private:
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
     std::size_t reverbDecay = 0, reverbSize = 0, reverbDamping = 0, reverbMix = 0;
     std::size_t bendRange = 0;
+    std::array<SyncLength, 18> syncLengths {};      // by option index of lfo*.sync
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };
 

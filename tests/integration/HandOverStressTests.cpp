@@ -27,14 +27,43 @@ constexpr double sampleRate = 48000.0;
 constexpr int block = 128;
 constexpr int blocks = static_cast<int> (10 * sampleRate) / block; // 10 s
 
-/** The audio thread: processBlock at the pace a device calls it, counting what must not happen. */
+#if JUCE_MAC && JUCE_ARM && defined(NDEBUG) && ! defined(SYNOMBIE_SANITIZED)
+constexpr bool isFastEnough = true;
+#else
+constexpr bool isFastEnough = false; // a debug or sanitized build, or a machine nobody measured
+#endif
+
+/** Whether a missed deadline fails the test. TEST-PLAN "realtime": zero on the M1 Mac, reported elsewhere.
+    GitHub's Macs are virtual machines that share a host, which can take the core away for longer than a block. */
+bool mustKeepTime()
+{
+    return isFastEnough && juce::SystemStats::getEnvironmentVariable ("GITHUB_ACTIONS", {}).isEmpty();
+}
+
+/** The audio thread: processBlock as a device calls it, counting what must not happen. It has a real-time
+    thread, as in a host, and sleeps until its next block. On an ordinary thread the system may take the core
+    away in the middle of a block, and does on a busy machine: that would time the machine, not the engine.
+    A block that waits for a lock or the disk still misses its deadline here. */
 class Player : public juce::Thread
 {
 public:
-    explicit Player (engine::SynthProcessor& p)
+    explicit Player (engine::SynthProcessor& p, int blocksToPlay = blocks, int blockToDelay = -1)
         : juce::Thread ("stress audio"),
-          processor (p)
+          processor (p),
+          length (blocksToPlay),
+          delayed (blockToDelay)
     {
+    }
+
+    /** Real-time where missing a deadline fails, so nowhere that a slow build could keep a core busy with it. */
+    bool start()
+    {
+        const auto periodMs = 1000.0 * block / sampleRate;
+        return mustKeepTime() ? startRealtimeThread (RealtimeOptions()
+                                                         .withPeriodMs (periodMs)
+                                                         .withProcessingTimeMs (periodMs / 2)
+                                                         .withMaximumProcessingTimeMs (periodMs))
+                              : startThread (Priority::highest);
     }
 
     void run() override
@@ -44,7 +73,7 @@ public:
         juce::MidiBuffer midi;
         midi.ensureSize (256);
         const auto began = Clock::now();
-        for (int n = 0; n < blocks; ++n)
+        for (int n = 0; n < length; ++n)
         {
             midi.clear();
             if (n % 40 == 0)
@@ -58,6 +87,8 @@ public:
                 processor.processBlock (audio, midi);
                 heapCalls += allocations.count() + allocations.frees();
             }
+            if (n == delayed)
+                std::this_thread::sleep_for (2 * period); // as waiting for a lock would
             const auto took = std::chrono::duration<double> (Clock::now() - start);
             slowest = std::max (slowest, took.count() / period.count());
             missed += took > period ? 1 : 0;
@@ -66,12 +97,7 @@ public:
                 for (int i = 0; i < block; ++i)
                     finite = finite && std::isfinite (audio.getSample (channel, i));
 
-            // Waits without sleeping. Asleep between blocks this light, an M1 core slows its clock, and the
-            // same block then takes ten times as long: that would time the power saving, not the engine.
-            const auto next = began + std::chrono::duration_cast<Clock::duration> (period * (n + 1));
-            while (Clock::now() < next)
-            {
-            }
+            std::this_thread::sleep_until (began + std::chrono::duration_cast<Clock::duration> (period * (n + 1)));
         }
         done = true;
     }
@@ -85,6 +111,7 @@ public:
 
 private:
     engine::SynthProcessor& processor;
+    const int length, delayed;
 };
 
 juce::AudioBuffer<float> playOneNote (engine::SynthProcessor& p)
@@ -104,7 +131,7 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
     auto& binding = p.getPatchBinding();
 
     Player player (p);
-    REQUIRE (player.startThread (juce::Thread::Priority::highest));
+    REQUIRE (player.start());
 
     std::mt19937 random (92);
     const auto parameters = schema::parameters();
@@ -142,12 +169,8 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
     CHECK (swaps > 1000);
     CHECK (player.heapCalls == 0);
     CHECK (player.finite);
-#if JUCE_MAC && JUCE_ARM && defined(NDEBUG) && ! defined(SYNOMBIE_SANITIZED)
-    // TEST-PLAN "realtime": zero on the M1 Mac, reported elsewhere. GitHub's Macs are virtual machines
-    // that share a host, which can take the core away for longer than a block.
-    if (juce::SystemStats::getEnvironmentVariable ("GITHUB_ACTIONS", {}).isEmpty())
+    if (mustKeepTime())
         CHECK (player.missed == 0);
-#endif
 
     // Nothing was lost, and the last edit won: it plays exactly as a new instance given its patch. A few
     // knobs are set first, so that the random patch is one that is heard.
@@ -187,4 +210,18 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
         CHECK (std::memcmp (stressed.getReadPointer (channel), expected.getReadPointer (channel),
                             sizeof (float) * static_cast<std::size_t> (expected.getNumSamples()))
                == 0);
+}
+
+TEST_CASE ("the stress test's player notices a block that comes late (R92)", "[engine][handover][timing]")
+{
+    engine::SynthProcessor p;
+    p.setRateAndBufferSizeDetails (sampleRate, block);
+    p.prepareToPlay (sampleRate, block);
+    Player player (p, 100, 50);
+    REQUIRE (player.start());
+    while (! player.done)
+        std::this_thread::sleep_for (std::chrono::milliseconds (5));
+    REQUIRE (player.stopThread (5000));
+    CHECK (player.missed >= 1);
+    CHECK (player.slowest >= 2.0);
 }

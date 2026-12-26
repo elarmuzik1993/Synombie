@@ -10,8 +10,10 @@
 namespace synombie::engine
 {
 
-PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHandOver& routes)
-    : handOver (routes)
+PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHandOver& routes,
+                            const SongTempo& hostTempo)
+    : handOver (routes),
+      tempo (hostTempo)
 {
     for (const auto& spec : schema::parameters())
     {

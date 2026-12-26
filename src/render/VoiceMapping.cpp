@@ -5,6 +5,7 @@
 #include "synombie/schema/Schema.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -69,8 +70,8 @@ VoiceMapping::VoiceMapping()
                      indexFor ("env1.release_ms") };
     envelopes[1] = { indexFor ("env2.attack_ms"), indexFor ("env2.decay_ms"), indexFor ("env2.sustain"),
                      indexFor ("env2.release_ms") };
-    lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz") };
-    lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz") };
+    lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz"), indexFor ("lfo1.sync") };
+    lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz"), indexFor ("lfo2.sync") };
     drive = indexFor ("fx.drive");
     driveMix = indexFor ("fx.drive_mix");
     delayMs = indexFor ("fx.delay_ms");
@@ -81,6 +82,11 @@ VoiceMapping::VoiceMapping()
     reverbDamping = indexFor ("fx.reverb_damping");
     reverbMix = indexFor ("fx.reverb_mix");
     bendRange = indexFor ("voice.bend_range_st");
+
+    const auto* sync = schema::find ("lfo1.sync");
+    assert (sync != nullptr && sync->options.size() == syncLengths.size());
+    for (std::size_t i = 0; sync != nullptr && i < std::min (syncLengths.size(), sync->options.size()); ++i)
+        syncLengths[i] = SyncLength::from (sync->options[i]);
 
     const auto* spec = schema::find ("osc1.wavetable");
     for (std::size_t i = 0; i < tables.size(); ++i)
@@ -95,7 +101,7 @@ dsp::EffectSettings VoiceMapping::mapEffects (std::span<const double> values) co
                at (values, reverbMix) } };
 }
 
-dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noexcept
+dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Tempo& tempo) const noexcept
 {
     dsp::VoiceSettings s;
     for (std::size_t o = 0; o < oscillators.size(); ++o)
@@ -130,8 +136,12 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noex
     static constexpr std::array<dsp::LfoShape, 4> shapes { dsp::LfoShape::sine, dsp::LfoShape::triangle,
                                                            dsp::LfoShape::saw, dsp::LfoShape::square };
     for (std::size_t i = 0; i < lfos.size(); ++i)
+    {
+        const auto& length = syncLengths[static_cast<std::size_t> (
+            std::clamp (whole (at (values, lfos[i].sync)), 0, static_cast<int> (syncLengths.size()) - 1))];
         s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 3))],
-                      at (values, lfos[i].rate) };
+                      length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo) };
+    }
     s.bendRangeSemitones = at (values, bendRange);
     return s;
 }

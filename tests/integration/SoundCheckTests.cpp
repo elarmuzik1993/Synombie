@@ -40,11 +40,12 @@ patch::PatchState patchWith (std::vector<patch::ParamEdit> edits, const std::vec
     return p.state();
 }
 
-json check (const patch::PatchState& state, double hold = 1.0, int midiNote = 48)
+json check (const patch::PatchState& state, double hold = 1.0, int midiNote = 48, double bpm = 120.0)
 {
     render::Note note;
     note.midiNote = midiNote;
     note.holdSeconds = hold;
+    note.tempo.bpm = bpm;
     return json::parse (engine::renderAndAnalyze (state, note));
 }
 } // namespace
@@ -289,7 +290,7 @@ TEST_CASE ("the guide's recipes measure as their names promise", "[mcp][ears][en
         }
         REQUIRE (found);
 
-        const auto m = check (p.state(), target.hold, target.midiNote);
+        const auto m = check (p.state(), target.hold, target.midiNote, 140.0); // the wobble prompt's tempo
         INFO (target.recipe << " " << target.field << ": " << m.dump());
         REQUIRE (m[target.field].is_number());
         CHECK (m[target.field].get<double>() >= target.low);

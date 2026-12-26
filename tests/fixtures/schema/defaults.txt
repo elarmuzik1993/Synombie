@@ -30,8 +30,10 @@ env2.sustain 0.0
 env2.release_ms 300
 lfo1.shape 0
 lfo1.rate_hz 1.0
+lfo1.sync 0
 lfo2.shape 0
 lfo2.rate_hz 1.0
+lfo2.sync 0
 fx.drive 0.0
 fx.drive_mix 1.0
 fx.delay_ms 375.0

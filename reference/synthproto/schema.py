@@ -69,6 +69,8 @@ class Param:
 WAVETABLES = ("basic_shapes", "sine", "saw", "square", "pwm", "formant", "custom")
 FILTER_TYPES = ("lp12", "lp24", "hp12", "bp12")
 LFO_SHAPES = ("sine", "triangle", "saw", "square")
+SYNC_LENGTHS = ("off", "8bar", "4bar", "2bar", "1bar", "1/2", "1/4", "1/8", "1/16", "1/32",
+                "1/2d", "1/4d", "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t")
 MOD_SOURCES = ("env2", "lfo1", "lfo2", "velocity", "modwheel")
 
 
@@ -103,6 +105,8 @@ def _lfo(n: int) -> list[Param]:
     return [
         Param(f"{p}.shape", "enum", "sine", options=LFO_SHAPES, desc="LFO waveform"),
         Param(f"{p}.rate_hz", "float", 1.0, 0.01, 40, "Hz", "log", desc="LFO rate"),
+        Param(f"{p}.sync", "enum", "off", options=SYNC_LENGTHS,
+              desc="One cycle in the song's tempo (d dotted, t triplet); off = rate_hz"),
     ]
 
 

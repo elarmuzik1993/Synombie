@@ -29,6 +29,7 @@ add_executable(synombie_unit_tests
     unit/render/BuiltinWavetablesTests.cpp
     unit/render/ModulationTests.cpp
     unit/render/NoteRenderTests.cpp
+    unit/render/TempoTests.cpp
     unit/render/VariationsTests.cpp
     unit/render/VoiceMappingTests.cpp
     unit/providers/AnthropicMessagesTests.cpp
@@ -73,6 +74,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/PresetLibraryTests.cpp
     integration/ProcessorTests.cpp
     integration/SoundCheckTests.cpp
+    integration/TempoTests.cpp
     integration/SoundGuideTests.cpp
     integration/TurnLogTests.cpp
     integration/VariationToolsTests.cpp

@@ -30,8 +30,10 @@ env2.sustain [0..1] Mod envelope (use as modulation source) sustain level
 env2.release_ms [1..20000 ms log] Mod envelope (use as modulation source) release time
 lfo1.shape [sine|triangle|saw|square] LFO waveform
 lfo1.rate_hz [0.01..40 Hz log] LFO rate
+lfo1.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4d|1/8d|1/16d|1/2t|1/4t|1/8t|1/16t] One cycle in the song's tempo (d dotted, t triplet); off = rate_hz
 lfo2.shape [sine|triangle|saw|square] LFO waveform
 lfo2.rate_hz [0.01..40 Hz log] LFO rate
+lfo2.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4d|1/8d|1/16d|1/2t|1/4t|1/8t|1/16t] One cycle in the song's tempo (d dotted, t triplet); off = rate_hz
 fx.drive [0..1] (mod) Distortion amount: warm up to 0.3, plainly dirty from 0.5
 fx.drive_mix [0..1] Distortion dry/wet
 fx.delay_ms [1..2000 ms log] Delay time

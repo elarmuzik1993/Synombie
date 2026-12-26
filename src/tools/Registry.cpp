@@ -199,7 +199,7 @@ std::string instructions()
            "get_patch, change its knobs with set_params, using the exact ids below (id kind range default unit), and "
            "make it move with "
            "add_modulation and remove_modulation. env2, lfo1 and lfo2 are heard only through a "
-           "modulation route: for a slow filter wobble, set lfo1.rate_hz and add lfo1 to "
+           "modulation route: for a slow filter wobble, set lfo1.rate_hz (lfo1.sync for one in time) and add lfo1 to "
            "filter.cutoff_hz. Check your work with render_and_analyze; explore with make_variations. The custom "
            "wavetable is not built yet and plays "
            "a sine.\n\n"

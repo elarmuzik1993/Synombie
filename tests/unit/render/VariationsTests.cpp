@@ -32,10 +32,12 @@ patch::PatchState patchWith (const std::vector<patch::ParamEdit>& edits,
 }
 
 /** A sound that uses every block, so that everything may move. */
-patch::PatchState richPatch()
+patch::PatchState richPatch (const char* sync = "off")
 {
     return patchWith (
-        { { "osc1.unison_voices", 5 },
+        { { "lfo1.sync", sync },
+          { "lfo2.sync", sync },
+          { "osc1.unison_voices", 5 },
           { "osc2.enabled", true },
           { "osc2.wavetable", "pwm" },
           { "osc2.unison_voices", 3 },
@@ -136,7 +138,10 @@ TEST_CASE ("only what is heard moves", "[render][variations]")
     CHECK (pluck == std::set<std::string> { "osc1.level", "env1.attack_ms", "env1.decay_ms", "env1.release_ms" });
 
     // Everything on: every knob with a nudge moves, and every route.
-    const auto all = movedIn (richPatch());
+    // An LFO moves by its rate, or by its length once it is synced.
+    auto all = movedIn (richPatch());
+    CHECK_FALSE (all.contains ("lfo1.sync"));
+    all.merge (movedIn (richPatch ("1/8")));
     for (const auto& spec : schema::parameters())
     {
         INFO (spec.id);
@@ -157,4 +162,22 @@ TEST_CASE ("a table morphs exactly when its frames differ", "[render][wavetable]
         const auto same = std::equal (frames.begin(), frames.begin() + size, frames.end() - size);
         CHECK (render::builtinMorphs (option) == ! same);
     }
+}
+
+TEST_CASE ("a variation moves a synced LFO to a length in time, and leaves its unused rate alone",
+           "[render][variations]")
+{
+    const auto base =
+        patchWith ({ { "lfo1.sync", "1/8" }, { "lfo2.sync", "1/4" } }, { { "lfo1", "filter.cutoff_hz", 0.3 } });
+    const auto* spec = schema::find ("lfo1.sync");
+    std::set<std::string> lengths;
+    for (std::uint32_t seed = 0; seed < 40; ++seed)
+        for (const auto& version : render::makeVariations (base, { 4, seed, 0.5 }))
+        {
+            lengths.insert (std::string (spec->options[static_cast<std::size_t> (version.value ("lfo1.sync"))]));
+            CHECK (version.value ("lfo1.rate_hz") == base.value ("lfo1.rate_hz"));
+            CHECK (version.value ("lfo2.sync") == base.value ("lfo2.sync")); // it moves nothing
+        }
+    // Half, two thirds and so on of an eighth, up to an octave away; never off.
+    CHECK (lengths == std::set<std::string> { "1/4", "1/8", "1/16", "1/8d", "1/4t", "1/16d", "1/8t" });
 }

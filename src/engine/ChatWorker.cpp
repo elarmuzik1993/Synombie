@@ -387,9 +387,10 @@ bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedRe
     copy.judged = juce::Time::getCurrentTime();
     entry->saving = Saving::now;
     disk->post (
-        [this, id, token = alive, to = library, result = std::move (copy), onDone = std::move (done)]
+        [this, id, token = alive, to = library, result = std::move (copy), tempo = binding.songTempo(),
+         onDone = std::move (done)]
         {
-            const auto saved = saveToLibrary (to, result);
+            const auto saved = saveToLibrary (to, result, tempo);
             juce::MessageManager::callAsync (
                 [this, id, token, saved, onDone]
                 {
