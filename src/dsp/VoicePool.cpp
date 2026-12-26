@@ -33,7 +33,9 @@ void VoicePool::reset() noexcept
     nextAge = 0;
     seedState = 0x2545f491u;
     glidesSet = false;
-    freeLfos = freeBefore = {};
+    for (std::size_t i = 0; i < numLfos; ++i)
+        freeLfos[i].start (lfoSeed (0, i));
+    freeBefore = freeLfos;
     freePlaced = {};
     wheelTarget = 0.0;
     bendTarget = 0.0;
@@ -104,8 +106,8 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
         chosen->amp.reset();
         chosen->env2.reset();
         chosen->filter.reset();
-        for (auto& lfo : chosen->lfos)
-            lfo.reset();
+        for (std::size_t i = 0; i < numLfos; ++i)
+            chosen->lfos[i].start (lfoSeed (nextAge + 1, i));
         for (auto& jump : chosen->lfoJumps)
             jump.jump (0.0);
         for (auto& osc : chosen->oscillators)

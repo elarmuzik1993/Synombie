@@ -4,7 +4,7 @@ _Updated 2026-12-26_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
-- Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and ENG-15 to ENG-18 play, and every knob is heard (env2 and the LFOs
+- Sound: ENG-01 to ENG-07, ENG-10, ENG-11 and ENG-15 to ENG-19 play, and every knob is heard (env2 and the LFOs
   through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
@@ -12,8 +12,8 @@ _Updated 2026-12-26_
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. LFO plan (`docs/plans/2026-12-26-lfo-improvements.md`): step 3, random shapes. Steps 1 and 2 are not yet heard
-   in a DAW. Then a usability pass on the window, and LFO 3 and 4 before the redesign.
+1. LFO plan (`docs/plans/2026-12-26-lfo-improvements.md`): the user hears steps 1 to 3 in a DAW; step 4 is LFO 3
+   and 4 and envelope 3, after CPU is measured on the Windows PC. Also a usability pass on the window.
 2. M1 Mac: the user tries it in a DAW with a real model: rate and save a few basses and
    pads, then ask for similar ones. Do the examples (`agent::tasteFor`) help, or make every sound alike?
 3. Read its turn log: surprises still varied with the shorter sound guide? Turn cost against NFR-05?

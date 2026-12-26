@@ -82,7 +82,7 @@ Each is its own PR, with its tests, and can be played before the next one starts
 |---|---|---|
 | 1 (built) | Tempo sync (ENG-17), and the tabbed LFO and envelope panel | Every length is within 1% at 60, 120 and 174 BPM, any block size; a tempo change does not click |
 | 2 (built) | Start, phase and fade (ENG-18); the song position reaches `dsp` | Free voices agree, note ones do not; a free LFO is on the grid after a loop; the first value matches `phase`; the fade reaches full depth on time |
-| 3 | Random shapes | Two renders are identical; levels stay within -1 to 1 and spread evenly; no step in the smooth one |
+| 3 (built) | Random shapes (ENG-19) | Two renders are identical; levels stay within -1 to 1 and spread evenly; no step in the smooth one |
 | 4 | LFO 3 and 4, envelope 3, 32 routes, shorter instructions | Each source moves each target; instructions under 4,096; CPU within budget on both machines |
 | 5 | Drawn shape | Its own plan |
 

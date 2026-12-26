@@ -68,10 +68,11 @@ result here as a dated line.
   - [x] A gentle drive and an output limiter (ENG-06, ENG-16, 2026-12-24): the user heard distortion on the
         basses. They reach the drive 10 dB over full scale, and at 0.1 a third of the sound was distortion
   - [x] LFOs in time with the song (ENG-17): `lfo*.sync`, turned into a rate by `render::SyncLength` from the
-        host's tempo (`engine::SongTempo`), which the ears and previews use too. Random
-        shapes and more LFOs are to come ([plan](plans/2026-12-26-lfo-improvements.md))
+        host's tempo (`engine::SongTempo`), which the ears and previews use too. More LFOs
+        are to come ([plan](plans/2026-12-26-lfo-improvements.md))
   - [x] LFOs that start with each note or run with the song, with a start point and a fade-in per note
         (ENG-18): a free one takes its place from the host's song position, so a bounce repeats
+  - [x] Random LFO shapes, held or gliding (ENG-19): each level comes from a seed and the cycle's number
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.

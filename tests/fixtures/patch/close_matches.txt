@@ -36,4 +36,4 @@ noise|1|0.6||osc1.wavetable
 tri|1|0.6||lfo1.shape
 triangel|1|0.6|triangle|lfo1.shape
 sin|1|0.6|sine|lfo1.shape
-random|1|0.6||lfo1.shape
+random|1|0.6|random_step|lfo1.shape
