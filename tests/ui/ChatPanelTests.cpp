@@ -4,6 +4,7 @@
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
+#include "synombie/ui/HistoryButton.h"
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_approx.hpp>
@@ -211,6 +212,47 @@ TEST_CASE ("closing the editor during a turn loses nothing", "[ui][chat]")
     CHECK (f.cutoff() == Catch::Approx (8000.0));
 }
 
+TEST_CASE ("the History button lists the results, newest first, and loads the one clicked (LIB-02)",
+           "[ui][chat][history]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    ui::HistoryButton button (f.chat);
+    const auto items = [&button]
+    {
+        std::vector<juce::PopupMenu::Item> found;
+        const auto menu = button.menu();
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            if (! i.getItem().isSeparator)
+                found.push_back (i.getItem());
+        return found;
+    };
+    CHECK_FALSE (button.isEnabled());
+
+    f.send ("darker");
+    button.refresh();
+    CHECK_FALSE (button.isEnabled()); // while it runs
+    f.waitForTurn();
+    f.clickDiff ("reject");
+    f.send ("darker\nagain");
+    f.waitForTurn();
+    f.clickDiff ("reject");
+    button.refresh();
+    CHECK (button.isEnabled());
+
+    auto shown = items();
+    REQUIRE (shown.size() == 2);
+    CHECK (shown[0].text.contains ("again"));
+    CHECK (shown[1].text.endsWith ("darker  (rejected)"));
+
+    shown[1].action();
+    CHECK (f.cutoff() == Catch::Approx (900.0));
+    shown = items();
+    REQUIRE (shown.size() == 3);
+    CHECK (shown[0].text.startsWith ("Undo"));
+    shown[0].action();
+    CHECK (f.cutoff() == Catch::Approx (8000.0));
+}
+
 TEST_CASE ("an empty message is not sent, and a failure is told in the conversation", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse { 0, {} }));
@@ -249,6 +291,7 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     CHECK_FALSE (p.getChat().isOn());
     CHECK_FALSE (editor.getChatPanel().isVisible());
     CHECK (editor.getHeight() < full);
+    CHECK (child<juce::Component> (editor, "history").isVisible()); // History works with the chat off
     CHECK (editor.getKnobPage().getBounds() == knobs);
     CHECK (editor.getMcpPanel().getBottom() <= editor.getHeight());
 

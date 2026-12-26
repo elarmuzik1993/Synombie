@@ -204,6 +204,22 @@ void ChatSession::decided (bool accepted)
         turns.back().decision = accepted ? Decision::accepted : Decision::rejected;
 }
 
+void ChatSession::undone (const std::string& changes)
+{
+    newsSince.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
+}
+
+void ChatSession::loaded (const std::string& prompt)
+{
+    newsSince.push_back ("The user then loaded the sound you had made for \"" + prompt
+                         + "\", so the patch is as it was then.");
+}
+
+void ChatSession::loadUndone (const std::string& prompt)
+{
+    newsSince.push_back ("The user then took back loading the sound made for \"" + prompt + "\".");
+}
+
 std::string ChatSession::withNews (const std::string& prompt) const
 {
     std::vector<std::string> news;
@@ -223,8 +239,7 @@ std::string ChatSession::withNews (const std::string& prompt) const
                 break;
         }
     }
-    for (const auto& changes : undoneSince)
-        news.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
+    news.insert (news.end(), newsSince.begin(), newsSince.end());
     if (news.empty())
         return prompt;
 
@@ -239,7 +254,7 @@ void ChatSession::remember (std::string sentPrompt, const TurnResult& result)
     // Every message needs some text, also when the turn stopped before the model said anything.
     auto reply = ! result.text.empty() ? result.text : ! result.note.empty() ? result.note : std::string ("Done.");
     turns.push_back ({ std::move (sentPrompt), std::move (reply), result.changes });
-    undoneSince.clear(); // told with this prompt
+    newsSince.clear(); // told with this prompt
 
     std::size_t size = 0;
     auto oldest = turns.end();

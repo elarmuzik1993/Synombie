@@ -213,7 +213,7 @@ The model writes one formula instead of thousands of sample values (WT-01). Exam
 
 History is per session and in memory; the library is plain files in a folder the user owns (LIB-04). Default folder: \~/Music/SYNOMBIE/Library on macOS and Documents\\SYNOMBIE\\Library on Windows and \~/SYNOMBIE/Library on Linux, changeable in settings.
 
-**History entry (LIB-01, LIB-02):** patch snapshot, prompt, model, measurements, diff, accepted or rejected, timestamp. Up to 200 per session; the oldest unsaved entries drop first. History is also written to the session log so it survives a crash.
+**History entry (LIB-01, LIB-02):** patch snapshot, prompt, model, diff, timestamp and whether it was accepted, rejected or undone. Every chat turn that changed the sound makes one (`engine::History`); a new chat keeps them. Measurements are not stored: the snapshot gives them again, when an entry is saved (LIB-03). Up to 200 per session; the oldest unsaved entries drop first. Loading one is an undo step, and accepts changes that wait. Still to come: MCP edits as entries (MCP-04), and a copy in the session log, so that History survives a crash.
 
 **Saved preset (LIB-03):** one folder per preset.
 

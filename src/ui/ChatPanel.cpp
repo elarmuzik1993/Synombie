@@ -40,7 +40,7 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         chat.startNewChat();
         refresh();
     };
-    undoButton.setTooltip ("Take back the last message you accepted. Knobs you moved since stay.");
+    undoButton.setTooltip ("Take back the last message you accepted, or sound you loaded. Knobs you moved since stay.");
     undoButton.onClick = [this]
     {
         chat.undo();
@@ -240,6 +240,7 @@ void ChatPanel::resized()
     bottom.removeFromRight (gap);
     prompt.setBounds (bottom);
 
+    area.removeFromBottom (gap); // Undo is not next to Send by a slip of the mouse
     auto above = area.removeFromBottom (22);
     undoButton.setBounds (above.removeFromRight (buttonWidth));
     above.removeFromRight (gap);

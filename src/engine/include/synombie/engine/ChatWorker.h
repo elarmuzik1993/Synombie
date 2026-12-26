@@ -2,6 +2,7 @@
 
 #include "synombie/agent/ChatSession.h"
 #include "synombie/agent/ITurnLog.h"
+#include "synombie/engine/History.h"
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ToolRunner.h"
 #include "synombie/patch/Diff.h"
@@ -56,6 +57,7 @@ public:
         juce::String prompt;
         Reply reply; // empty while it runs
         State state = State::running;
+        std::uint64_t result = 0; // its History entry; 0 when it changed nothing
     };
 
     /** Where the last message went, as the user typed it. Empty before the first. */
@@ -103,13 +105,20 @@ public:
     void accept() { decide (true); }
     void reject() { decide (false); }
 
-    /** Whether undo() would do something: a turn of this chat was accepted, nothing runs or waits, and
-        the patch's newest undo step is still that turn's. An agent's edit, or a route edited by hand
+    /** Whether undo() would do something: a turn of this chat was accepted or a result loaded, nothing
+        runs or waits, and the patch's newest undo step is still that one's. An agent's edit, or a route edited by hand
         since, hides it: undoing would take those too. A knob moved since does not, it stays (PAT-06). */
     bool canUndo() const noexcept;
 
-    /** Takes back the newest accepted turn (PAT-05); call again for the one before it. */
+    /** Takes back the newest accepted turn (PAT-05) or load; call again for the one before it. */
     void undo();
+
+    /** Every sound the chat made, kept when a new chat starts (LIB-01). */
+    const History& getHistory() const noexcept { return history; }
+
+    /** Puts a result back exactly as it was, as one undo step (LIB-02); with the chat off too. What
+        waits is accepted first, as by a new prompt. False while a turn runs or for an entry that is gone. */
+    bool loadResult (std::uint64_t id);
 
     /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
         them; getRevision() moves whenever they change. */
@@ -149,14 +158,18 @@ private:
     void decide (bool accepted);
     Reply finish();
 
-    /** An accepted turn's undo step, and what the patch had then that knobs do not show. */
-    struct AcceptedTurn
+    /** The undo step of an accepted turn or a load, and what the patch had then that knobs do not show. */
+    struct OwnStep
     {
         std::uint64_t step = 0;
-        std::size_t index = 0; // in the transcript
+        std::optional<std::size_t> turn; // in the transcript; none for a load
+        std::string loadedPrompt;        // a load's: the prompt the sound was made for
         std::vector<patch::ModRoute> mods;
         decltype (patch::PatchState::wavetableScripts) scripts;
     };
+
+    /** Remembers the undo step made since `before`, if there is one, so that undo() can take it back. */
+    bool rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loadedPrompt);
 
     /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
     void logTurn (agent::TurnOutcome outcome);
@@ -168,9 +181,10 @@ private:
     ToolRunner runner;
     Host host { runner };
     Clock clock;
-    agent::ChatSession session;              // the turn's thread while busy, the message thread otherwise
-    std::vector<Turn> transcript;            // this and the next three: the message thread's
-    std::vector<AcceptedTurn> acceptedTurns; // oldest first
+    agent::ChatSession session;    // the turn's thread while busy, the message thread otherwise
+    std::vector<Turn> transcript;  // this and the next four: the message thread's
+    std::vector<OwnStep> ownSteps; // oldest first
+    History history;
     Provider provider;
     int revision = 0;
     const std::string instanceId;

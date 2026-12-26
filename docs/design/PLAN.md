@@ -61,7 +61,7 @@ In M2:
 - [x] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
 - [x] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
 - [ ] Keys in the OS keychain (NFR-06)
-- [ ] History of every result; load any entry (LIB-01, LIB-02)
+- [x] History of every result; load any entry (LIB-01, LIB-02)
 - [ ] Save to library with prompt, model, measurements, auto-tags and preview (LIB-03, LIB-04)
 - [x] Turn log (EVL-01)
 - [ ] Listen-and-fix rounds in the agent loop; make\_variations in the chat (SND-01, SND-03)

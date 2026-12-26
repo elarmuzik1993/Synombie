@@ -118,6 +118,7 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
 ChatWorker::Reply ChatWorker::finish()
 {
     busy = false;
+    binding.pullFromHost(); // a knob the user moved a moment ago is not the turn's
     const auto result = std::exchange (lastResult, {});
     Reply reply { result.end == agent::TurnEnd::done, toString (result.text), toString (result.note),
                   binding.patch().pending() };
@@ -125,6 +126,10 @@ ChatWorker::Reply ChatWorker::finish()
         binding.edit ([] (patch::Patch& p) { return p.commit(); });
     transcript.back().reply = reply;
     transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
+    if (! reply.changes.empty())
+        transcript.back().result =
+            history.add ({ 0, transcript.back().prompt, provider.model, juce::Time::getCurrentTime(),
+                           binding.patch().state(), reply.changes });
     ++revision;
     if (unlogged)
     {
@@ -208,23 +213,57 @@ void ChatWorker::decide (bool accepted)
     session.decided (accepted);
     logTurn (accepted ? agent::TurnOutcome::accepted : agent::TurnOutcome::rejected);
     if (! transcript.empty())
-        transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
-    if (const auto made = binding.patch().newestStep(); made && made != before && ! transcript.empty())
     {
-        if (acceptedTurns.size() >= patch::Patch::maxUndoSteps)
-            acceptedTurns.erase (acceptedTurns.begin());
-        const auto& state = binding.patch().state();
-        acceptedTurns.push_back ({ *made, transcript.size() - 1, state.mods, state.wavetableScripts });
+        transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
+        history.decide (transcript.back().result, accepted ? History::Decision::accepted : History::Decision::rejected);
+        if (accepted)
+            rememberStep (before, transcript.size() - 1, {});
     }
     ++revision;
+}
+
+bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn,
+                               std::string loadedPrompt)
+{
+    const auto made = binding.patch().newestStep();
+    if (! made || made == before)
+        return false;
+    if (ownSteps.size() >= patch::Patch::maxUndoSteps)
+        ownSteps.erase (ownSteps.begin());
+    const auto& state = binding.patch().state();
+    ownSteps.push_back ({ *made, turn, std::move (loadedPrompt), state.mods, state.wavetableScripts });
+    return true;
+}
+
+bool ChatWorker::loadResult (std::uint64_t id)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    const auto* entry = history.find (id);
+    if (isBusy() || entry == nullptr)
+        return false;
+
+    accept();
+    const auto prompt = entry->prompt.toStdString();
+    const auto before = binding.patch().newestStep();
+    binding.edit (
+        [&] (patch::Patch& p)
+        {
+            p.begin ("Load: " + prompt);
+            p.replace (entry->patch);
+            return p.commit();
+        });
+    if (rememberStep (before, {}, prompt)) // nothing changed when it is what plays already
+        session.loaded (prompt);
+    ++revision;
+    return true;
 }
 
 bool ChatWorker::canUndo() const noexcept
 {
     const auto& patch = binding.patch();
-    if (isBusy() || patch.inTransaction() || acceptedTurns.empty())
+    if (isBusy() || patch.inTransaction() || ownSteps.empty())
         return false;
-    const auto& last = acceptedTurns.back();
+    const auto& last = ownSteps.back();
     return patch.newestStep() == last.step && patch.state().mods == last.mods
         && patch.state().wavetableScripts == last.scripts;
 }
@@ -236,10 +275,18 @@ void ChatWorker::undo()
         return;
 
     binding.edit ([] (patch::Patch& p) { return p.undo(); });
-    auto& turn = transcript[acceptedTurns.back().index];
-    turn.state = Turn::State::undone;
-    session.undone (patch::describeDiff (turn.reply.changes));
-    acceptedTurns.pop_back();
+    if (const auto& last = ownSteps.back(); last.turn)
+    {
+        auto& turn = transcript[*last.turn];
+        turn.state = Turn::State::undone;
+        history.decide (turn.result, History::Decision::undone);
+        session.undone (patch::describeDiff (turn.reply.changes));
+    }
+    else
+    {
+        session.loadUndone (last.loadedPrompt);
+    }
+    ownSteps.pop_back();
     ++revision;
 }
 
@@ -252,7 +299,7 @@ bool ChatWorker::startNewChat()
     session.clear();
     sessionId = newId();
     transcript.clear();
-    acceptedTurns.clear();
+    ownSteps.clear();
     ++revision;
     return true;
 }

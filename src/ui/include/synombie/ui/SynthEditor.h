@@ -2,6 +2,7 @@
 
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/ui/ChatPanel.h"
+#include "synombie/ui/HistoryButton.h"
 #include "synombie/ui/KnobPage.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/ModulationPanel.h"
@@ -13,8 +14,8 @@ namespace synombie::ui
 
 /** The editor: a title, the knob page generated from the schema (RDD SCH-06), the mod routes
     beside it (ENG-05), the chat (CHT-01) and the M0 MCP strip (MCP-05), which the Connect panel of
-    M3 replaces. The switch in the header (CHT-06, component id chatSwitch) hides the chat. Message
-    thread. */
+    M3 replaces. The switch in the header (CHT-06, component id chatSwitch) hides the chat;
+    History (LIB-02, component id history) beside it stays. Message thread. */
 class SynthEditor
     : public juce::AudioProcessorEditor
     , private juce::Timer
@@ -43,6 +44,7 @@ private:
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
     juce::Label hint;
     juce::ToggleButton chatSwitch { "Chat" };
+    HistoryButton historyButton;
     KnobPage knobs;
     ModulationPanel modulation;
     ChatPanel chatPanel;

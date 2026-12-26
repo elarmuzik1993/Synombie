@@ -230,6 +230,121 @@ TEST_CASE ("accepted turns are undone newest first, and the model is told (PAT-0
     CHECK_THAT (prompt, ContainsSubstring ("and again") && ! ContainsSubstring ("no longer has"));
 }
 
+TEST_CASE ("every result lands in History and loads back exactly (LIB-01, LIB-02)", "[engine][chat][history]")
+{
+    using Decision = engine::History::Decision;
+    double hz = 0;
+    auto model = std::make_unique<test::ScriptedModel> (
+        [&hz] (const Results& results, int)
+        {
+            if (! results.empty() || hz < 1)
+                return Says { "Done." };
+            auto says = setsCutoff (hz);
+            says.calls.push_back (
+                { "add_modulation", { { "source", "lfo1" }, { "target", "osc1.wt_pos" }, { "amount", hz / 10000 } } });
+            return says;
+        });
+    const auto* sent = model.get();
+    Fixture f (std::move (model));
+    const auto& entries = f.chat->getHistory().entries();
+
+    f.turn ("just a question"); // no sound, no entry
+    CHECK (entries.empty());
+
+    std::vector<patch::PatchState> sounds;
+    for (int i = 1; i <= 10; ++i)
+    {
+        hz = 500.0 * i;
+        f.turn ("sound " + juce::String (i));
+        sounds.push_back (f.patch().state());
+        if (i == 5)
+            f.chat->reject();
+    }
+    REQUIRE (entries.size() == 10);
+    CHECK (entries[2].prompt == "sound 3");
+    CHECK (entries[2].model == "test-model");
+    CHECK (entries[2].changes.size() == 2);
+    CHECK (entries[3].decision == Decision::accepted);
+    CHECK (entries[4].decision == Decision::rejected);
+    CHECK (entries[9].decision == Decision::waiting);
+
+    REQUIRE (f.chat->loadResult (entries[2].id));
+    CHECK (f.patch().state() == sounds[2]);
+    CHECK (f.hostCutoff() == Catch::Approx (1500.0).margin (0.1));
+    CHECK (entries[9].decision == Decision::accepted); // as by a new prompt
+    CHECK (entries.size() == 10);                      // a load is no new result
+
+    SECTION ("a rejected one too, and with the chat off")
+    {
+        f.chat->setOn (false);
+        REQUIRE (f.chat->loadResult (entries[4].id));
+        CHECK (f.patch().state() == sounds[4]);
+    }
+    SECTION ("a load is one undo step, then the turn before it is next")
+    {
+        REQUIRE (f.chat->canUndo());
+        f.chat->undo();
+        CHECK (f.patch().state() == sounds[9]);
+        f.chat->undo();
+        CHECK (f.patch().state() == sounds[8]);
+        CHECK (entries[9].decision == Decision::undone);
+    }
+    SECTION ("loading what plays already leaves no step")
+    {
+        const auto step = f.patch().newestStep();
+        CHECK (f.chat->loadResult (entries[2].id));
+        CHECK (f.patch().newestStep() == step);
+    }
+    SECTION ("the model is told")
+    {
+        hz = 0;
+        f.turn ("a bit wider");
+        CHECK_THAT (sent->requests.back().dump(), ContainsSubstring ("loaded the sound you had made for"));
+    }
+    SECTION ("it outlives a new chat and a loaded project")
+    {
+        REQUIRE (f.chat->startNewChat());
+        REQUIRE (f.processor.getPatchBinding().loadPresetJson (patch::toPresetJson (patch::PatchState())).ok());
+        REQUIRE (entries.size() == 10);
+        REQUIRE (f.chat->loadResult (entries[0].id));
+        CHECK (f.patch().state() == sounds[0]);
+    }
+    CHECK_FALSE (f.chat->loadResult (999));
+}
+
+TEST_CASE ("nothing loads while a turn runs", "[engine][chat][history]")
+{
+    int turns = 0;
+    Fixture f (
+        [&turns] (const Results& results, int)
+        {
+            if (! results.empty())
+                return Says { "Done." };
+            if (++turns > 1)
+                std::this_thread::sleep_for (300ms);
+            return setsCutoff (900);
+        });
+    f.turn ("darker");
+    const auto id = f.chat->getHistory().entries()[0].id;
+    f.chat->reject();
+    REQUIRE (f.send ("again"));
+    CHECK_FALSE (f.chat->loadResult (id));
+    f.waitForReply();
+    CHECK (f.chat->loadResult (id));
+}
+
+TEST_CASE ("History keeps the newest 200", "[engine][history]")
+{
+    engine::History history;
+    for (std::size_t i = 0; i < engine::History::maxEntries + 5; ++i)
+        history.add ({});
+    CHECK (history.entries().size() == engine::History::maxEntries);
+    CHECK (history.find (5) == nullptr);
+    REQUIRE (history.find (6) != nullptr);
+    history.decide (5, engine::History::Decision::accepted); // gone: nothing happens
+    CHECK (history.entries().back().id == engine::History::maxEntries + 5);
+}
+
 TEST_CASE ("undo takes back the chat's own turn and nothing made since", "[engine][chat][mcp]")
 {
     Fixture f ([] (const Results& results, int) { return results.empty() ? setsCutoff (900) : Says { "Done." }; });
