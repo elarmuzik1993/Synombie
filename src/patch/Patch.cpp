@@ -27,6 +27,14 @@ Patch::Patch (PatchState initial)
 {
 }
 
+void Patch::reset (PatchState initial)
+{
+    current = std::move (initial);
+    open.reset();
+    undoSteps.clear();
+    redoSteps.clear();
+}
+
 void Patch::begin (std::string label)
 {
     if (! open)
@@ -213,6 +221,9 @@ bool Patch::follow (std::size_t index, double value)
     if (current.values[index] == snapped)
         return false;
     current.values[index] = snapped;
+    for (auto* steps : { &undoSteps, &redoSteps })
+        for (auto& step : *steps)
+            step.state.values[index] = snapped;
     return true;
 }
 

@@ -11,11 +11,11 @@
 namespace synombie::ui
 {
 
-/** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept or reject
-    what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
+/** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept, reject
+    or undo what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
     closing the editor during a turn, or before deciding, loses nothing. Children carry component ids
-    (provider, baseUrl, model, key, newChat, transcript, diff, status, prompt, send, cancel) for tests
-    and accessibility. Message thread. */
+    (provider, baseUrl, model, key, newChat, transcript, diff, status, undo, prompt, send, cancel) for
+    tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -39,6 +39,7 @@ private:
         int revision = -1;
         bool busy = false;
         bool undecided = false;
+        bool canUndo = false;
         bool operator== (const Shown&) const = default;
     };
 
@@ -56,7 +57,8 @@ private:
     juce::ComboBox provider;
     juce::TextEditor baseUrl, model, prompt, transcript;
     juce::Label key, status;
-    juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" };
+    juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" },
+        undoButton { "Undo" };
     DiffCard diff;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatPanel)

@@ -186,6 +186,91 @@ TEST_CASE ("a new prompt accepts the changes still waiting and builds on them (C
     CHECK (sent->requests.back().dump().find ("darker still") == std::string::npos);
 }
 
+TEST_CASE ("accepted turns are undone newest first, and the model is told (PAT-05)", "[engine][chat]")
+{
+    double hz = 4000;
+    auto model = std::make_unique<test::ScriptedModel> (
+        [&hz] (const Results& results, int) { return results.empty() ? setsCutoff (hz) : Says { "Done." }; });
+    const auto* sent = model.get();
+    Fixture f (std::move (model));
+    using State = engine::ChatWorker::Turn::State;
+
+    CHECK_FALSE (f.chat->canUndo());
+    f.turn ("darker");
+    CHECK_FALSE (f.chat->canUndo()); // undecided: that is Reject's
+    hz = 2000;
+    f.turn ("darker still"); // accepts the first
+    f.chat->accept();
+    REQUIRE (f.chat->canUndo());
+
+    f.knob ("fx.drive").setValueNotifyingHost (0.5f); // the user's own, since
+    f.chat->undo();
+    CHECK (f.hostCutoff() == Catch::Approx (4000.0).margin (0.1));
+    CHECK (f.chat->turns()[1].state == State::undone);
+    CHECK (f.chat->turns()[0].state == State::accepted);
+    REQUIRE (f.chat->canUndo());
+    f.chat->undo();
+    CHECK (f.hostCutoff() == Catch::Approx (8000.0).margin (0.1));
+    CHECK (f.chat->turns()[0].state == State::undone);
+    CHECK (f.patch().state().value ("fx.drive") == Catch::Approx (0.5));
+
+    CHECK_FALSE (f.chat->canUndo());
+    f.chat->undo(); // does nothing
+    CHECK (f.hostCutoff() == Catch::Approx (8000.0).margin (0.1));
+
+    f.turn ("something else");
+    CHECK_THAT (sent->requests.back().dump(), ContainsSubstring ("no longer has: filter.cutoff_hz 8000"));
+    f.chat->reject();
+    f.turn ("and again"); // told once: the second time it is only in the history
+    const auto messages = sent->requests.back()["messages"];
+    std::string prompt;
+    for (const auto& m : messages)
+        if (m["role"] == "user" && m["content"].is_string())
+            prompt = m["content"].get<std::string>();
+    CHECK_THAT (prompt, ContainsSubstring ("and again") && ! ContainsSubstring ("no longer has"));
+}
+
+TEST_CASE ("undo takes back the chat's own turn and nothing made since", "[engine][chat][mcp]")
+{
+    Fixture f ([] (const Results& results, int) { return results.empty() ? setsCutoff (900) : Says { "Done." }; });
+    auto& binding = f.processor.getPatchBinding();
+    engine::McpTools agentTools (binding);
+    const auto* drive = R"({"changes":[{"id":"fx.drive","value":0.3}]})";
+    f.turn ("darker");
+    f.chat->accept();
+    REQUIRE (f.chat->canUndo());
+
+    SECTION ("an agent's edit comes first, until the agent undoes it")
+    {
+        REQUIRE_FALSE (agentTools.call ("set_params", drive).isError);
+        CHECK_FALSE (f.chat->canUndo());
+        REQUIRE_FALSE (agentTools.call ("undo", "{}").isError);
+        CHECK (f.chat->canUndo());
+    }
+    SECTION ("a route added by hand is not lost")
+    {
+        REQUIRE (binding.addModulation ("lfo1", "fx.drive", 0.2).ok());
+        CHECK_FALSE (f.chat->canUndo());
+        f.chat->undo();
+        CHECK (f.patch().state().mods.size() == 1);
+        REQUIRE (binding.removeModulation ("lfo1", "fx.drive").ok());
+        CHECK (f.chat->canUndo());
+    }
+    SECTION ("a loaded project has no turns to undo, whatever is edited in it")
+    {
+        REQUIRE (binding.loadPresetJson (patch::toPresetJson (patch::PatchState())).ok());
+        CHECK_FALSE (f.chat->canUndo());
+        REQUIRE_FALSE (agentTools.call ("set_params", drive).isError);
+        CHECK_FALSE (f.chat->canUndo());
+    }
+    SECTION ("a new chat keeps the sound")
+    {
+        REQUIRE (f.chat->startNewChat());
+        CHECK_FALSE (f.chat->canUndo());
+        CHECK (f.hostCutoff() == Catch::Approx (900.0).margin (0.1));
+    }
+}
+
 TEST_CASE ("an agent cannot edit, load or undo while a chat turn is undecided", "[engine][chat][mcp]")
 {
     Fixture f ([] (const Results& results, int) { return results.empty() ? setsCutoff (900) : Says { "Done." }; });

@@ -126,7 +126,7 @@ patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
     if (! loaded.ok())
         return loaded;
 
-    model = patch::Patch (loaded.state);
+    model.reset (loaded.state);
     pushed.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN()); // every one goes out
     pushToHost (false);                                                          // restoring state is no user gesture
     publishRoutes();

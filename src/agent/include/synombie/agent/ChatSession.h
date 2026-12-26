@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace synombie::agent
@@ -79,8 +80,16 @@ public:
     /** What the user did with the last turn's changes. The model is told with the next prompt. */
     void decided (bool accepted);
 
+    /** The user took back a turn they had accepted, not always the last: `changes` is what it had
+        changed. The model is told with the next prompt. */
+    void undone (std::string changes) { undoneSince.push_back (std::move (changes)); }
+
     /** Starts a new chat. */
-    void clear() { turns.clear(); }
+    void clear()
+    {
+        turns.clear();
+        undoneSince.clear();
+    }
 
     /** About 3000 tokens of earlier turns go with a prompt; the oldest are forgotten first, the last
         one never (NFR-05). In bytes. */
@@ -110,6 +119,7 @@ private:
     IToolHost& host;
     const IClock& clock;
     std::vector<Turn> turns;
+    std::vector<std::string> undoneSince; // the last remembered turn; newest last
 };
 
 } // namespace synombie::agent

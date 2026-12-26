@@ -117,6 +117,7 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
     CHECK_FALSE (f.shows ("cancel"));
     CHECK_THAT (f.text ("transcript"), ContainsSubstring ("Darker now."));
     REQUIRE (f.shows ("diff"));
+    CHECK_FALSE (f.shows ("undo"));
     CHECK (child<juce::TextEditor> (f.diff(), "changes").getText()
            == juce::String::fromUTF8 ("filter.cutoff_hz 8000 \xe2\x86\x92 900 Hz"));
     CHECK (f.cutoff() == Catch::Approx (900.0));
@@ -126,6 +127,11 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
         f.clickDiff ("accept");
         CHECK (f.cutoff() == Catch::Approx (900.0));
         CHECK_THAT (f.text ("transcript"), ContainsSubstring ("[Accepted]"));
+
+        REQUIRE (f.shows ("undo"));
+        f.click ("undo");
+        CHECK (f.cutoff() == Catch::Approx (8000.0));
+        CHECK_THAT (f.text ("transcript"), ContainsSubstring ("[Undone]"));
     }
     SECTION ("reject puts the sound back")
     {
@@ -140,6 +146,7 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
         CHECK (f.text ("transcript").empty());
     }
     CHECK_FALSE (f.shows ("diff"));
+    CHECK_FALSE (f.shows ("undo"));
     CHECK (f.status().empty());
 }
 

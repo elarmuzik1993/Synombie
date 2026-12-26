@@ -85,7 +85,7 @@ The patch model lives on the message thread and is the only writer of patch stat
 
 **Diff.** diff(transaction) lists each change as id, old → new with unit, plus added and removed mod routes and changed wavetables (PAT-04). The UI shows it as the diff card; the agent sends a short version back to the model at the end of the turn.
 
-**Undo.** A linear stack of 100 steps. Loading a preset or a History entry is also one undo step.
+**Undo.** A linear stack of 100 steps. Loading a preset or a History entry is also one undo step. Undo keeps the knobs the user has moved since, as Reject does (PAT-06). The chat panel offers Undo while the newest step is an accepted turn of this chat; an agent's edit, or a route edited by hand since, hides it, so it never takes back more than the turn.
 
 ## Tool layer
 
@@ -105,7 +105,7 @@ One registry, two front doors: the built-in chat and MCP. The table below is the
 | list\_presets | none | Name and tags of each saved preset | No |
 | load\_preset | name | The loaded patch, as get\_patch returns it, or an error with close matches | Yes, as one undo step |
 
-**undo (MCP only, MCP-07)** takes no arguments, reverts the newest undo step and returns its diff. It runs only when that step is an MCP edit; if the user has changed anything since, it is refused with a hint and the patch stays as it is. The chat does not need it: its diff card has Reject and Undo (PAT-05).
+**undo (MCP only, MCP-07)** takes no arguments, reverts the newest undo step and returns its diff. It runs only when that step is an MCP edit; if the user has changed anything since, it is refused with a hint and the patch stays as it is. The chat does not need it: its panel has Reject and Undo (PAT-05).
 
 **Contract rules**
 
@@ -129,7 +129,7 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 
 **Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`storage::UserSettings`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card and shortens the window by their height, so the knob page fills it; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Changes that wait for a decision are accepted, as by a new prompt, since the card that decides them goes. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
 
-Session history keeps prompts, final replies and diffs, never tool results, and forgets its oldest turns past about 3,000 tokens, to keep tokens under NFR-05. Each prompt is sent with what the last turn changed and whether the user accepted it, so the model knows which sound it is working on.
+Session history keeps prompts, final replies and diffs, never tool results, and forgets its oldest turns past about 3,000 tokens, to keep tokens under NFR-05. Each prompt is sent with what the last turn changed, whether the user accepted it and which accepted turns they have undone since, so the model knows which sound it is working on.
 
 **Adapters** are pure functions: build\_request(system, messages, tools) and parse\_response(json). No network code inside, so they are tested with recorded fixtures (PRV-01).
 
@@ -249,6 +249,6 @@ The folder layout leaves room for the product phase: search by words and by soun
 | duration\_ms | 18,400 |
 | tools | Name, arguments, error flag per call |
 | ended, note | done, out\_of\_steps, out\_of\_tool\_calls, out\_of\_time, cancelled or error, and the sentence the user saw |
-| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed |
+| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed. An accepted turn that is undone later stays accepted here until SND-04 |
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.

@@ -206,24 +206,32 @@ void ChatSession::decided (bool accepted)
 
 std::string ChatSession::withNews (const std::string& prompt) const
 {
-    if (turns.empty() || turns.back().changes.empty())
+    std::vector<std::string> news;
+    if (! turns.empty() && ! turns.back().changes.empty())
+    {
+        news.push_back ("Your last turn changed: " + turns.back().changes + ".");
+        switch (turns.back().decision)
+        {
+            case Decision::open:
+                news.push_back ("The user has not accepted or rejected it yet.");
+                break;
+            case Decision::accepted:
+                news.push_back ("The user accepted it.");
+                break;
+            case Decision::rejected:
+                news.push_back ("The user rejected it: the patch is as it was before that turn.");
+                break;
+        }
+    }
+    for (const auto& changes : undoneSince)
+        news.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
+    if (news.empty())
         return prompt;
 
-    const auto& last = turns.back();
-    std::string news = "[Your last turn changed: " + last.changes + ". ";
-    switch (last.decision)
-    {
-        case Decision::open:
-            news += "The user has not accepted or rejected it yet.";
-            break;
-        case Decision::accepted:
-            news += "The user accepted it.";
-            break;
-        case Decision::rejected:
-            news += "The user rejected it: the patch is as it was before that turn.";
-            break;
-    }
-    return news + "]\n\n" + prompt;
+    std::string sent = "[";
+    for (const auto& sentence : news)
+        sent += (sent.size() > 1 ? " " : "") + sentence;
+    return sent + "]\n\n" + prompt;
 }
 
 void ChatSession::remember (std::string sentPrompt, const TurnResult& result)
@@ -231,6 +239,7 @@ void ChatSession::remember (std::string sentPrompt, const TurnResult& result)
     // Every message needs some text, also when the turn stopped before the model said anything.
     auto reply = ! result.text.empty() ? result.text : ! result.note.empty() ? result.note : std::string ("Done.");
     turns.push_back ({ std::move (sentPrompt), std::move (reply), result.changes });
+    undoneSince.clear(); // told with this prompt
 
     std::size_t size = 0;
     auto oldest = turns.end();

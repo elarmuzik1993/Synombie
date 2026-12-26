@@ -30,7 +30,7 @@ using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
     through edit(), which then sets the host parameters that changed, one gesture each. Values
     that move on the host side (the knob page, automation, a host's own preset) are taken in by
     pullFromHost(), 30 times a second and before every edit, as follow() (PAT-06): no undo step,
-    kept when an AI turn is rejected. */
+    kept when an AI turn is rejected or undone. */
 class PatchBinding final : private juce::Timer
 {
 public:

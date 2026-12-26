@@ -40,6 +40,12 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         chat.startNewChat();
         refresh();
     };
+    undoButton.setTooltip ("Take back the last message you accepted. Knobs you moved since stay.");
+    undoButton.onClick = [this]
+    {
+        chat.undo();
+        refresh();
+    };
     diff.onAccept = [this]
     {
         chat.accept();
@@ -72,7 +78,9 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     diff.setComponentID ("diff");
     cancelButton.setComponentID ("cancel");
     addChildComponent (diff);
+    undoButton.setComponentID ("undo");
     addChildComponent (cancelButton);
+    addChildComponent (undoButton);
 
     // As the last message was sent, when the editor is opened again.
     const auto& last = chat.lastProvider();
@@ -152,6 +160,8 @@ juce::String ChatPanel::transcriptText() const
             lines.add ("[Accepted]");
         else if (turn.state == Turn::State::rejected)
             lines.add ("[Rejected]");
+        else if (turn.state == Turn::State::undone)
+            lines.add ("[Undone]");
     }
     return lines.joinIntoString ("\n");
 }
@@ -165,7 +175,7 @@ void ChatPanel::refresh()
         diff.show (shownChanges);
     }
 
-    const Shown now { chat.getRevision(), chat.isBusy(), chat.isUndecided() };
+    const Shown now { chat.getRevision(), chat.isBusy(), chat.isUndecided(), chat.canUndo() };
     if (now == shown)
         return;
     shown = now;
@@ -177,6 +187,7 @@ void ChatPanel::refresh()
     cancelButton.setVisible (now.busy);
     cancelButton.setEnabled (now.busy);
     newChatButton.setEnabled (! now.busy);
+    undoButton.setVisible (now.canUndo);
     status.setText (now.busy            ? "Working. You will hear changes as they are made."
                         : now.undecided ? "Play it, then accept or reject. Another message accepts it."
                                         : "",
@@ -229,7 +240,10 @@ void ChatPanel::resized()
     bottom.removeFromRight (gap);
     prompt.setBounds (bottom);
 
-    status.setBounds (area.removeFromBottom (22));
+    auto above = area.removeFromBottom (22);
+    undoButton.setBounds (above.removeFromRight (buttonWidth));
+    above.removeFromRight (gap);
+    status.setBounds (above);
     transcript.setBounds (area);
 }
 

@@ -49,6 +49,10 @@ public:
 
     const PatchState& state() const noexcept { return current; }
 
+    /** Starts again from `initial`, a loaded project: no history, no open transaction. Step numbers go
+        on from where they were, so an old one never names a new step. */
+    void reset (PatchState initial);
+
     /** Opens a transaction; does nothing when one is open. */
     void begin (std::string label);
 
@@ -93,9 +97,10 @@ public:
     void replace (PatchState state) { current = std::move (state); }
 
     /** Takes a value that moved outside the patch model (a knob, host automation), in
-        ParamSpec's representation, snapped to the parameter. It records no undo step, and an
-        open transaction keeps it on reject and leaves it out of its diff (PAT-06). Returns
-        whether the value changed; an index past the schema changes nothing. */
+        ParamSpec's representation, snapped to the parameter. It records no undo step. It stands
+        whatever happens to the turns around it: an open transaction keeps it on reject and leaves
+        it out of its diff, and undo and redo keep it too (PAT-06). Returns whether the value
+        changed; an index past the schema changes nothing. */
     bool follow (std::size_t index, double value);
 
 private:
