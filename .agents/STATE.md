@@ -8,13 +8,13 @@ _Updated 2026-12-26_
   through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
-- Chat turns are logged (EVL-01); MCP edits are in no log or History, which is in memory only. Installed VST3: M1 Mac up to the chat's Undo; Windows PC older (unverified).
+- Chat turns are logged (EVL-01); MCP edits are in no log or History, which is in memory only. Installed VST3: M1 Mac has all of this, tempo sync too; Windows PC older (unverified).
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
 1. LFO plan (`docs/plans/2026-12-26-lfo-improvements.md`): step 1, tempo sync, is built and not yet heard in a
    DAW; step 2 is start, phase and fade. Then a usability pass on the window, and LFO 3 and 4 before the redesign.
-2. M1 Mac: install the release VST3. The user tries it in a DAW with a real model: rate and save a few basses and
+2. M1 Mac: the user tries it in a DAW with a real model: rate and save a few basses and
    pads, then ask for similar ones. Do the examples (`agent::tasteFor`) help, or make every sound alike?
 3. Read its turn log: surprises still varied with the shorter sound guide? Turn cost against NFR-05?
 4. Ask the user, by ear: the other recipes and techniques. Good so far: the Reese, the pad with reverb, "a bit
