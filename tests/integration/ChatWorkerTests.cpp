@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <optional>
 #include <thread>
@@ -325,14 +326,14 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
     } const temp;
     const storage::PresetLibrary library (temp.parent.getChildFile ("Library"));
     engine::SynthProcessor processor;
+    auto disk = std::make_shared<storage::IoWorker>();
     auto& binding = processor.getPatchBinding();
-    auto chat = std::make_unique<engine::ChatWorker> (binding,
-                                                      std::make_unique<test::ScriptedModel> (
-                                                          [] (const Results& results, int turn) {
-                                                              return results.empty() ? setsCutoff (400.0 + turn)
-                                                                                     : Says { "Done." };
-                                                          }),
-                                                      library);
+    auto chat = std::make_unique<engine::ChatWorker> (
+        binding,
+        std::make_unique<test::ScriptedModel> (
+            [] (const Results& results, int turn)
+            { return results.empty() ? setsCutoff (400.0 + turn) : Says { "Done." }; }),
+        library, std::make_shared<storage::UserSettings>(), nullptr, disk);
     const auto turn = [&chat] (const juce::String& prompt)
     {
         REQUIRE (chat->send ("ollama", "http://localhost:11434/v1", "test-model", prompt, {}));
@@ -354,6 +355,12 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
         REQUIRE (saved.has_value());
         INFO (saved->error);
         REQUIRE (saved->error.empty());
+
+        // The taste is written to the preset after it is saved: until then its info.json may be on
+        // the way to being replaced, which Windows does not let anyone read.
+        std::promise<void> written;
+        disk->post ([&written] { written.set_value(); });
+        written.get_future().wait();
         return library.load (saved->name);
     };
 
@@ -466,6 +473,7 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
         const auto next = turn ("an unusually long description of a sound that goes on and on");
         bool told = false;
         REQUIRE (chat->saveResult (next, [&told] (const engine::SavedResult&) { told = true; }));
+        disk.reset(); // as in a host that closes its last one: the worker goes with the chat
         chat.reset(); // waits for its disk worker
         juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
         CHECK_FALSE (told);
