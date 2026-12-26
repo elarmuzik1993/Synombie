@@ -31,7 +31,12 @@ juce::String lineFor (const engine::History::Entry& entry)
     auto prompt = entry.prompt.replaceCharacters ("\r\n\t", "   ");
     if (prompt.length() > promptCharacters)
         prompt = prompt.substring (0, promptCharacters).trimEnd() + "...";
+    using Rating = engine::History::Rating;
     return entry.made.formatted ("%H:%M") + "  " + prompt + "  (" + describe (entry.decision)
+        + (entry.tweaks.empty() ? "" : ", tweaked")
+        + (entry.rating == Rating::up         ? ", liked"
+               : entry.rating == Rating::down ? ", disliked"
+                                              : "")
         + (entry.saving == engine::History::Entry::Saving::done ? ", saved as " + entry.savedAs : juce::String()) + ")";
 }
 } // namespace

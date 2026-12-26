@@ -1,4 +1,5 @@
 // A turn as the log keeps it (EVL-01): every field of the TDD's table, and no key anywhere (NFR-06).
+#include "synombie/agent/TasteSignal.h"
 #include "synombie/agent/TurnRecord.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -61,6 +62,16 @@ TEST_CASE ("a turn is logged as one line with every field (EVL-01)", "[agent][lo
     CHECK (line["ended"] == "done");
     CHECK (line["result"] == "accepted");
     CHECK (line["diff"] == "filter.cutoff_hz 8000 → 900 Hz");
+}
+
+TEST_CASE ("a taste signal is one line, with no key in it (SND-04, NFR-06)", "[agent][log]")
+{
+    const auto text = agent::toJsonLine (agent::TasteSignal { "turn", "now", agent::TasteSignal::Kind::disliked,
+                                                              "too thin\nsk-Ab3dEf6hIj9lMn2pQr5tUv8x" });
+    CHECK (text.find ('\n') == std::string::npos);
+    CHECK (
+        Json::parse (text)
+        == Json { { "turn_id", "turn" }, { "time", "now" }, { "signal", "disliked" }, { "detail", "too thin\n***" } });
 }
 
 TEST_CASE ("no key reaches the log, wherever it was put (NFR-06)", "[agent][log]")

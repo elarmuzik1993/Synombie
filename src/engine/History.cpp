@@ -19,21 +19,10 @@ std::uint64_t History::add (Entry entry)
     return added;
 }
 
-void History::decide (std::uint64_t id, Decision decision)
+History::Entry* History::find (std::uint64_t id) noexcept
 {
-    for (auto& entry : kept)
-        if (entry.id == id)
-            entry.decision = decision;
-}
-
-void History::setSaving (std::uint64_t id, Entry::Saving saving, const juce::String& savedAs)
-{
-    for (auto& entry : kept)
-        if (entry.id == id)
-        {
-            entry.saving = saving;
-            entry.savedAs = savedAs;
-        }
+    const auto it = std::find_if (kept.begin(), kept.end(), [id] (const Entry& e) { return e.id == id; });
+    return it == kept.end() ? nullptr : &*it;
 }
 
 const History::Entry* History::find (std::uint64_t id) const noexcept

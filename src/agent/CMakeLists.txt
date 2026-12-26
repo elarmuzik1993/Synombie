@@ -2,6 +2,7 @@
 add_library(synombie_agent STATIC
     ChatSession.cpp
     Exchange.cpp
+    TasteSignal.cpp
     TurnRecord.cpp)
 add_library(synombie::agent ALIAS synombie_agent)
 

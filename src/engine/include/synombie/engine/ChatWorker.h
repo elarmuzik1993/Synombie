@@ -112,8 +112,8 @@ public:
 
     /** Keeps the last turn's changes as one undo step, or puts the patch back as it was before the
         turn. Do nothing while a turn is running or when nothing waits. */
-    void accept() { decide (true); }
-    void reject() { decide (false); }
+    void accept() { decide (true, By::user); }
+    void reject() { decide (false, By::user); }
 
     /** Whether undo() would do something: a turn of this chat was accepted or a result loaded, nothing
         runs or waits, and the patch's newest undo step is still that one's. An agent's edit, or a route edited by hand
@@ -134,6 +134,14 @@ public:
         unless this chat is gone by then: the save itself is always finished. Any time, also while a turn
         runs. False for an entry that is gone, saved already or on its way. */
     bool saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done);
+
+    /** The result whose sound plays now, with the user's own tweaks if any: what a thumb up or down is about.
+        None while a turn runs, or once an agent, a preset or a project has changed the sound. */
+    std::optional<std::uint64_t> currentResult() const noexcept;
+
+    /** The user's thumb up or down for a result, with why if they say (SND-04); `none` takes it back. It
+        reaches a preset saved from it too. Does nothing for an entry that is gone. */
+    void rate (std::uint64_t id, History::Rating rating, const juce::String& note = {});
 
     /** Reads what the library holds (LIB-04) on the I/O worker; `done` runs later on the message thread, as
         saveResult()'s does. */
@@ -179,7 +187,23 @@ private:
 
     void timerCallback() override { followSwitch(); }
     void followSwitch();
-    void decide (bool accepted);
+
+    /** Who decided: only the user's own decision says what they think of the sound. */
+    enum class By
+    {
+        user,
+        program // the next prompt, a load, a new chat or the chat's switch did it for them
+    };
+    void decide (bool accepted, By by);
+
+    /** Logs what the user did with a result; for all but tweaks, and what is not a verdict, sets whether they
+        like it and brings a preset saved from it up to date. */
+    void noteTaste (History::Entry& entry, agent::TasteSignal::Kind kind, const juce::String& detail = {});
+    void updateSaved (const History::Entry& entry);
+
+    /** Keeps what the user changed by hand in the current result, before the sound changes or is saved. */
+    void noteTweaks();
+
     Reply finish();
 
     /** The undo step of an accepted turn or a load, and what the patch had then that knobs do not show. */
@@ -195,8 +219,17 @@ private:
     /** Remembers the undo step made since `before`, if there is one, so that undo() can take it back. */
     bool rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loaded);
 
-    /** Puts a whole sound in place as one undo step, what waits accepted first, and tells the model. */
-    void replacePatch (const std::string& label, const std::string& sound, const patch::PatchState& state);
+    /** Puts a whole sound in place as one undo step, what waits accepted first, and tells the model.
+        False when that sound was playing already. */
+    bool replacePatch (const std::string& label, const std::string& sound, const patch::PatchState& state);
+
+    /** The result last heard, and how to tell that nobody else has edited the patch since. */
+    struct Playing
+    {
+        std::uint64_t id = 0;
+        bool waiting = false;              // for the user's decision, in its open transaction
+        std::optional<std::uint64_t> step; // else the patch's newest undo step at the time
+    };
 
     /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
     void logTurn (agent::TurnOutcome outcome);
@@ -211,9 +244,10 @@ private:
     Host host { runner };
     Clock clock;
     agent::ChatSession session;    // the turn's thread while busy, the message thread otherwise
-    std::vector<Turn> transcript;  // this and the next four: the message thread's
+    std::vector<Turn> transcript;  // this and the next five: the message thread's
     std::vector<OwnStep> ownSteps; // oldest first
     History history;
+    std::optional<Playing> playing;
     Provider provider;
     int revision = 0;
     const std::string instanceId;

@@ -72,27 +72,44 @@ storage::PresetLibrary::Preview previewOf (const patch::PatchState& state)
 }
 } // namespace
 
+json tasteOf (const History::Entry& entry)
+{
+    using Decision = History::Decision;
+    using Rating = History::Rating;
+    const auto liked = entry.isLiked();
+    const auto* decision = entry.decision == Decision::accepted ? "accepted"
+        : entry.decision == Decision::rejected                  ? "rejected"
+        : entry.decision == Decision::undone                    ? "undone"
+                                                                : "undecided";
+    return { { "liked", liked ? json (*liked) : json() },
+             { "decision", decision },
+             { "rating", entry.rating == Rating::none ? json() : json (entry.rating == Rating::up ? "up" : "down") },
+             { "note", agent::maskKeys (entry.note.toStdString()) },
+             { "tweaks", patch::describeDiff (entry.tweaks) } };
+}
+
 SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry)
 {
     const auto prompt = agent::maskKeys (entry.prompt.toStdString());
     const auto name = unusedName (library, nameFrom (toJuce (prompt))).toStdString();
-    const auto measurements = json::parse (renderAndAnalyze (entry.patch, {}));
+    const auto measurements = json::parse (renderAndAnalyze (entry.tweaked.value_or (entry.patch), {}));
 
     // A loaded preset's name stays with the patch through later edits: what this sound grew from.
     const auto grewFrom = entry.patch.meta.value ("name", std::string());
     const auto untouched = patch::PatchState().meta.value ("name", std::string());
 
-    auto state = entry.patch;
+    auto state = entry.tweaked.value_or (entry.patch);
     state.meta = { { "name", name }, { "tags", tools::tagsFor (prompt, measurements) } };
     const json info { { "created", entry.made.toISO8601 (true).toStdString() },
                       { "prompt", prompt },
                       { "provider", entry.provider.toStdString() },
                       { "model", entry.model.toStdString() },
                       { "measurements", measurements },
+                      { "taste", tasteOf (entry) },
                       { "parent", grewFrom.empty() || grewFrom == untouched ? json() : json (grewFrom) } };
     const auto preview = previewOf (state);
     const auto saved = library.save (state, info, &preview);
-    return { name, saved.error };
+    return { name, saved.folder, saved.error };
 }
 
 } // namespace synombie::engine

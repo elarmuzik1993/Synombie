@@ -12,6 +12,7 @@ constexpr int gap = 6;
 constexpr int padding = 6;
 constexpr int titleWidth = 46;
 constexpr int buttonWidth = 80;
+constexpr int ratingWidth = 58;
 constexpr int diffWidth = 320;
 constexpr int refreshHz = 15;
 
@@ -46,6 +47,14 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         chat.undo();
         refresh();
     };
+    likeButton.setTooltip ("You like this sound. Click again to take it back.");
+    dislikeButton.setTooltip ("You do not like this sound. Click again to take it back.");
+    noteButton.setTooltip ("Say why, for when SYNOMBIE learns your taste");
+    likeButton.onClick = [this] { rate (engine::History::Rating::up); };
+    dislikeButton.onClick = [this] { rate (engine::History::Rating::down); };
+    noteButton.onClick = [this] { askForNote(); };
+    for (auto* button : { &likeButton, &dislikeButton })
+        button->setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     diff.onAccept = [this]
     {
         chat.accept();
@@ -81,6 +90,11 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     undoButton.setComponentID ("undo");
     addChildComponent (cancelButton);
     addChildComponent (undoButton);
+    likeButton.setComponentID ("like");
+    dislikeButton.setComponentID ("dislike");
+    noteButton.setComponentID ("note");
+    for (auto* button : { &likeButton, &dislikeButton, &noteButton })
+        addChildComponent (button);
 
     // As the last message was sent, when the editor is opened again.
     const auto& last = chat.lastProvider();
@@ -144,6 +158,41 @@ void ChatPanel::cancel()
     status.setText ("Cancelling...", juce::dontSendNotification);
 }
 
+void ChatPanel::rate (engine::History::Rating rating)
+{
+    const auto id = chat.currentResult();
+    const auto* entry = id ? chat.getHistory().find (*id) : nullptr;
+    if (entry != nullptr)
+        chat.rate (*id, entry->rating == rating ? engine::History::Rating::none : rating);
+    refresh();
+}
+
+void ChatPanel::askForNote()
+{
+    const auto id = chat.currentResult();
+    const auto* entry = id ? chat.getHistory().find (*id) : nullptr;
+    if (entry == nullptr)
+        return;
+
+    noteWindow = std::make_unique<juce::AlertWindow> ("Why?", "What do you like or dislike about this sound?",
+                                                      juce::MessageBoxIconType::NoIcon, this);
+    noteWindow->addTextEditor ("note", entry->note);
+    noteWindow->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    noteWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    noteWindow->enterModalState (
+        true,
+        juce::ModalCallbackFunction::create (
+            [self = juce::Component::SafePointer<ChatPanel> (this), result = *id, rating = entry->rating] (int button)
+            {
+                if (self == nullptr || self->noteWindow == nullptr)
+                    return;
+                if (button == 1)
+                    self->chat.rate (result, rating, self->noteWindow->getTextEditorContents ("note").trim());
+                self->noteWindow->setVisible (false);
+                self->refresh();
+            }));
+}
+
 juce::String ChatPanel::transcriptText() const
 {
     juce::StringArray lines;
@@ -175,7 +224,14 @@ void ChatPanel::refresh()
         diff.show (shownChanges);
     }
 
-    const Shown now { chat.getRevision(), chat.isBusy(), chat.isUndecided(), chat.canUndo() };
+    const auto current = chat.currentResult();
+    const auto* rateable = current ? chat.getHistory().find (*current) : nullptr;
+    const Shown now { chat.getRevision(),
+                      chat.isBusy(),
+                      chat.isUndecided(),
+                      chat.canUndo(),
+                      rateable == nullptr ? 0 : rateable->id,
+                      rateable == nullptr ? engine::History::Rating::none : rateable->rating };
     if (now == shown)
         return;
     shown = now;
@@ -187,17 +243,20 @@ void ChatPanel::refresh()
     cancelButton.setVisible (now.busy);
     cancelButton.setEnabled (now.busy);
     newChatButton.setEnabled (! now.busy);
+    using Rating = engine::History::Rating;
     undoButton.setVisible (now.canUndo);
+    likeButton.setVisible (now.rateable != 0);
+    dislikeButton.setVisible (now.rateable != 0);
+    noteButton.setVisible (now.rating != Rating::none);
+    likeButton.setToggleState (now.rating == Rating::up, juce::dontSendNotification);
+    dislikeButton.setToggleState (now.rating == Rating::down, juce::dontSendNotification);
     status.setText (now.busy            ? "Working. You will hear changes as they are made."
                         : now.undecided ? "Play it, then accept or reject. Another message accepts it."
                                         : "",
                     juce::dontSendNotification);
 
-    if (diff.isVisible() != now.undecided)
-    {
-        diff.setVisible (now.undecided);
-        resized();
-    }
+    diff.setVisible (now.undecided);
+    resized(); // the buttons above the message come and go
 }
 
 void ChatPanel::paint (juce::Graphics& g)
@@ -242,8 +301,12 @@ void ChatPanel::resized()
 
     area.removeFromBottom (gap); // Undo is not next to Send by a slip of the mouse
     auto above = area.removeFromBottom (22);
-    undoButton.setBounds (above.removeFromRight (buttonWidth));
-    above.removeFromRight (gap);
+    for (auto* extra : { &undoButton, &noteButton, &dislikeButton, &likeButton })
+        if (extra->isVisible())
+        {
+            extra->setBounds (above.removeFromRight (extra == &undoButton ? buttonWidth : ratingWidth));
+            above.removeFromRight (gap);
+        }
     status.setBounds (above);
     transcript.setBounds (area);
 }

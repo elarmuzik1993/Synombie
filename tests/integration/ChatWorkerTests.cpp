@@ -510,7 +510,6 @@ TEST_CASE ("History keeps the newest 200", "[engine][history]")
     CHECK (history.entries().size() == engine::History::maxEntries);
     CHECK (history.find (5) == nullptr);
     REQUIRE (history.find (6) != nullptr);
-    history.decide (5, engine::History::Decision::accepted); // gone: nothing happens
     CHECK (history.entries().back().id == engine::History::maxEntries + 5);
 }
 
@@ -518,7 +517,7 @@ TEST_CASE ("a saved result outlasts older unsaved ones in History", "[engine][hi
 {
     engine::History history;
     const auto saved = history.add ({});
-    history.setSaving (saved, engine::History::Entry::Saving::done, "Kept");
+    history.find (saved)->saving = engine::History::Entry::Saving::done;
     for (std::size_t i = 0; i < engine::History::maxEntries; ++i)
         history.add ({});
     CHECK (history.entries().size() == engine::History::maxEntries);

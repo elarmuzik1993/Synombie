@@ -221,7 +221,7 @@ History is per session and in memory; the library is plain files in a folder the
 Library/
   Dark reese/
     preset.json      sparse preset (format above); its meta holds the name and auto-tags
-    info.json        prompt, model, provider, measurements, parent preset, created
+    info.json        prompt, model, provider, measurements, parent preset, created, taste
     preview.ogg      4 s render of MIDI 48, rendered on the I/O worker
 ```
 
@@ -249,6 +249,18 @@ The folder layout leaves room for the product phase: search by words and by soun
 | duration\_ms | 18,400 |
 | tools | Name, arguments, error flag per call |
 | ended, note | done, out\_of\_steps, out\_of\_tool\_calls, out\_of\_time, cancelled or error, and the sentence the user saw |
-| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed. An accepted turn that is undone later stays accepted here until SND-04 |
+| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed. What the user does later, an undo for one, is in the taste log |
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.
+
+**Taste log (SND-04):** one JSON line per signal in Logs/taste-YYYY-MM-DD.jsonl, written as it happens: turn\_id (the turn log has the prompt, model and diff), time, signal and detail.
+
+| Signal | When | Says | Detail |
+| --- | --- | --- | --- |
+| kept, rejected | The user presses Accept or Reject. Not when a new message, a load or a new chat accepts, nor when the chat's switch takes it back | liked, disliked | |
+| undone | An accepted turn is undone | disliked | |
+| saved, reloaded | Saved to the library; loaded again from History | liked | saved: the preset's name |
+| tweaked | The sound is left or saved with knobs or routes the user changed since. Not once an agent has edited it: who changed what is not known then | | From the model's values to the user's |
+| liked, disliked, unrated | Like or Dislike in the chat panel; pressed again, taken back | outranks all of the above | The user's note |
+
+The last thing the user did counts, and a rating counts most. History entries hold the same, and a saved preset has it in the taste field of its info.json (liked, decision, rating, note, tweaks), brought up to date by later ratings and undos. Saving a sound the user has tweaked saves it as they heard it; the tweaks field says what they changed, and later tweaks are not added.

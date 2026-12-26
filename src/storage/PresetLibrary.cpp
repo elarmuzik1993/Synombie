@@ -141,6 +141,16 @@ PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const 
     return { {}, "The preset could not be written to " + folder.getFullPathName().toStdString() };
 }
 
+void PresetLibrary::updateInfo (const juce::File& presetFolder, const std::string& field, const json& value) const
+{
+    const auto file = presetFolder.getChildFile (infoFile);
+    auto info = json::parse (read (file), nullptr, false);
+    if (! info.is_object())
+        return;
+    info[field] = value;
+    file.replaceWithText (toJuce (info.dump (1)), false, false, "\n");
+}
+
 patch::LoadedPreset PresetLibrary::load (const Entry& entry) const
 {
     const auto file = entry.folder.getChildFile (presetFile);

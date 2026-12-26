@@ -152,6 +152,31 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
     CHECK (f.status().empty());
 }
 
+TEST_CASE ("Like and Dislike rate the sound that plays (SND-04)", "[ui][chat][taste]")
+{
+    using Rating = engine::History::Rating;
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    CHECK_FALSE (f.shows ("like"));
+    f.send ("darker");
+    f.waitForTurn();
+    const auto rating = [&f] { return f.chat.getHistory().entries().at (0).rating; };
+    REQUIRE (f.shows ("like"));
+    CHECK_FALSE (f.shows ("note"));
+
+    f.click ("like");
+    CHECK (rating() == Rating::up);
+    CHECK (child<juce::TextButton> (*f.panel, "like").getToggleState());
+    CHECK (f.shows ("note"));
+    f.click ("dislike");
+    CHECK (rating() == Rating::down);
+    CHECK_FALSE (child<juce::TextButton> (*f.panel, "like").getToggleState());
+    f.click ("dislike"); // again: taken back
+    CHECK (rating() == Rating::none);
+
+    f.clickDiff ("reject");
+    CHECK_FALSE (f.shows ("like")); // that sound is gone
+}
+
 TEST_CASE ("the card drops a change once the user moves that knob (PAT-06)", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::ScriptedModel> (

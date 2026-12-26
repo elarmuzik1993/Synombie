@@ -55,6 +55,10 @@ public:
         it. Never replaces a preset: a name that is taken is refused. */
     Saved save (const patch::PatchState& state, const nlohmann::json& info, const Preview* preview = nullptr) const;
 
+    /** Replaces one field of a saved preset's info.json, for what is learnt of it later. Does nothing when
+        the preset is gone or its info cannot be read. */
+    void updateInfo (const juce::File& presetFolder, const std::string& field, const nlohmann::json& value) const;
+
     /** Reads a preset by name, upper and lower case alike when no name matches exactly. An unknown
         name is refused with the closest ones. */
     patch::LoadedPreset load (std::string_view name) const;
