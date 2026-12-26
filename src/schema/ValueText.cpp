@@ -76,6 +76,8 @@ std::string withUnit (std::string number, std::string_view unit)
 std::string formatValue (const ParamSpec& spec, double value)
 {
     const auto v = spec.snap (value);
+    if (spec.offAtMinimum && ! (v > spec.minimum))
+        return "off";
 
     switch (spec.kind)
     {
@@ -124,6 +126,9 @@ std::optional<double> parseValue (const ParamSpec& spec, std::string_view text)
                 return static_cast<double> (i);
         return std::nullopt;
     }
+
+    if (spec.offAtMinimum && typed == "off")
+        return spec.minimum;
 
     std::istringstream in (typed);
     in.imbue (std::locale::classic());

@@ -37,8 +37,9 @@ struct ParamSpec
     std::span<const std::string_view> options {};
     std::string_view description {};
     bool modulatable = false;
-    double nudge = 0.0;    // the furthest a variation moves it, in 0..1 travel (SND-03); 0 = never
-    bool rhythmic = false; // a variation moves it by simple ratios only, so it stays in time
+    double nudge = 0.0;        // the furthest a variation moves it, in 0..1 travel (SND-03); 0 = never
+    bool rhythmic = false;     // a variation moves it by simple ratios only, so it stays in time
+    bool offAtMinimum = false; // the lowest value switches it off, and reads so
 
     /** The part of the id before the first dot: osc1, filter, master. */
     std::string_view group() const noexcept;

@@ -91,6 +91,25 @@ std::string displayName (const ParamSpec& spec)
     return sentence (id);
 }
 
+std::string sectionOf (const ParamSpec& spec)
+{
+    const auto group = std::string (spec.group());
+    return group == "fx" ? group + "." + std::string (spec.name().substr (0, spec.name().find ('_'))) : group;
+}
+
+std::string sectionName (const ParamSpec& spec)
+{
+    return spec.group() == "fx" ? sentence (spec.name().substr (0, spec.name().find ('_'))) : groupName (spec.group());
+}
+
+std::string shortName (const ParamSpec& spec)
+{
+    const auto name = displayName (spec), section = sectionName (spec);
+    if (spec.group() != "fx" || name.size() < section.size() || name.compare (0, section.size(), section) != 0)
+        return name;
+    return name == section ? "Amount" : sentence (std::string_view (name).substr (section.size() + 1));
+}
+
 std::string fullName (const ParamSpec& spec)
 {
     return spec.group() == "fx" ? displayName (spec) : groupName (spec.group()) + " " + displayName (spec);

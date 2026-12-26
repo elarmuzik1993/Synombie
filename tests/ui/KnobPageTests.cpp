@@ -22,7 +22,7 @@ juce::RangedAudioParameter& parameter (engine::SynthProcessor& p, std::string_vi
 TEST_CASE ("the knob page has one control per schema row, of the row's kind", "[ui][schema]")
 {
     engine::SynthProcessor p;
-    ui::KnobPage page (p.getState());
+    ui::KnobPage page (p.getState(), p.getPatchBinding());
 
     CHECK (page.getNumControls() == static_cast<int> (schema::parameters().size()));
 
@@ -56,7 +56,7 @@ TEST_CASE ("the knob page has one control per schema row, of the row's kind", "[
 TEST_CASE ("controls follow their parameters and move them", "[ui][parameters]")
 {
     engine::SynthProcessor p;
-    ui::KnobPage page (p.getState());
+    ui::KnobPage page (p.getState(), p.getPatchBinding());
 
     SECTION ("a knob")
     {
@@ -117,7 +117,7 @@ TEST_CASE ("the editor is as tall as the page needs, and every control is on it"
 TEST_CASE ("the LFOs share a box with a tab each, and so do the envelopes", "[ui]")
 {
     engine::SynthProcessor p;
-    ui::KnobPage page (p.getState());
+    ui::KnobPage page (p.getState(), p.getPatchBinding());
     page.setSize (948, page.getHeightForWidth (948));
     auto* first = page.findControl ("lfo1.shape");
     auto* second = page.findControl ("lfo2.shape");
@@ -137,17 +137,57 @@ TEST_CASE ("the LFOs share a box with a tab each, and so do the envelopes", "[ui
     CHECK (page.findControl ("env1.attack_ms")->isVisible()); // the other box stays
 }
 
-TEST_CASE ("a synced LFO's rate knob is off (ENG-17)", "[ui]")
+TEST_CASE ("a knob that does nothing is dimmed, and still turns", "[ui][idle]")
 {
     engine::SynthProcessor p;
-    ui::KnobPage page (p.getState());
-    const auto* rate = page.findControl ("lfo1.rate_hz");
-    CHECK (rate->isEnabled());
+    auto& binding = p.getPatchBinding();
+    ui::KnobPage page (p.getState(), binding);
+    const auto turn = [&] (const char* id, float value) // as a host or the page's own knob does
+    {
+        auto& moved = parameter (p, id);
+        moved.setValueNotifyingHost (moved.convertTo0to1 (value));
+        binding.pullFromHost(); // the timers' work
+        page.refresh();
+    };
 
-    auto& sync = parameter (p, "lfo1.sync");
-    sync.setValueNotifyingHost (sync.convertTo0to1 (6.0f));
-    CHECK_FALSE (rate->isEnabled());
-    CHECK (page.findControl ("lfo2.rate_hz")->isEnabled());
-    sync.setValueNotifyingHost (0.0f);
-    CHECK (rate->isEnabled());
+    CHECK (page.isDimmed ("osc2.level"));
+    CHECK_FALSE (page.isDimmed ("osc2.enabled"));
+    CHECK_FALSE (page.isDimmed ("osc1.level"));
+    CHECK (page.findControl ("osc2.level")->isEnabled());
+    turn ("osc2.level", 0.2f);
+    CHECK (page.isDimmed ("osc2.level"));
+    turn ("osc2.enabled", 1.0f);
+    CHECK_FALSE (page.isDimmed ("osc2.level"));
+    turn ("osc2.enabled", 0.0f);
+    CHECK (page.isDimmed ("osc2.level"));
+
+    turn ("fx.delay_mix", 0.2f);
+    CHECK_FALSE (page.isDimmed ("fx.delay_ms"));
+    CHECK (page.isDimmed ("fx.reverb_size"));
+
+    // The AI's edits and the mod panel's go through the patch.
+    CHECK (page.isDimmed ("lfo1.rate_hz"));
+    REQUIRE (binding.addModulation ("lfo1", "filter.cutoff_hz", 0.3).ok());
+    page.refresh();
+    CHECK_FALSE (page.isDimmed ("lfo1.rate_hz"));
+    turn ("lfo1.sync", 6.0f); // the song sets the rate (ENG-17)
+    CHECK (page.isDimmed ("lfo1.rate_hz"));
+    CHECK_FALSE (page.isDimmed ("lfo1.sync"));
+    binding.removeModulation ("lfo1", "filter.cutoff_hz");
+    page.refresh();
+    CHECK (page.isDimmed ("lfo1.sync"));
+}
+
+TEST_CASE ("each effect has its box, and a box's switch is beside its name", "[ui]")
+{
+    engine::SynthProcessor p;
+    ui::KnobPage page (p.getState(), p.getPatchBinding());
+    page.setSize (868, page.getHeightForWidth (868));
+    CHECK (page.getHeight() <= 612); // five rows: the window does not grow
+
+    const auto bounds = [&page] (const char* id) { return page.findControl (id)->getBounds(); };
+    CHECK (bounds ("fx.reverb_decay_ms").getX() - bounds ("fx.delay_mix").getRight() > 10); // two boxes
+    CHECK (bounds ("fx.delay_mix").getX() == bounds ("fx.delay_feedback").getRight());
+    CHECK (bounds ("osc1.enabled").getBottom() <= bounds ("osc1.level").getY());
+    CHECK (bounds ("filter.enabled").getBottom() <= bounds ("filter.type").getY());
 }

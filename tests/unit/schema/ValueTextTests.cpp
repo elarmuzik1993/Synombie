@@ -71,6 +71,10 @@ TEST_CASE ("typed values are read back, with or without their unit", "[schema][t
     CHECK_THAT (parseValue (row ("master.volume_db"), "-6 dB").value(), WithinRel (-6.0));
     CHECK (parseValue (row ("osc1.unison_voices"), "7").value() == 7);
     CHECK (parseValue (row ("osc1.enabled"), "off").value() == 0);
+    CHECK (formatValue (row ("lfo1.fade_ms"), 1.0) == "off");
+    CHECK (formatValue (row ("lfo1.fade_ms"), 20.0) == "20.0 ms");
+    CHECK (parseValue (row ("lfo1.fade_ms"), "Off").value() == 1);
+    CHECK_FALSE (parseValue (row ("env1.attack_ms"), "off").has_value());
     CHECK (parseValue (row ("osc1.enabled"), "On").value() == 1);
     CHECK (parseValue (row ("filter.type"), "bp12").value() == 3);
     CHECK (parseValue (row ("filter.type"), "band-pass 12 db").value() == 3);

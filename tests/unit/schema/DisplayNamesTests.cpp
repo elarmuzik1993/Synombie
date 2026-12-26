@@ -47,6 +47,13 @@ TEST_CASE ("names read as intended", "[schema][names]")
     CHECK (fullName (*find ("fx.reverb_decay_ms")) == "Reverb decay");
     CHECK (fullName (*find ("voice.bend_range_st")) == "Voice Bend range");
     CHECK (fullName (*find ("master.volume_db")) == "Master Volume");
+    CHECK (sectionName (*find ("fx.delay_ms")) == "Delay");
+    CHECK (sectionOf (*find ("fx.reverb_mix")) == "fx.reverb");
+    CHECK (shortName (*find ("fx.delay_ms")) == "Time");
+    CHECK (shortName (*find ("fx.reverb_mix")) == "Mix");
+    CHECK (shortName (*find ("fx.drive")) == "Amount");
+    CHECK (shortName (*find ("osc1.wt_pos")) == "Position");
+    CHECK (sectionOf (*find ("lfo2.rate_hz")) == "lfo2");
     CHECK (routeName ("lfo1", "filter.cutoff_hz") == "LFO 1 \xE2\x86\x92 Filter Cutoff");
     CHECK (sourceName ("modwheel") == "Mod wheel");
 

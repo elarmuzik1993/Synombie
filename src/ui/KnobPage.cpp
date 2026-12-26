@@ -1,6 +1,7 @@
 #include "synombie/ui/KnobPage.h"
 
 #include "synombie/engine/Parameters.h"
+#include "synombie/patch/Idle.h"
 #include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 
@@ -17,6 +18,9 @@ constexpr int groupHeader = 22;
 constexpr int groupPadding = 6;
 constexpr int gap = 8;
 constexpr int tabWidth = 70;
+constexpr int switchLeft = 52, switchWidth = 52; // after the box's name
+constexpr int refreshHz = 15;
+constexpr float idleAlpha = 0.4f;
 
 juce::String toString (std::string_view s)
 {
@@ -30,13 +34,22 @@ juce::String familyOf (const juce::String& group)
     return family == "env" || family == "lfo" ? family : juce::String();
 }
 
+/** The switch of the whole box, which goes beside its name. */
+bool isBoxSwitch (const schema::ParamSpec& spec)
+{
+    return spec.kind == schema::Kind::boolean && spec.name() == "enabled";
+}
+
 int cellsFor (const schema::ParamSpec& spec)
 {
+    if (isBoxSwitch (spec))
+        return 0;
     return spec.kind == schema::Kind::choice ? 2 : 1; // a menu needs room for its option names
 }
 } // namespace
 
-KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
+KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state, engine::PatchBinding& patchBinding)
+    : binding (patchBinding)
 {
     for (const auto& spec : schema::parameters())
     {
@@ -61,6 +74,8 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
             case schema::Kind::boolean:
             {
                 auto toggle = std::make_unique<juce::ToggleButton>();
+                if (isBoxSwitch (spec))
+                    toggle->setButtonText ("On");
                 c.button =
                     std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, paramId, *toggle);
                 c.widget = std::move (toggle);
@@ -85,18 +100,19 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
         if (auto* tooltipClient = dynamic_cast<juce::SettableTooltipClient*> (c.widget.get()))
             tooltipClient->setTooltip (toString (schema::displayDescription (spec)));
 
-        c.label = std::make_unique<juce::Label> (juce::String(), toString (schema::displayName (spec)));
+        c.label = std::make_unique<juce::Label> (juce::String(), toString (schema::shortName (spec)));
         c.label->setJustificationType (juce::Justification::centred);
         c.label->setFont (juce::FontOptions (13.0f));
 
-        addAndMakeVisible (*c.label);
+        addChildComponent (*c.label);
+        c.label->setVisible (! isBoxSwitch (spec));
         addAndMakeVisible (*c.widget);
 
-        if (groups.empty() || groups.back().name != toString (spec.group()))
+        if (groups.empty() || groups.back().name != toString (schema::sectionOf (spec)))
         {
             Group group;
-            group.name = toString (spec.group());
-            group.title = toString (schema::groupName (spec.group()));
+            group.name = toString (schema::sectionOf (spec));
+            group.title = toString (schema::sectionName (spec));
             group.first = controls.size();
             group.family = familyOf (group.name);
             if (group.family.isNotEmpty())
@@ -112,19 +128,28 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state)
         if (groups[g].tab != nullptr && (g == 0 || groups[g - 1].family != groups[g].family))
             showGroup (groups[g].name);
 
-    // A synced LFO takes its rate from the song, so its rate knob does nothing then.
-    for (const auto& c : controls)
-        if (c.spec->name() == "sync")
-            if (auto* menu = dynamic_cast<juce::ComboBox*> (c.widget.get()))
-            {
-                auto* rate = findControl (std::string (c.spec->group()) + ".rate_hz");
-                menu->onChange = [menu, rate]
-                {
-                    if (rate != nullptr)
-                        rate->setEnabled (menu->getSelectedItemIndex() <= 0);
-                };
-                menu->onChange();
-            }
+    refresh();
+    startTimerHz (refreshHz);
+}
+
+void KnobPage::refresh()
+{
+    const auto& patch = binding.patch().state();
+    if (shown && *shown == patch)
+        return;
+    shown = patch;
+    for (auto& c : controls)
+    {
+        const auto alpha = patch::isIdle (patch, *c.spec) ? idleAlpha : 1.0f;
+        c.widget->setAlpha (alpha);
+        c.label->setAlpha (alpha);
+    }
+}
+
+bool KnobPage::isDimmed (std::string_view schemaId) const
+{
+    const auto* control = findControl (schemaId);
+    return control != nullptr && control->getAlpha() < 1.0f;
 }
 
 void KnobPage::addTab (Group& group)
@@ -158,7 +183,10 @@ void KnobPage::showGroup (const juce::String& name)
         }
 }
 
-KnobPage::~KnobPage() = default;
+KnobPage::~KnobPage()
+{
+    stopTimer();
+}
 
 int KnobPage::layout (int width, bool apply)
 {
@@ -201,6 +229,11 @@ int KnobPage::layout (int width, bool apply)
             for (size_t i = group.first; i < group.first + group.count; ++i)
             {
                 auto& c = controls[i];
+                if (isBoxSwitch (*c.spec))
+                {
+                    c.widget->setBounds (x + switchLeft, y + 1, switchWidth, groupHeader - 2);
+                    continue;
+                }
                 const auto w = cellsFor (*c.spec) * cellWidth;
                 juce::Rectangle<int> cell { cellX, cellY, w, cellHeight };
                 c.label->setBounds (cell.removeFromTop (labelHeight));
