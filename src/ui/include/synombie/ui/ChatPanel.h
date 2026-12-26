@@ -6,6 +6,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -17,8 +18,8 @@ namespace synombie::ui
     or undo what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
     closing the editor during a turn, or before deciding, loses nothing. The provider, its address, the
     model and the key fold into one button, which starts open when a key is missing. Children carry component ids
-    (connection, provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, prompt,
-   send, cancel) for tests and accessibility. Message thread. */
+    (connection, provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, darker,
+    wider, moreMovement, punchier, prompt, send, cancel) for tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -51,6 +52,8 @@ private:
     void timerCallback() override { refresh(); }
     void choose (int index);
     void showConnection (bool open);
+    /** Writes an example into the message, after what is typed there. Sends nothing (UX-02). */
+    void suggest (const juce::String& words);
     void send();
     void cancel();
     void rate (engine::History::Rating rating);
@@ -68,6 +71,7 @@ private:
     juce::Label key, status;
     juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" },
         undoButton { "Undo" }, likeButton { "Like" }, dislikeButton { "Dislike" }, noteButton { "Note..." };
+    std::array<juce::TextButton, 4> chips; // examples of what to ask for; hidden while the provider is open
     std::unique_ptr<juce::AlertWindow> noteWindow;
     DiffCard diff;
 

@@ -1,7 +1,9 @@
 #include "synombie/ui/ChatPanel.h"
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
+#include <tuple>
 #include <utility>
 
 namespace synombie::ui
@@ -17,7 +19,17 @@ constexpr int buttonWidth = 80;
 constexpr int ratingWidth = 58;
 constexpr int statusHeight = 18;
 constexpr int diffHeight = 150;
+constexpr int smallRow = 22;
 constexpr int refreshHz = 15;
+
+struct Chip
+{
+    const char* id;
+    const char* words;
+    int width;
+};
+constexpr std::array chipTable { Chip { "darker", "Darker", 68 }, Chip { "wider", "Wider", 62 },
+                                 Chip { "moreMovement", "More movement", 116 }, Chip { "punchier", "Punchier", 80 } };
 
 using Turn = engine::ChatWorker::Turn;
 } // namespace
@@ -105,6 +117,17 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     for (auto* button : { &likeButton, &dislikeButton, &noteButton })
         addChildComponent (button);
 
+    static_assert (std::tuple_size_v<decltype (chips)> == chipTable.size());
+    for (std::size_t i = 0; i < chips.size(); ++i)
+    {
+        const juce::String words (chipTable[i].words);
+        chips[i].setButtonText (words);
+        chips[i].setComponentID (chipTable[i].id);
+        chips[i].setTooltip ("Writes this in the message. Nothing is sent until you press Send.");
+        chips[i].onClick = [this, words] { suggest (words); };
+        addAndMakeVisible (chips[i]);
+    }
+
     // As the last message was sent, when the editor is opened again.
     const auto& last = chat.lastProvider();
     int index = 0;
@@ -151,7 +174,19 @@ void ChatPanel::showConnection (bool open)
     connection.setButtonText (provider.getText() + ", " + model.getText());
     for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model, &key })
         setting->setVisible (open);
+    for (auto& chip : chips)
+        chip.setVisible (! open); // its room is taken
     resized();
+}
+
+void ChatPanel::suggest (const juce::String& words)
+{
+    const auto typed = prompt.getText().trimEnd();
+    if (! typed.containsIgnoreCase (words))
+        prompt.setText (typed.isEmpty() ? words : typed + ", " + words.toLowerCase(), false);
+    prompt.moveCaretToEnd();
+    if (prompt.isShowing())
+        prompt.grabKeyboardFocus(); // so Return sends it
 }
 
 void ChatPanel::send()
@@ -322,12 +357,22 @@ void ChatPanel::resized()
     bottom.removeFromRight (gap);
     prompt.setBounds (bottom);
     area.removeFromBottom (gap);
+    if (! connection.getToggleState())
+    {
+        auto examples = area.removeFromBottom (smallRow);
+        area.removeFromBottom (gap);
+        for (std::size_t i = 0; i < chips.size(); ++i)
+        {
+            chips[i].setBounds (examples.removeFromLeft (chipTable[i].width));
+            examples.removeFromLeft (gap);
+        }
+    }
     status.setBounds (area.removeFromBottom (statusHeight));
 
     const std::initializer_list<juce::TextButton*> extras { &undoButton, &noteButton, &dislikeButton, &likeButton };
     if (std::any_of (extras.begin(), extras.end(), [] (const auto* extra) { return extra->isVisible(); }))
     {
-        auto about = area.removeFromBottom (22); // about the sound that plays
+        auto about = area.removeFromBottom (smallRow); // about the sound that plays
         area.removeFromBottom (gap);
         for (auto* extra : extras)
             if (extra->isVisible())
