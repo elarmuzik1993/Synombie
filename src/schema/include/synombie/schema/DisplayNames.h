@@ -19,6 +19,15 @@ std::string groupName (std::string_view group);
 /** A parameter inside its group: "Position", "Cutoff". */
 std::string displayName (const ParamSpec& spec);
 
+/** The box a parameter is in: its group, but each effect has its own: "osc1", "fx.delay". */
+std::string sectionOf (const ParamSpec& spec);
+
+/** What a box is called: "Osc 1", "Delay". */
+std::string sectionName (const ParamSpec& spec);
+
+/** A parameter inside its box: "Position", and "Mix" in the box "Delay". */
+std::string shortName (const ParamSpec& spec);
+
 /** A parameter anywhere, unique: "Osc 1 Position", "Filter Cutoff". The effects name themselves: "Delay mix". */
 std::string fullName (const ParamSpec& spec);
 

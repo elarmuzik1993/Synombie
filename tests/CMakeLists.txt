@@ -27,6 +27,7 @@ add_executable(synombie_unit_tests
     unit/patch/DiffTests.cpp
     unit/patch/PatchTests.cpp
     unit/patch/PresetTests.cpp
+    unit/render/IdleTests.cpp
     unit/render/BuiltinWavetablesTests.cpp
     unit/render/ModulationTests.cpp
     unit/render/NoteRenderTests.cpp

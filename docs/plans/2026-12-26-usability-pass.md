@@ -27,7 +27,7 @@ nothing looks like any other. This pass fixes those; the look stays as it is unt
 - **MCP folds into a Connect button** beside History and Library. It is set up once and then takes 114 px
   for nothing. The button shows whether it is on.
 - **The chat's provider, address and model fold** into one line that opens on a click.
-- That makes 1348 x 720 px, 30% less height, chat on or off.
+- That makes 1268 x 720 px, 30% less height, chat on or off.
 - **It resizes by scaling,** 60 to 150% at a fixed shape, by dragging the corner. The size is a user
   setting like the chat switch, not part of the preset or the project. It never opens larger than the
   screen.
@@ -47,7 +47,8 @@ nothing looks like any other. This pass fixes those; the look stays as it is unt
 - The on/off switch of an oscillator or the filter goes into its box's title.
 - `env1` and `env2` become "Amp env" and "Mod env". The effects split into Drive, Delay and Reverb.
 - **What does nothing is dimmed** but can still be turned: an oscillator or filter that is off, detune
-  and spread with one voice, and an effect whose mix is 0 (not the mix itself). An LFO with no route is
+  and spread with one voice, an effect whose mix is 0 (not the mix itself), and
+  the position in a wavetable of one shape. An LFO with no route is
   dimmed too, which today is the easiest way to turn a knob and hear nothing.
 - An LFO's fade reads "off" at its lowest, not "1.00 ms".
 
@@ -64,7 +65,7 @@ Each is its own PR, with its tests, a picture of the window, and can be used bef
 |---|---|---|
 | 1 (built) | The window: chat on the right, Connect button, scaling | At 100% it is at most 720 px tall, chat on or off; every control is inside it at 60, 100 and 150%; the size comes back in a new instance; pluginval passes |
 | 2 (built) | Names | No control, route or diff row shows an id; every parameter's host name is unique; ids, presets and saved states are unchanged; the AI's instructions are the same text |
-| 3 | Grouping and dimming | Each case above dims and comes back, also when the host or the AI moves the knob; a dimmed knob still turns |
+| 3 (built) | Grouping and dimming | Each case above dims and comes back, also when the host or the AI moves the knob; a dimmed knob still turns |
 | 4 | Example chips | A click fills the prompt and sends nothing |
 
 LFO 3 and 4 and envelope 3 (step 4 of the [LFO plan](2026-12-26-lfo-improvements.md)) then need a tab each

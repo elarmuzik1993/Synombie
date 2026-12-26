@@ -1,11 +1,14 @@
 #pragma once
 
+#include "synombie/engine/PatchBinding.h"
+#include "synombie/patch/PatchState.h"
 #include "synombie/schema/ParamSpec.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -14,13 +17,16 @@ namespace synombie::ui
 
 /** Every parameter of the schema as a control, generated from the table (RDD SCH-06): a knob for
     float and int, a toggle for bool, a menu for enum, each attached to its host parameter and
-    laid out in one box per group (osc1, filter, master...). The envelopes share a box, and so do
+    laid out in one box per group (osc1, filter, master...) or effect, whose on/off switch is beside its name.
+    What does nothing as the patch is (patch::isIdle) is dimmed, and still turns. The envelopes share a box, and so do
     the LFOs, with a tab each, so more of them need no more room. A new schema row shows up here
     with no change to this code. Message thread. */
-class KnobPage : public juce::Component
+class KnobPage
+    : public juce::Component
+    , private juce::Timer
 {
 public:
-    explicit KnobPage (juce::AudioProcessorValueTreeState& state);
+    KnobPage (juce::AudioProcessorValueTreeState& state, engine::PatchBinding& binding);
     ~KnobPage() override;
 
     /** The height the page needs at this width: the groups flow left to right and wrap. */
@@ -31,6 +37,10 @@ public:
 
     /** Brings this group's tab to the front (env2, lfo1...); one without a tab always shows. */
     void showGroup (const juce::String& name);
+
+    /** Dims what does nothing in the patch as it is now; a timer calls it. */
+    void refresh();
+    bool isDimmed (std::string_view schemaId) const;
 
     int getNumControls() const noexcept { return static_cast<int> (controls.size()); }
 
@@ -51,7 +61,7 @@ private:
 
     struct Group
     {
-        juce::String name;  // the id's: osc1, lfo2
+        juce::String name;  // schema::sectionOf: osc1, lfo2, fx.delay
         juce::String title; // what people read
         size_t first = 0, count = 0;
         juce::String family;                   // "env", "lfo": groups in a row that share a box; else empty
@@ -60,11 +70,14 @@ private:
         juce::Rectangle<int> bounds;
     };
 
+    void timerCallback() override { refresh(); }
     void addTab (Group& group);
 
     /** Places every group at this width; returns the height used. With apply false, only measures. */
     int layout (int width, bool apply);
 
+    engine::PatchBinding& binding;
+    std::optional<patch::PatchState> shown; // the patch the dimming is for
     std::vector<Control> controls;
     std::vector<Group> groups;
 

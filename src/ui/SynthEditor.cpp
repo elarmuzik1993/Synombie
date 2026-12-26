@@ -9,7 +9,7 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int mainWidth = 948; // the knobs
+constexpr int mainWidth = 868; // the knobs: the LFOs and the drive fill it
 constexpr int margin = 16;
 constexpr int headerHeight = 56;
 constexpr int gap = 8;
@@ -29,7 +29,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
       chat (p.getChat()),
       historyButton (p.getChat()),
       libraryButton (p.getChat()),
-      knobs (p.getState()),
+      knobs (p.getState(), p.getPatchBinding()),
       modulation (p.getPatchBinding()),
       chatPanel (p.getChat()),
       mcpPanel (p)

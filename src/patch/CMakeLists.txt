@@ -5,6 +5,7 @@ add_library(synombie_patch STATIC
     CloseMatches.cpp
     Coerce.cpp
     Diff.cpp
+    Idle.cpp
     Patch.cpp
     PatchState.cpp
     Preset.cpp)
