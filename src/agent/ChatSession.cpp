@@ -80,7 +80,8 @@ ChatSession::ChatSession (IHttpClient& httpClient, IToolHost& toolHost, const IC
 }
 
 TurnResult ChatSession::run (const Connection& connection, const std::string& prompt,
-                             const std::atomic<bool>& cancelled, tools::SchemaLevel schemaLevel, const Budgets& budgets)
+                             const std::atomic<bool>& cancelled, tools::SchemaLevel schemaLevel, const Budgets& budgets,
+                             const std::string& background)
 {
     TurnResult result;
     result.note = prompt.empty() ? "Type a prompt first." : whyNotReady (connection);
@@ -98,7 +99,7 @@ TurnResult ChatSession::run (const Connection& connection, const std::string& pr
         messages.push_back ({ "user", turn.prompt });
         messages.push_back ({ "assistant", turn.reply });
     }
-    messages.push_back ({ "user", sentPrompt });
+    messages.push_back ({ "user", background + sentPrompt });
 
     host.beginTurn (firstCharacters (prompt, labelCharacters));
 

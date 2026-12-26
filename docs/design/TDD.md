@@ -253,7 +253,7 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.
 
-**Taste log (SND-04):** one JSON line per signal in Logs/taste-YYYY-MM-DD.jsonl, written as it happens: turn\_id (the turn log has the prompt, model and diff), time, signal and detail.
+**Taste log (SND-04):** one JSON line per signal in Logs/taste-YYYY-MM-DD.jsonl, written as it happens: turn\_id (the turn log has the prompt, model and diff), time, signal, detail and liked (whether they like the sound once everything so far is counted: true, false or null).
 
 | Signal | When | Says | Detail |
 | --- | --- | --- | --- |
@@ -263,4 +263,6 @@ The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing 
 | tweaked | The sound is left or saved with knobs or routes the user changed since. Not once an agent has edited it: who changed what is not known then | | From the model's values to the user's |
 | liked, disliked, unrated | Like or Dislike in the chat panel; pressed again, taken back | outranks all of the above | The user's note |
 
-The last thing the user did counts, and a rating counts most. History entries hold the same, and a saved preset has it in the taste field of its info.json (liked, decision, rating, note, tweaks), brought up to date by later ratings and undos. Saving a sound the user has tweaked saves it as they heard it; the tweaks field says what they changed, and later tweaks are not added.
+The last thing the user did counts, and a rating counts most. History entries hold the same, and a saved preset has it in the taste field of its info.json (liked, at, decision, rating, note, tweaks), brought up to date by later ratings and undos. Saving a sound the user has tweaked saves it as they heard it; the tweaks field says what they changed, and later tweaks are not added.
+
+**Taste memory (SND-05):** the files above are the memory; no copy is kept. For each message, on the chat's thread, `storage::TasteMemory` reads the liked presets (from info.json) and the disliked turns (the last 30 taste logs, joined to the turn logs), and `agent::tasteFor` picks up to 3 of each that share a kind of sound (weight 3) or a telling word (weight 1) with the message, closest first, then newest. Nothing alike, nothing sent. A liked preset goes with its name, prompt, values and routes, note and tweaks; a disliked sound with its prompt, diff, note and tweaks. At most 4000 bytes (NFR-05), keys masked, for that message only: it is not repeated in the chat's history. The chat shows the names under the message. "Forget my taste" writes the time to Logs/forgotten.json, and everything judged before it is left out; presets and logs stay.

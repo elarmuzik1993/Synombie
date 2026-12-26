@@ -60,6 +60,7 @@ public:
         // Taste (SND-04).
         Rating rating = Rating::none;
         juce::String note;                        // why; only with a rating
+        juce::Time judged;                        // when they last did or said something about it
         std::optional<bool> liked;                // by what the user did last; nothing when they did not say
         std::optional<patch::PatchState> tweaked; // the sound as they left it, if they changed it by hand
         std::vector<patch::Change> tweaks;        // from the model's sound to theirs

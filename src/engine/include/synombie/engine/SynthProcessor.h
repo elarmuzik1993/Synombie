@@ -36,6 +36,13 @@ inline std::shared_ptr<agent::ITurnLog> userTurnLog()
     return std::make_shared<storage::TurnLog> (storage::TurnLog::defaultFolder(), storage::IoWorker::shared());
 }
 
+/** What the user's own library and logs say of their taste (SND-05). */
+inline std::shared_ptr<const storage::TasteMemory> userTaste()
+{
+    return std::make_shared<const storage::TasteMemory> (storage::PresetLibrary::defaultFolder(),
+                                                         storage::TurnLog::defaultFolder());
+}
+
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
@@ -44,11 +51,12 @@ inline std::shared_ptr<agent::ITurnLog> userTurnLog()
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
-    /** The plugin passes sharedUserSettings() and userTurnLog(); without them the user's own files are
+    /** The plugin passes sharedUserSettings(), userTurnLog() and userTaste(); without them the user's own files are
         never touched. */
     explicit SynthProcessor (
         std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
-        std::shared_ptr<agent::ITurnLog> turnLog = nullptr);
+        std::shared_ptr<agent::ITurnLog> turnLog = nullptr,
+        std::shared_ptr<const storage::TasteMemory> taste = nullptr);
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;

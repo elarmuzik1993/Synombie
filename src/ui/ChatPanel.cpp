@@ -49,7 +49,7 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     };
     likeButton.setTooltip ("You like this sound. Click again to take it back.");
     dislikeButton.setTooltip ("You do not like this sound. Click again to take it back.");
-    noteButton.setTooltip ("Say why, for when SYNOMBIE learns your taste");
+    noteButton.setTooltip ("Say why. The AI is told when you ask for a sound like it");
     likeButton.onClick = [this] { rate (engine::History::Rating::up); };
     dislikeButton.onClick = [this] { rate (engine::History::Rating::down); };
     noteButton.onClick = [this] { askForNote(); };
@@ -201,6 +201,10 @@ juce::String ChatPanel::transcriptText() const
         if (! lines.isEmpty())
             lines.add ({});
         lines.add ("You: " + turn.prompt);
+        if (! turn.reply.liked.isEmpty())
+            lines.add ("[Told the AI you like: " + turn.reply.liked.joinIntoString ("; ") + "]");
+        if (! turn.reply.disliked.isEmpty())
+            lines.add ("[Told the AI you disliked: " + turn.reply.disliked.joinIntoString ("; ") + "]");
         if (turn.reply.text.isNotEmpty())
             lines.add (turn.reply.text);
         if (turn.reply.note.isNotEmpty())

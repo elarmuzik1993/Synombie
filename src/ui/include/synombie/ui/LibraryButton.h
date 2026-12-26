@@ -22,7 +22,8 @@ public:
     explicit LibraryButton (engine::ChatWorker& worker);
     ~LibraryButton() override;
 
-    /** What a click opens, once the folder is read: Undo while there is something to undo, then these. */
+    /** What a click opens, once the folder is read: Undo while there is something to undo, then these, then a way
+        to clear what was learnt of the user's taste (SND-05). */
     juce::PopupMenu menu (const std::vector<storage::PresetLibrary::Entry>& presets);
 
     void refresh() { setEnabled (! chat.isBusy()); }
@@ -32,6 +33,7 @@ public:
 private:
     void timerCallback() override { refresh(); }
     void open();
+    void askToForget();
     void load (const storage::PresetLibrary::Entry& preset);
 
     engine::ChatWorker& chat;

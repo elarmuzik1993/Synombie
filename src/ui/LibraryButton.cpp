@@ -73,7 +73,43 @@ juce::PopupMenu LibraryButton::menu (const std::vector<storage::PresetLibrary::E
                             if (self != nullptr)
                                 self->load (preset);
                         });
+    if (chat.usesTaste())
+    {
+        result.addSeparator();
+        result.addItem ("Forget my taste...",
+                        [self]
+                        {
+                            if (self != nullptr)
+                                self->askToForget();
+                        });
+    }
     return result;
+}
+
+void LibraryButton::askToForget()
+{
+    const auto options =
+        juce::MessageBoxOptions()
+            .withTitle ("Forget my taste?")
+            .withMessage ("The AI will no longer be told of sounds you have liked or disliked until "
+                          "now. Your presets and logs stay on your disk.")
+            .withButton ("Forget", 1)
+            .withButton (juce::MessageBoxButtonOptions ("Cancel", 0).setRole (juce::MessageBoxButtonRole::cancel))
+            .withAssociatedComponent (this);
+    juce::AlertWindow::showAsync (
+        options,
+        [self = juce::Component::SafePointer<LibraryButton> (this)] (int button)
+        {
+            if (self == nullptr || button != 1)
+                return;
+            self->chat.forgetTaste (
+                [self] (bool forgotten)
+                {
+                    if (self != nullptr && self->onMessage)
+                        self->onMessage (forgotten ? "Forgotten. SYNOMBIE learns your taste afresh from now on."
+                                                   : "Not forgotten: the library folder cannot be written.");
+                });
+        });
 }
 
 void LibraryButton::load (const storage::PresetLibrary::Entry& preset)

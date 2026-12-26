@@ -312,6 +312,43 @@ TEST_CASE ("the Library button lists the saved presets, or says there are none (
     CHECK (told.startsWith ("Not loaded."));
 }
 
+TEST_CASE ("the chat says which sounds the AI was told of, and the Library button offers to forget them (SND-05)",
+           "[ui][chat][taste]")
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("synombie-taste-" + juce::Uuid().toString());
+    const storage::PresetLibrary library (folder);
+    patch::Patch liked;
+    auto state = liked.state();
+    state.meta = { { "name", "Good bass" } };
+    const auto now = juce::Time::getCurrentTime().toISO8601 (true).toStdString();
+    REQUIRE (library.save (state, { { "taste", { { "liked", true }, { "at", now } } } }).error.empty());
+
+    engine::SynthProcessor processor;
+    engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
+                             library, std::make_shared<storage::UserSettings>(), nullptr,
+                             std::make_shared<storage::IoWorker>(),
+                             std::make_shared<const storage::TasteMemory> (folder, folder.getChildFile ("Logs")));
+    REQUIRE (chat.send ("ollama", "http://localhost:11434/v1", "test-model", "a bass", {}));
+    const auto until = std::chrono::steady_clock::now() + 20s;
+    while (chat.isBusy() && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    REQUIRE_FALSE (chat.isBusy());
+
+    ui::ChatPanel panel (chat);
+    panel.refresh();
+    CHECK_THAT (child<juce::TextEditor> (panel, "transcript").getText().toStdString(),
+                ContainsSubstring ("[Told the AI you like: Good bass]") && ! ContainsSubstring ("disliked"));
+
+    ui::LibraryButton button (chat);
+    juce::String last;
+    const auto menu = button.menu ({});
+    for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+        last = i.getItem().text;
+    CHECK (last == "Forget my taste...");
+    folder.deleteRecursively();
+}
+
 TEST_CASE ("an empty message is not sent, and a failure is told in the conversation", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse { 0, {} }));

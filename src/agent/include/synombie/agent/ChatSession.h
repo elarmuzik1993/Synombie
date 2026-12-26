@@ -73,9 +73,12 @@ public:
         failed: then the patch is put back (CHT-05).
 
         `cancelled` may be set from any thread, one flag per turn; IHttpClient::cancel() after it
-        ends a request in progress. The turn then stops before its next request or tool. */
+        ends a request in progress. The turn then stops before its next request or tool.
+
+        `background` goes before the prompt, for this turn only: it is not remembered (SND-05). */
     TurnResult run (const Connection& connection, const std::string& prompt, const std::atomic<bool>& cancelled,
-                    tools::SchemaLevel schemaLevel = tools::SchemaLevel::full, const Budgets& budgets = {});
+                    tools::SchemaLevel schemaLevel = tools::SchemaLevel::full, const Budgets& budgets = {},
+                    const std::string& background = {});
 
     /** What the user did with the last turn's changes. The model is told with the next prompt. */
     void decided (bool accepted);

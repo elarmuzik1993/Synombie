@@ -101,6 +101,8 @@ result here as a dated line.
   - [x] Library presets in the editor (LIB-04): `ui::LibraryButton` in the header lists and loads them
   - [x] Taste signals (SND-04): what the user does with a sound (`agent::TasteSignal`), and Like, Dislike and a
         note in the chat panel, kept in History, in the `taste` log and in saved presets
+  - [x] Taste (SND-05): `agent::tasteFor` sends the closest liked presets and disliked sounds with a prompt; the
+        chat names them, and Forget my taste in the Library menu starts afresh. Not yet tried with a real model
   - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
         `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;

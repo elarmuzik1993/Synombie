@@ -66,7 +66,7 @@ In M2:
 - [x] Turn log (EVL-01)
 - [ ] Listen-and-fix rounds in the agent loop; make\_variations in the chat (SND-01, SND-03)
 - [x] Taste signals: kept, undone, rejected, tweaked, saved, reloaded, and thumbs with notes, saved with History and the library (SND-04)
-- [ ] Favourite close presets sent as examples, shown to the user, clearable (SND-05)
+- [x] Favourite close presets sent as examples, shown to the user, clearable (SND-05)
 
 ### M3 · MCP for agents (1 to 2 weeks)
 

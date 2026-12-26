@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 namespace synombie::agent
@@ -26,6 +27,7 @@ struct TasteSignal
     std::string time; // ISO 8601, local time with its offset
     Kind kind = Kind::kept;
     std::string detail;
+    std::optional<bool> liked; // whether they like the sound, all signals so far taken together
 };
 
 /** The signal as one line of JSON, without the line's end. Whatever looks like a key is masked (NFR-06). */

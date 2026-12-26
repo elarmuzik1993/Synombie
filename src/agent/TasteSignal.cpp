@@ -45,7 +45,8 @@ std::string toJsonLine (const TasteSignal& signal)
     const json line { { "turn_id", signal.turnId },
                       { "time", signal.time },
                       { "signal", toString (signal.kind) },
-                      { "detail", maskKeys (signal.detail) } };
+                      { "detail", maskKeys (signal.detail) },
+                      { "liked", signal.liked ? json (*signal.liked) : json() } };
     return line.dump (-1, ' ', false, json::error_handler_t::replace);
 }
 

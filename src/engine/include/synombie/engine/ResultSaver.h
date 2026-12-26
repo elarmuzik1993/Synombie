@@ -18,7 +18,7 @@ struct SavedResult
 };
 
 /** What the user made of a result (SND-04), as the `taste` field of a saved preset's info.json: liked (true,
-    false or null), decision, rating (up, down or null), note and tweaks. */
+    false or null), at (when that was last touched), decision, rating (up, down or null), note and tweaks. */
 nlohmann::json tasteOf (const History::Entry& entry);
 
 /** Saves a History entry to the library (LIB-03): named after its prompt, with a number when that name is

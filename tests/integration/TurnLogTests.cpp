@@ -6,6 +6,7 @@
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/storage/TasteMemory.h"
 #include "synombie/storage/TurnLog.h"
 
 #include <juce_events/juce_events.h>
@@ -315,7 +316,10 @@ TEST_CASE ("rate, tweak, save: the preset holds it all, and what comes later (SN
         std::promise<void> written; // everything given to the worker before this is on the disk
         worker->post ([&written] { written.set_value(); });
         written.get_future().wait();
-        return Json::parse (saved->folder.getChildFile ("info.json").loadFileAsString().toStdString())["taste"];
+        auto kept = Json::parse (saved->folder.getChildFile ("info.json").loadFileAsString().toStdString())["taste"];
+        CHECK (juce::Time::fromISO8601 (juce::String (kept["at"].get<std::string>())).toMilliseconds() > 0);
+        kept.erase ("at");
+        return kept;
     };
     CHECK (taste()
            == Json { { "liked", true },
@@ -335,6 +339,98 @@ TEST_CASE ("rate, tweak, save: the preset holds it all, and what comes later (SN
         for (const auto& line : juce::StringArray::fromLines (file.loadFileAsString().trim()))
             kinds.insert (Json::parse (line.toStdString())["signal"].get<std::string>());
     CHECK (kinds == std::set<std::string> { "kept", "liked", "tweaked", "saved", "disliked" });
+}
+
+TEST_CASE ("a request goes with the closest liked and disliked sounds, until they are forgotten (SND-05)",
+           "[engine][chat][taste][storage]")
+{
+    const TemporaryFolder temp;
+    const auto folder = temp.parent.getChildFile ("Library");
+    const storage::PresetLibrary library (folder);
+    const auto put = [&library] (const std::string& name, const Json& liked, double cutoff)
+    {
+        patch::Patch p;
+        REQUIRE (p.setParams (std::vector<patch::ParamEdit> { { "filter.cutoff_hz", cutoff } }).ok());
+        auto state = p.state();
+        state.meta = { { "name", name }, { "tags", { "bass" } } };
+        const auto at = (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (5)).toISO8601 (true).toStdString();
+        REQUIRE (library.save (state, { { "prompt", "a bass" }, { "taste", { { "liked", liked }, { "at", at } } } })
+                     .error.empty());
+    };
+    put ("Good bass", true, 777);
+    put ("Bad bass", false, 555);
+    put ("Unjudged bass", nullptr, 333);
+
+    engine::SynthProcessor processor;
+    const auto worker = std::make_shared<storage::IoWorker>();
+    auto model = std::make_unique<test::ScriptedModel> (closesTheFilter);
+    const auto* sent = model.get();
+    engine::ChatWorker chat (processor.getPatchBinding(), std::move (model), library,
+                             std::make_shared<storage::UserSettings>(),
+                             std::make_shared<storage::TurnLog> (temp.logs, worker), worker,
+                             std::make_shared<const storage::TasteMemory> (folder, temp.logs));
+    const auto ask = [&] (const juce::String& prompt) -> const engine::ChatWorker::Reply&
+    {
+        std::promise<void> written; // what was logged before is on the disk
+        worker->post ([&written] { written.set_value(); });
+        written.get_future().wait();
+        REQUIRE (chat.send ("ollama", "http://localhost:11434/v1", "test-model", prompt, {}));
+        const auto until = std::chrono::steady_clock::now() + 20s;
+        while (chat.isBusy() && std::chrono::steady_clock::now() < until)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        REQUIRE_FALSE (chat.isBusy());
+        return chat.turns().back().reply;
+    };
+
+    const auto first = ask ("a thick bass");
+    CHECK (first.liked == juce::StringArray { "Good bass" });
+    CHECK (first.disliked.isEmpty());
+    auto request = sent->requests.back().dump();
+    CHECK_THAT (request, ContainsSubstring ("777"));
+    CHECK_THAT (request, ! ContainsSubstring ("555") && ! ContainsSubstring ("333"));
+
+    chat.rate (chat.getHistory().entries().back().id, engine::History::Rating::down, "far too thin");
+    chat.reject();
+    const auto second = ask ("another bass");
+    CHECK (second.disliked == juce::StringArray { "a thick bass" });
+    CHECK_THAT (sent->requests.back().dump(), ContainsSubstring ("far too thin"));
+
+    CHECK (ask ("a glass bell").liked.isEmpty());
+    CHECK_THAT (sent->requests.back().dump(), ! ContainsSubstring ("777")); // nor from the earlier turns
+
+    std::optional<bool> forgotten;
+    chat.forgetTaste ([&forgotten] (bool ok) { forgotten = ok; });
+    const auto until = std::chrono::steady_clock::now() + 20s;
+    while (! forgotten && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    CHECK (forgotten == true);
+    const auto after = ask ("a bass again");
+    CHECK (after.liked.isEmpty());
+    CHECK (after.disliked.isEmpty());
+    CHECK (library.list().size() == 3); // the files stay
+}
+
+TEST_CASE ("a taste memory reads what it can and ignores the rest", "[storage][taste]")
+{
+    const TemporaryFolder temp;
+    const storage::TasteMemory memory (temp.parent.getChildFile ("Library"), temp.logs);
+    CHECK (memory.sounds().empty());
+    CHECK_FALSE (temp.parent.exists()); // looking makes nothing
+
+    REQUIRE (temp.logs.createDirectory().wasOk());
+    temp.logs.getChildFile ("turns-2026-01-01.jsonl")
+        .replaceWithText ("{\"turn_id\":\"a\",\"prompt\":\"one\"}\nbroken\n[]\n{\"turn_id\":7}\n"
+                          "{\"turn_id\":\"b\",\"prompt\":\"two\"}\n");
+    temp.logs.getChildFile ("taste-2026-01-01.jsonl")
+        .replaceWithText (
+            "{\"turn_id\":\"a\",\"signal\":\"rejected\",\"liked\":false,\"time\":\"2026-01-01T10:00:00.000Z\"}\n{oops\n"
+            "{\"turn_id\":\"b\",\"signal\":\"rejected\",\"liked\":false,\"time\":\"2026-01-01T10:01:00.000Z\"}\n"
+            "{\"turn_id\":\"b\",\"signal\":\"reloaded\",\"liked\":true,\"time\":\"2026-01-01T10:02:00.000Z\"}\n"
+            "{\"turn_id\":\"gone\",\"signal\":\"rejected\",\"liked\":false,\"time\":\"2026-01-01T10:03:00.000Z\"}\n");
+    const auto sounds = memory.sounds();
+    REQUIRE (sounds.size() == 1); // b was liked in the end
+    CHECK (sounds[0].prompt == "one");
+    CHECK_FALSE (sounds[0].liked);
 }
 
 TEST_CASE ("turns of one chat share a session, and each has its own id", "[engine][chat][log]")

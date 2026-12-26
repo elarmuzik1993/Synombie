@@ -82,6 +82,7 @@ json tasteOf (const History::Entry& entry)
         : entry.decision == Decision::undone                    ? "undone"
                                                                 : "undecided";
     return { { "liked", liked ? json (*liked) : json() },
+             { "at", entry.judged.toISO8601 (true).toStdString() },
              { "decision", decision },
              { "rating", entry.rating == Rating::none ? json() : json (entry.rating == Rating::up ? "up" : "down") },
              { "note", agent::maskKeys (entry.note.toStdString()) },

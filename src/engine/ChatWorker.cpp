@@ -34,13 +34,15 @@ agent::TurnOutcome outcomeWithoutChanges (agent::TurnEnd end)
 
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                         storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings,
-                        std::shared_ptr<agent::ITurnLog> turnLog, std::shared_ptr<storage::IoWorker> ioWorker)
+                        std::shared_ptr<agent::ITurnLog> turnLog, std::shared_ptr<storage::IoWorker> ioWorker,
+                        std::shared_ptr<const storage::TasteMemory> tasteMemory)
     : binding (patchBinding),
       http (std::move (client)),
       settings (std::move (userSettings)),
       log (std::move (turnLog)),
       disk (std::move (ioWorker)),
       library (presets),
+      taste (std::move (tasteMemory)),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
       session (*http, host, clock),
       instanceId (newId()),
@@ -96,6 +98,7 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
                                    {},
                                    agent::TurnOutcome::undecided };
     lastResult = {};
+    lastTaste = {};
     ++revision;
     busy = true;
     cancelled = false;
@@ -106,7 +109,9 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
         [this, to = std::move (connection), text = prompt.trim().toStdString(), onDone = std::move (done),
          token = alive]() mutable
         {
-            lastResult = session.run (to, text, cancelled);
+            if (taste != nullptr)
+                lastTaste = agent::tasteFor (text, taste->sounds());
+            lastResult = session.run (to, text, cancelled, tools::SchemaLevel::full, {}, lastTaste.text);
             to.apiKey.assign (to.apiKey.size(), '\0'); // cleared once the turn is done
 
             juce::MessageManager::callAsync (
@@ -127,8 +132,16 @@ ChatWorker::Reply ChatWorker::finish()
     busy = false;
     binding.pullFromHost(); // a knob the user moved a moment ago is not the turn's
     const auto result = std::exchange (lastResult, {});
-    Reply reply { result.end == agent::TurnEnd::done, toString (result.text), toString (result.note),
-                  binding.patch().pending() };
+    Reply reply { result.end == agent::TurnEnd::done,
+                  toString (result.text),
+                  toString (result.note),
+                  binding.patch().pending(),
+                  {},
+                  {} };
+    for (const auto& name : lastTaste.liked)
+        reply.liked.add (toString (name));
+    for (const auto& prompt : lastTaste.disliked)
+        reply.disliked.add (toString (prompt));
     if (reply.changes.empty()) // nothing to decide: close the transaction, which leaves no undo step
         binding.edit ([] (patch::Patch& p) { return p.commit(); });
     transcript.back().reply = reply;
@@ -297,6 +310,23 @@ bool ChatWorker::replacePatch (const std::string& label, const std::string& soun
     return changed;
 }
 
+void ChatWorker::forgetTaste (std::function<void (bool)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (taste == nullptr)
+        return;
+    disk->post (
+        [token = alive, memory = taste, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [token, forgotten = memory->forget(), onDone]
+                {
+                    if (token->load() && onDone)
+                        onDone (forgotten);
+                });
+        });
+}
+
 void ChatWorker::listPresets (std::function<void (const Presets&)> done)
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -354,6 +384,7 @@ bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedRe
     // The job has copies only: this chat may be gone before it runs.
     auto copy = *entry;
     copy.liked = true; // saving it says so
+    copy.judged = juce::Time::getCurrentTime();
     entry->saving = Saving::now;
     disk->post (
         [this, id, token = alive, to = library, result = std::move (copy), onDone = std::move (done)]
@@ -417,17 +448,19 @@ void ChatWorker::noteTaste (History::Entry& entry, agent::TasteSignal::Kind kind
     else if (kind == Kind::rejected || kind == Kind::undone)
         entry.liked = false;
 
+    entry.judged = juce::Time::getCurrentTime();
+
     if (log != nullptr)
         log->noteTaste (
-            { entry.turnId, juce::Time::getCurrentTime().toISO8601 (true).toStdString(), kind, detail.toStdString() });
+            { entry.turnId, entry.judged.toISO8601 (true).toStdString(), kind, detail.toStdString(), entry.isLiked() });
     updateSaved (entry);
 }
 
 void ChatWorker::updateSaved (const History::Entry& entry)
 {
     if (entry.saving == History::Entry::Saving::done)
-        disk->post ([to = library, folder = entry.savedIn, taste = tasteOf (entry)]
-                    { to.updateInfo (folder, "taste", taste); });
+        disk->post ([to = library, folder = entry.savedIn, judged = tasteOf (entry)]
+                    { to.updateInfo (folder, "taste", judged); });
 }
 
 void ChatWorker::noteTweaks()

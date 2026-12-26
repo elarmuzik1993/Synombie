@@ -8,6 +8,7 @@
 #include "synombie/engine/ToolRunner.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/storage/IoWorker.h"
+#include "synombie/storage/TasteMemory.h"
 #include "synombie/storage/UserSettings.h"
 
 #include <juce_events/juce_events.h>
@@ -49,6 +50,7 @@ public:
         juce::String text;                  // the model's words, may be empty
         juce::String note;                  // one plain sentence, empty when ok (CHT-05)
         std::vector<patch::Change> changes; // for the diff card (PAT-04); empty: nothing to decide
+        juce::StringArray liked, disliked;  // sounds of the user's the model was told of (SND-05)
     };
 
     /** A message and what came of it, for the chat panel. */
@@ -81,7 +83,8 @@ public:
                 storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
                 std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
                 std::shared_ptr<agent::ITurnLog> turnLog = nullptr, // without one, no turn is logged
-                std::shared_ptr<storage::IoWorker> ioWorker = std::make_shared<storage::IoWorker>());
+                std::shared_ptr<storage::IoWorker> ioWorker = std::make_shared<storage::IoWorker>(),
+                std::shared_ptr<const storage::TasteMemory> tasteMemory = nullptr); // without one, none is used
     ~ChatWorker() override;
 
     /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
@@ -142,6 +145,13 @@ public:
     /** The user's thumb up or down for a result, with why if they say (SND-04); `none` takes it back. It
         reaches a preset saved from it too. Does nothing for an entry that is gone. */
     void rate (std::uint64_t id, History::Rating rating, const juce::String& note = {});
+
+    /** Whether prompts go with what is remembered of the user's taste (SND-05). */
+    bool usesTaste() const noexcept { return taste != nullptr; }
+
+    /** Starts learning the user's taste afresh; `done` hears later, on the message thread, whether it could be
+        written down. Presets and logs stay. Does nothing without a taste memory. */
+    void forgetTaste (std::function<void (bool)> done);
 
     /** Reads what the library holds (LIB-04) on the I/O worker; `done` runs later on the message thread, as
         saveResult()'s does. */
@@ -240,6 +250,7 @@ private:
     std::shared_ptr<agent::ITurnLog> log;
     const std::shared_ptr<storage::IoWorker> disk;
     const storage::PresetLibrary library;
+    const std::shared_ptr<const storage::TasteMemory> taste; // read on the turn's thread, written on the disk's
     ToolRunner runner;
     Host host { runner };
     Clock clock;
@@ -254,6 +265,7 @@ private:
     std::string sessionId;                     // the message thread's, as the next: new with each chat
     std::optional<agent::TurnRecord> unlogged; // the last turn, until it is decided (EVL-01)
     agent::TurnResult lastResult;              // the turn's thread writes it, then the message thread reads it
+    agent::TasteBrief lastTaste;               // likewise: what went with the prompt
     bool dropTurn = false;                     // the message thread's: the chat went off during this turn
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
     std::atomic<bool> cancelled { false };

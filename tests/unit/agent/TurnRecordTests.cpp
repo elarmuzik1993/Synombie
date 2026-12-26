@@ -67,11 +67,14 @@ TEST_CASE ("a turn is logged as one line with every field (EVL-01)", "[agent][lo
 TEST_CASE ("a taste signal is one line, with no key in it (SND-04, NFR-06)", "[agent][log]")
 {
     const auto text = agent::toJsonLine (agent::TasteSignal { "turn", "now", agent::TasteSignal::Kind::disliked,
-                                                              "too thin\nsk-Ab3dEf6hIj9lMn2pQr5tUv8x" });
+                                                              "too thin\nsk-Ab3dEf6hIj9lMn2pQr5tUv8x", false });
     CHECK (text.find ('\n') == std::string::npos);
-    CHECK (
-        Json::parse (text)
-        == Json { { "turn_id", "turn" }, { "time", "now" }, { "signal", "disliked" }, { "detail", "too thin\n***" } });
+    CHECK (Json::parse (text)
+           == Json { { "turn_id", "turn" },
+                     { "time", "now" },
+                     { "signal", "disliked" },
+                     { "detail", "too thin\n***" },
+                     { "liked", false } });
 }
 
 TEST_CASE ("no key reaches the log, wherever it was put (NFR-06)", "[agent][log]")
