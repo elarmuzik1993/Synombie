@@ -42,4 +42,4 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 - A route edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back.
   Knob moves record no undo step, and undoing an AI turn puts back later ones. Envelope times step per block.
 - `docs/design/` is exported from the working documents; they still need LIB-08, MCP-07, ENG-12 to 16,
-  SND-01 to 05, JUCE 9.0.7, the TDD's agent loop steps and preset keys, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
+  SND-01 to 05, `PLAN.md`'s ticks, the TDD's agent loop steps and preset keys, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
