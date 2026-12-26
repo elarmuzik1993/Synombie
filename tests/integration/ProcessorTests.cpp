@@ -12,6 +12,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <new>
 #include <vector>
 
 using synombie::engine::SynthProcessor;
@@ -420,6 +421,22 @@ TEST_CASE ("the allocation counter sees allocations", "[engine][realtime]")
         delete p;
         CHECK (allocations.count() == 1);
         CHECK (allocations.frees() == 1);
+    }
+
+    SECTION ("the nothrow forms, which std::stable_sort uses")
+    {
+        // Under AddressSanitizer this also fails if new and delete come from different allocators.
+        ScopedAllocationCounter allocations;
+        void* volatile one = ::operator new (64, std::nothrow);
+        ::operator delete (one);
+        void* volatile many = ::operator new[] (64, std::nothrow);
+        ::operator delete[] (many);
+        void* volatile aligned = ::operator new (64, std::align_val_t { 64 }, std::nothrow);
+        ::operator delete (aligned, std::align_val_t { 64 });
+        void* volatile alignedMany = ::operator new[] (64, std::align_val_t { 64 }, std::nothrow);
+        ::operator delete[] (alignedMany, std::align_val_t { 64 });
+        CHECK (allocations.count() == 4);
+        CHECK (allocations.frees() == 4);
     }
 
     SECTION ("a free on its own, as when the last shared_ptr to a structure goes away (R01, R08)")
