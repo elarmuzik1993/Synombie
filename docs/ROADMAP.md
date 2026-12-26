@@ -45,8 +45,7 @@ result here as a dated line.
         `dsp::WavetableOscillator`, `dsp::Adsr`, `dsp::VoicePool` (8 voices, steals with fades,
         20 ms glides, R13, R33) and `render::VoiceMapping`; the six built-in tables checked
         against the prototype (`tests/fixtures/render/`), built once per process (about 50 MB).
-        Still to come: unison fades (R15), the
-        table crossfade and hand-over for scripted tables (R21, R25)
+        Still to come: the crossfade and hand-over for scripted tables (R21, R25)
   - [x] Filter (ENG-02): lp12, lp24, hp12 and bp12 per voice, the prototype's biquad response
         from a state-variable filter; cutoff glides in octaves under 0.01 octave a sample
         (ENG-07), a mode change or on/off fades over 5 ms (R15)
@@ -113,7 +112,7 @@ result here as a dated line.
   - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the
         patch, one applied as one undo step; checked over every recipe: clean, and nearly all still
         meet the recipe's words. Each says whether it kept the style or turned experimental
-        (`ears::drift()`). The chat gets them in M2
+        (`ears::drift()`). The chat has both tools too
   - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
         the agent's own, newest first, and is refused once anything else has changed
   - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library

@@ -217,7 +217,7 @@ These are recorded now so the MVP design leaves room for them, but they are only
 
 **Constraints**
 
-- C++20 with JUCE 9.0.3, on the dsp-workspace template; the Python prototype is the reference for behaviour, not shipped code.
+- C++20 with JUCE 9 (pinned in cmake/Dependencies.cmake), on the dsp-workspace template; the Python prototype is the reference for behaviour, not shipped code.
 - Open source under AGPLv3 in the public Synombie repository. Own engine; GPLv3 code from Vital, Surge XT or Odin 2 may be reused where it helps, with credit (NFR-10).
 - JUCE used under AGPLv3, so no JUCE licence fee.
 - One experienced C++ audio developer; MVP estimate 9 to 14 weeks, not measured.

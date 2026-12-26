@@ -19,27 +19,27 @@ Five phases; each ends at a gate that must pass before the next starts. Requirem
 Gate: the plugin opens in every host, makes one real turn through OpenRouter and Ollama, and Claude Code turns a knob.
 
 - [ ] Set up build machines for macOS, Windows and Linux (PO-01 decided: all three)
-- [ ] Turn the Synombie template copy into the SYNOMBIE instrument: identity, Standalone, VST3 and AU targets (HST-01)
-- [ ] CI on macOS, Windows and Linux with pluginval (HST-01)
-- [ ] Knob page generated from the schema (SCH-06)
+- [x] Turn the Synombie template copy into the SYNOMBIE instrument: identity, Standalone, VST3 and AU targets (HST-01)
+- [x] CI on macOS, Windows and Linux with pluginval (HST-01)
+- [x] Knob page generated from the schema (SCH-06)
 - [ ] One background HTTP call each to OpenRouter and Ollama, reply shown in a text box (PRV-02, CHT-03)
-- [ ] MCP spike: pick the library and serve set\_params on 127.0.0.1 (MCP-01, PO-03)
-- [ ] Connect Claude Code and turn one knob (MCP-05)
+- [x] MCP spike: pick the library and serve set\_params on 127.0.0.1 (MCP-01, PO-03)
+- [x] Connect Claude Code and turn one knob (MCP-05)
 - [ ] First pass of the host matrix, including network and localhost access (HST-02)
 
 ### M1 · Engine port (3 to 4 weeks)
 
 Gate: reference test passes on 10 presets, real-time suite and sanitizers are clean, CPU within budget.
 
-- [ ] Port the schema and patch model: validation, batches, transactions, diff, undo (SCH-01 to SCH-05, PAT-01 to PAT-06)
-- [ ] Engine: oscillators with unison, filter, envelopes, LFOs, mod matrix, drive, delay (ENG-01 to ENG-06)
-- [ ] Log-domain smoothing on knob targets (ENG-07)
-- [ ] Pitch bend and sustain pedal (ENG-10, ENG-11), also in the Python prototype so ENG-08 covers them
-- [ ] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
-- [ ] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
-- [ ] Reference test against the Python prototype (ENG-08)
-- [ ] Plugin state saved and restored with the DAW project (HST-03)
-- [ ] Profile CPU on the Apple M1 reference Mac (NFR-03, PO-02)
+- [x] Port the schema and patch model: validation, batches, transactions, diff, undo (SCH-01 to SCH-05, PAT-01 to PAT-06)
+- [x] Engine: oscillators with unison, filter, envelopes, LFOs, mod matrix, drive, delay (ENG-01 to ENG-06)
+- [x] Log-domain smoothing on knob targets (ENG-07)
+- [x] Pitch bend and sustain pedal (ENG-10, ENG-11), also in the Python prototype so ENG-08 covers them
+- [x] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
+- [x] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
+- [x] Reference test against the Python prototype (ENG-08)
+- [x] Plugin state saved and restored with the DAW project (HST-03)
+- [x] Profile CPU on the Apple M1 reference Mac (NFR-03, PO-02)
 
 ### M2 · Built-in chat and ears (3 to 4 weeks)
 
@@ -47,19 +47,19 @@ Gate: all five chat presets pass the provider matrix; Accept, Reject and Undo wo
 
 Ahead of M2, over MCP ([design note](../plans/2026-12-21-surprising-sounds.md)):
 
-- [ ] Creative techniques in the guide, and one named move beyond the request per answer (SND-02)
-- [ ] Measurement targets for descriptive words in the guide, for agents to check against (SND-01)
-- [ ] make\_variations tool (SND-03)
+- [x] Creative techniques in the guide, and one named move beyond the request per answer (SND-02)
+- [x] Measurement targets for descriptive words in the guide, for agents to check against (SND-01)
+- [x] make\_variations tool (SND-03)
 
 In M2:
 
 - [x] Chat panel with provider picker, model name and editable base URL (CHT-01, PRV-02)
 - [ ] Both adapters with recorded fixtures; non-streaming tool steps; text tool-call fallback; basic schema level (PRV-01, PRV-03 to PRV-05)
-- [ ] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
-- [ ] Plain error messages for each failure (CHT-05)
+- [x] Agent loop with budgets, Cancel and session context (CHT-02, CHT-04)
+- [x] Plain error messages for each failure (CHT-05)
 - [x] Chat on/off toggle in the editor header, remembered in the user settings; off hides the panel and makes no provider calls (CHT-06)
 - [ ] Diff card with Accept, Reject and Undo (PAT-04, PAT-05)
-- [ ] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
+- [x] Port the ears, including the LFO-muted timing render, passing the ears accuracy cases (EAR-01 to EAR-04)
 - [ ] Keys in the OS keychain (NFR-06)
 - [ ] History of every result; load any entry (LIB-01, LIB-02)
 - [ ] Save to library with prompt, model, measurements, auto-tags and preview (LIB-03, LIB-04)
@@ -72,9 +72,9 @@ In M2:
 
 Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instances stay separate.
 
-- [ ] All the chat's tools over Streamable HTTP, with its instructions (MCP-01, MCP-02)
-- [ ] list\_presets and load\_preset beside save\_preset, in the chat and over MCP (LIB-08)
-- [ ] undo tool for an agent's own last edit (MCP-07)
+- [x] All the chat's tools over Streamable HTTP, with its instructions (MCP-01, MCP-02)
+- [x] list\_presets and load\_preset beside save\_preset, in the chat and over MCP (LIB-08)
+- [x] undo tool for an agent's own last edit (MCP-07)
 - [ ] Origin check, per-install token, off by default (MCP-06, NFR-07)
 - [ ] One endpoint per process with list\_instances (MCP-03, HST-04)
 - [ ] Connect panel with copy-ready lines and a self-test (MCP-05)
