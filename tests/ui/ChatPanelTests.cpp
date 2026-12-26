@@ -5,6 +5,7 @@
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
 #include "synombie/ui/HistoryButton.h"
+#include "synombie/ui/LibraryButton.h"
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_approx.hpp>
@@ -256,6 +257,36 @@ TEST_CASE ("the History button lists the results, newest first, and loads the on
     CHECK (f.cutoff() == Catch::Approx (8000.0));
 }
 
+TEST_CASE ("the Library button lists the saved presets, or says there are none (LIB-04)", "[ui][chat][storage]")
+{
+    engine::SynthProcessor p;
+    ui::LibraryButton button (p.getChat());
+    const auto items = [&button] (const engine::ChatWorker::Presets& presets)
+    {
+        std::vector<juce::PopupMenu::Item> found;
+        const auto menu = button.menu (presets);
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            found.push_back (i.getItem());
+        return found;
+    };
+    const auto none = items ({});
+    REQUIRE (none.size() == 1);
+    CHECK_FALSE (none[0].isEnabled);
+
+    const auto some = items ({ { "Dark reese", { "bass", "dark" }, {} }, { "Pad", {}, {} } });
+    REQUIRE (some.size() == 2);
+    CHECK (some[0].text == "Dark reese  (bass, dark)");
+    CHECK (some[1].text == "Pad");
+
+    juce::String told;
+    button.onMessage = [&told] (const juce::String& message) { told = message; };
+    some[1].action(); // its folder does not exist
+    const auto until = std::chrono::steady_clock::now() + 20s;
+    while (told.isEmpty() && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    CHECK (told.startsWith ("Not loaded."));
+}
+
 TEST_CASE ("an empty message is not sent, and a failure is told in the conversation", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse { 0, {} }));
@@ -294,7 +325,8 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     CHECK_FALSE (p.getChat().isOn());
     CHECK_FALSE (editor.getChatPanel().isVisible());
     CHECK (editor.getHeight() < full);
-    CHECK (child<juce::Component> (editor, "history").isVisible()); // History works with the chat off
+    CHECK (child<juce::Component> (editor, "history").isVisible()); // both work with the chat off
+    CHECK (child<juce::Component> (editor, "library").isVisible());
     CHECK (editor.getKnobPage().getBounds() == knobs);
     CHECK (editor.getMcpPanel().getBottom() <= editor.getHeight());
 

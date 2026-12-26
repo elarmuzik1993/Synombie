@@ -24,6 +24,13 @@
 namespace synombie::engine
 {
 
+/** What loading a preset from the library came to. */
+struct LoadedFromLibrary
+{
+    std::string error; // one plain sentence; when set, the patch is unchanged
+    std::vector<std::string> warnings;
+};
+
 /** One instance's chat (CHT-02 to CHT-05): runs each turn on a thread of its own, its tools on this
     instance, and hands the reply to the message thread. Never blocks the message or audio thread.
 
@@ -128,6 +135,15 @@ public:
         runs. False for an entry that is gone, saved already or on its way. */
     bool saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done);
 
+    /** Reads what the library holds (LIB-04) on the I/O worker; `done` runs later on the message thread, as
+        saveResult()'s does. */
+    using Presets = std::vector<storage::PresetLibrary::Entry>;
+    void listPresets (std::function<void (const Presets&)> done);
+
+    /** Loads one of them (LIB-08): read on the I/O worker, then put in place as loadResult() does, with the
+        chat off too. Refused when a turn is running by then. */
+    void loadPreset (const storage::PresetLibrary::Entry& preset, std::function<void (const LoadedFromLibrary&)> done);
+
     /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
         them; getRevision() moves whenever they change. */
     const std::vector<Turn>& turns() const noexcept { return transcript; }
@@ -171,13 +187,16 @@ private:
     {
         std::uint64_t step = 0;
         std::optional<std::size_t> turn; // in the transcript; none for a load
-        std::string loadedPrompt;        // a load's: the prompt the sound was made for
+        std::string loaded;              // a load's: the sound, as ChatSession::loaded() takes it
         std::vector<patch::ModRoute> mods;
         decltype (patch::PatchState::wavetableScripts) scripts;
     };
 
     /** Remembers the undo step made since `before`, if there is one, so that undo() can take it back. */
-    bool rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loadedPrompt);
+    bool rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loaded);
+
+    /** Puts a whole sound in place as one undo step, what waits accepted first, and tells the model. */
+    void replacePatch (const std::string& label, const std::string& sound, const patch::PatchState& state);
 
     /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
     void logTurn (agent::TurnOutcome outcome);

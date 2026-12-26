@@ -231,8 +231,7 @@ void ChatWorker::decide (bool accepted)
     ++revision;
 }
 
-bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn,
-                               std::string loadedPrompt)
+bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loaded)
 {
     const auto made = binding.patch().newestStep();
     if (! made || made == before)
@@ -240,7 +239,7 @@ bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optiona
     if (ownSteps.size() >= patch::Patch::maxUndoSteps)
         ownSteps.erase (ownSteps.begin());
     const auto& state = binding.patch().state();
-    ownSteps.push_back ({ *made, turn, std::move (loadedPrompt), state.mods, state.wavetableScripts });
+    ownSteps.push_back ({ *made, turn, std::move (loaded), state.mods, state.wavetableScripts });
     return true;
 }
 
@@ -251,20 +250,63 @@ bool ChatWorker::loadResult (std::uint64_t id)
     if (isBusy() || entry == nullptr)
         return false;
 
-    accept();
     const auto prompt = entry->prompt.toStdString();
+    replacePatch ("Load: " + prompt, "the sound you had made for \"" + prompt + "\"", entry->patch);
+    return true;
+}
+
+void ChatWorker::replacePatch (const std::string& label, const std::string& sound, const patch::PatchState& state)
+{
+    accept();
     const auto before = binding.patch().newestStep();
     binding.edit (
         [&] (patch::Patch& p)
         {
-            p.begin ("Load: " + prompt);
-            p.replace (entry->patch);
+            p.begin (label);
+            p.replace (state);
             return p.commit();
         });
-    if (rememberStep (before, {}, prompt)) // nothing changed when it is what plays already
-        session.loaded (prompt);
+    if (rememberStep (before, {}, sound)) // nothing changed when it is what plays already
+        session.loaded (sound);
     ++revision;
-    return true;
+}
+
+void ChatWorker::listPresets (std::function<void (const Presets&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [token = alive, from = library, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [token, presets = from.list(), onDone]
+                {
+                    if (token->load())
+                        onDone (presets);
+                });
+        });
+}
+
+void ChatWorker::loadPreset (const storage::PresetLibrary::Entry& preset,
+                             std::function<void (const LoadedFromLibrary&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [this, token = alive, from = library, preset, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [this, token, name = preset.name, read = from.load (preset), onDone]
+                {
+                    if (! token->load())
+                        return;
+                    LoadedFromLibrary loaded { read.error, read.warnings };
+                    if (loaded.error.empty() && isBusy())
+                        loaded.error = "The chat is working: try again when it has answered.";
+                    if (loaded.error.empty())
+                        replacePatch ("Load " + name, "the preset \"" + name + "\" from their library", read.state);
+                    if (onDone)
+                        onDone (loaded);
+                });
+        });
 }
 
 bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done)
@@ -323,7 +365,7 @@ void ChatWorker::undo()
     }
     else
     {
-        session.loadUndone (last.loadedPrompt);
+        session.loadUndone (last.loaded);
     }
     ownSteps.pop_back();
     ++revision;

@@ -209,15 +209,14 @@ void ChatSession::undone (const std::string& changes)
     newsSince.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
 }
 
-void ChatSession::loaded (const std::string& prompt)
+void ChatSession::loaded (const std::string& sound)
 {
-    newsSince.push_back ("The user then loaded the sound you had made for \"" + prompt
-                         + "\", so the patch is as it was then.");
+    newsSince.push_back ("The user then loaded " + sound + ", which replaced the whole patch.");
 }
 
-void ChatSession::loadUndone (const std::string& prompt)
+void ChatSession::loadUndone (const std::string& sound)
 {
-    newsSince.push_back ("The user then took back loading the sound made for \"" + prompt + "\".");
+    newsSince.push_back ("The user then took back loading " + sound + ".");
 }
 
 std::string ChatSession::withNews (const std::string& prompt) const

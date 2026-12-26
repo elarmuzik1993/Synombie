@@ -98,6 +98,7 @@ result here as a dated line.
         `ui::HistoryButton` in the header loads any of them back, with the chat off too
   - [x] Save to library (LIB-03): any History entry, with its prompt, model, measurements, tags, parent preset
         and a 4 s preview, rendered and written on the I/O worker
+  - [x] Library presets in the editor (LIB-04): `ui::LibraryButton` in the header lists and loads them
   - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
         `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;

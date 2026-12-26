@@ -412,6 +412,55 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
                 CHECK (Json::parse (entry.folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
                        == "Darker");
     }
+    SECTION ("a preset is listed and loaded back as one undo step, with the chat off too (LIB-04, LIB-08)")
+    {
+        const auto wait = [] (const bool& done)
+        {
+            const auto until = std::chrono::steady_clock::now() + 20s;
+            while (! done && std::chrono::steady_clock::now() < until)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+            REQUIRE (done);
+        };
+        turn ("something else"); // accepts the first
+        chat->accept();
+        chat->setOn (false);
+        const auto before = binding.patch().state();
+
+        engine::ChatWorker::Presets listed;
+        bool done = false;
+        chat->listPresets (
+            [&] (const engine::ChatWorker::Presets& presets)
+            {
+                listed = presets;
+                done = true;
+            });
+        wait (done);
+        REQUIRE (listed.size() == 1);
+
+        std::string error;
+        const auto load = [&]
+        {
+            done = false;
+            chat->loadPreset (listed[0],
+                              [&] (const engine::LoadedFromLibrary& result)
+                              {
+                                  error = result.error;
+                                  done = true;
+                              });
+            wait (done);
+        };
+        load();
+        CHECK (error.empty());
+        CHECK (binding.patch().state() == loaded.state);
+        REQUIRE (chat->canUndo());
+        chat->undo();
+        CHECK (binding.patch().state() == before);
+
+        REQUIRE (listed[0].folder.getChildFile ("preset.json").deleteFile());
+        load();
+        CHECK_THAT (error, ContainsSubstring ("no longer in the library"));
+        CHECK (binding.patch().state() == before);
+    }
     SECTION ("closing the synth during a save finishes it")
     {
         const auto next = turn ("an unusually long description of a sound that goes on and on");

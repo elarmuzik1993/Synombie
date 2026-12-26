@@ -84,10 +84,10 @@ public:
         changed. The model is told with the next prompt. */
     void undone (const std::string& changes);
 
-    /** The user loaded the result of an earlier prompt, or took that load back. The model is told with
-        the next prompt. */
-    void loaded (const std::string& prompt);
-    void loadUndone (const std::string& prompt);
+    /** The user loaded a sound, or took that load back. `sound` names it within a sentence: `the preset
+        "Pad"`. The model is told with the next prompt. */
+    void loaded (const std::string& sound);
+    void loadUndone (const std::string& sound);
 
     /** Starts a new chat. */
     void clear()

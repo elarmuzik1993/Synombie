@@ -141,6 +141,14 @@ PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const 
     return { {}, "The preset could not be written to " + folder.getFullPathName().toStdString() };
 }
 
+patch::LoadedPreset PresetLibrary::load (const Entry& entry) const
+{
+    const auto file = entry.folder.getChildFile (presetFile);
+    if (! file.existsAsFile())
+        return refuse ("'" + entry.name + "' is no longer in the library.");
+    return patch::fromPresetJson (read (file));
+}
+
 patch::LoadedPreset PresetLibrary::load (std::string_view name) const
 {
     const auto entries = list();
@@ -152,7 +160,7 @@ patch::LoadedPreset PresetLibrary::load (std::string_view name) const
         found = std::find_if (entries.begin(), entries.end(),
                               [&] (const Entry& e) { return toJuce (e.name).equalsIgnoreCase (toJuce (name)); });
     if (found != entries.end())
-        return patch::fromPresetJson (read (found->folder.getChildFile (presetFile)));
+        return load (*found);
 
     const std::vector<std::string_view> names = [&]
     {

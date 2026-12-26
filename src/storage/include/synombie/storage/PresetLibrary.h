@@ -59,6 +59,9 @@ public:
         name is refused with the closest ones. */
     patch::LoadedPreset load (std::string_view name) const;
 
+    /** Reads this one of list(), also when two share a name. Refused when it is gone. */
+    patch::LoadedPreset load (const Entry& entry) const;
+
 private:
     juce::File root;
 };
