@@ -5,6 +5,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -57,11 +59,21 @@ public:
     /** Closes the transaction and restores the patch it began with. */
     void reject();
 
+    /** What the open transaction has changed so far; empty when none is open. It stays open. */
+    std::vector<Change> pending() const;
+
     bool inTransaction() const noexcept { return open.has_value(); }
 
     /** Steps back or forward one transaction; the step's label, or nothing when there is none. */
     std::optional<std::string> undo();
     std::optional<std::string> redo();
+
+    /** The number of the step undo() would take back, nothing when there is none. No two steps
+        share one, so whoever made a step can tell whether it is still the newest (MCP-07). */
+    std::optional<std::uint64_t> newestStep() const noexcept;
+
+    /** Steps kept; the oldest goes first (TDD "Patch model"). */
+    static constexpr std::size_t maxUndoSteps = 100;
 
     /** Sets values, all or none (PAT-02): one refused value refuses the batch, every reason in
         the error. Out-of-range numbers are clamped with a warning (PAT-01). */
@@ -76,6 +88,10 @@ public:
     /** Sets an oscillator's wavetable script and switches its wavetable to custom. */
     EditResult setWavetableScript (std::string_view osc, std::string script);
 
+    /** Puts a whole patch, a loaded preset, in place of this one: inside a transaction it is one
+        undo step like any other edit (LIB-08). */
+    void replace (PatchState state) { current = std::move (state); }
+
     /** Takes a value that moved outside the patch model (a knob, host automation), in
         ParamSpec's representation, snapped to the parameter. It records no undo step, and an
         open transaction keeps it on reject and leaves it out of its diff (PAT-06). Returns
@@ -84,7 +100,16 @@ public:
 
 private:
     PatchState current;
-    std::vector<std::pair<std::string, PatchState>> undoSteps, redoSteps;
+    struct Step
+    {
+        std::string label;
+        PatchState state; // the patch on the other side of the step
+        std::uint64_t number = 0;
+    };
+    void addUndoStep (std::string label, PatchState before);
+
+    std::vector<Step> undoSteps, redoSteps;
+    std::uint64_t stepsMade = 0;
     std::optional<std::pair<std::string, PatchState>> open;
 };
 

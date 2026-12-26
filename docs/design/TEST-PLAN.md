@@ -12,7 +12,7 @@ Engineering correctness is checked automatically on every commit; sound quality 
 | --- | --- | --- | --- |
 | Unit | Schema, patch model, tools, adapters, wavetable sandbox, analysis | verify.sh; CI on macOS, Windows and Linux | Every commit |
 | Reference match | C++ engine and analysis against the Python prototype | verify.sh; CI | Every commit from M1 |
-| Real-time | Handoff stress test, allocation tripwire, ThreadSanitizer, AddressSanitizer, UBSan | Stress test and tripwire in verify.sh; sanitizers in CI (Linux) or by hand (`asan`, `tsan` presets) | Every commit from M0 |
+| Real-time | Handoff stress test, allocation tripwire, ThreadSanitizer, AddressSanitizer, UBSan, RealtimeSanitizer | Stress test and tripwire in verify.sh; sanitizers in CI (Linux) or by hand (`asan`, `tsan`, `rtsan` presets) | Every commit from M0 |
 | Plugin validation | pluginval on VST3 and AU | verify.sh (VST3); CI (VST3 everywhere, AU and auval on macOS) | Every commit from M0 |
 | Performance | CPU per instance against NFR-03 | verify.sh (any machine, catches slowdowns); profile on the M1 Mac (binding) | Every commit; profile at M1 and M4 |
 | Host | Manual run through the host matrix | Boris's machines | End of M0, M2 and M3 |
@@ -30,21 +30,22 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | schema | SCH-01 to SCH-03, SCH-06 | Every id valid and unit-suffixed; LLM schema and knob page generated from the table |
 | presets | SCH-04, SCH-05, WT-03 | Round trip; sparse output; newer file with unknown keys loads with a warning |
 | patch | PAT-01 to PAT-06 | Unknown id with suggestions; clamp report; all-or-nothing batch; one undo per turn; Reject restores bytes; manual move survives Reject |
-| tools | MCP-01, MCP-02, PRV-04 | Same 7 tools in chat and MCP; same instructions text; basic-schema coercion |
+| tools | MCP-01, MCP-02, PRV-04 | Same tools in chat and MCP, which adds list\_instances and undo; same instructions text; basic-schema coercion |
 | adapters | PRV-01, PRV-03, PRV-05, CHT-05 | Recorded fixtures for both wire formats; stream off on tool steps; text tool call recovered; each HTTP error mapped |
 | agent | CHT-02, CHT-04, CHT-06, LIB-01 | Scripted model that loops stops at each budget; follow-up edits the current patch; every turn lands in History; chat off refuses prompts, and switching off mid-turn cancels it and restores the patch bytes |
-| mcp | MCP-03, MCP-04, MCP-06, NFR-07 | Two instances addressed separately; MCP edit undoable; port closed by default; no token, web Origin or non-local request refused |
-| engine | ENG-01 to ENG-07, ENG-10, ENG-11 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample; full bend within 1 cent, bend step under 0.01 semitone per sample; sustain hold, release and replay |
+| mcp | MCP-03, MCP-04, MCP-06, MCP-07, NFR-07 | Two instances addressed separately; MCP edit undoable; undo tool restores the patch bytes, and is refused after a later knob move; port closed by default; no token, web Origin or non-local request refused |
+| engine | ENG-01 to ENG-07, ENG-10, ENG-11, ENG-15, ENG-16 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample; full bend within 1 cent, bend step under 0.01 semitone per sample; sustain hold, release and replay |
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
 | ears | EAR-01 to EAR-03 | Cutoff, attack and LFO sweeps; 5 ms attack with filter LFO reads under 20 ms; under 1 s per call |
 | ears accuracy | EAR-01, golden-prompt targets | Each measure on synthetic signals with a known answer: linear attack within 5% of 90% of its length; release to −40 dB within 5%; pure-tone centroid within 3%; pitch within 1% from 41 Hz to 1.76 kHz; AM rate within 10%; width ratio within 1%. Python version in `reference/tests/test_ears_accuracy.py`, pitch from 41 Hz to 1.76 kHz at 44.1 and 48 kHz; the C++ port must pass the same cases |
+| sound design | SND-01 to SND-05 | Scripted model corrects a missed "darker" within 3 rounds and reports a target it cannot reach; guide techniques name only valid ids and routes; same seed gives the same variations, the live patch is unchanged until apply, apply is one undo step; rating, note and tweak diff saved with the preset; rejected or undone results recorded as disliked and saved or reloaded ones as liked, unrated; the 3 closest liked presets are sent as examples, none after clearing |
 | wavescript | WT-01, WT-02 | 6 valid scripts render normalised; 11 hostile scripts rejected |
-| realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Today: the prototype's `rt_handoff.cpp` as ctest `stress:`, until the engine's own handoff replaces it |
+| realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Two ctests: the engine's (`engine: stress:`) and the prototype's `rt_handoff.cpp` (`stress:`), kept for wavetable swaps until M4 |
 | performance | NFR-03 | Every voice sounding, 128 frames at 48 kHz, best of three 10 s renders under 10% of one core in optimised builds; reported, not enforced, under sanitizers. Today: `tests/audio/PerformanceTests.cpp` on the M0 sine voices; grows with the engine to 8 voices with 7-voice unison |
 | responsiveness | CHT-03 | A scripted provider that takes 5 s per reply runs a full turn while a timer on the message thread records its gaps: no gap over 50 ms, and no network call on the audio or message thread |
 | network | NFR-08 | Every HTTP request goes through one client; a test turn with each provider preset records the hosts contacted: only the configured base URL, nothing with MCP off, and no provider request with chat off (CHT-06). Checked again by a network capture in host check 4 |
 | platforms | NFR-09 | CI builds and tests on macOS, Windows and Linux. Not yet covered: Intel Macs (needs the universal build, with `lipo -archs` in CI) and Ubuntu 22.04 (its CMake 3.22 is older than the 3.25 the presets need, so the job must install CMake first) |
-| library | LIB-02 to LIB-04 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere |
+| library | LIB-02 to LIB-04, LIB-08 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere; list and load by name, one undo step, unknown name refused with close matches |
 | logging | EVL-01, NFR-06 | Every field present; no key patterns in presets, projects or logs |
 
 ## Host matrix
@@ -125,7 +126,7 @@ Boris scores every result by ear without knowing which model made it (EVL-03).
 1. Run each of the 20 prompts once per model, from the default patch, through the eval harness (EVL-02). Prompt 20 runs as a follow-up to that model's prompt 3.
 2. Repeat prompts 1, 3, 6, 11 and 14 a second time on each model, to see how much results vary between runs.
 3. The harness renders a 4 s preview of each result at MIDI 48 and a short phrase at MIDI 36 to 60, then shuffles them under random ids.
-4. Listen on the same monitors at the same level. Score each result with the rubric below and answer one extra question: would this have been faster than scrolling presets?
+4. Listen on the same monitors at the same level. Score each result with the rubric below and answer two extra questions: would this have been faster than scrolling presets? Is it better than I imagined (the aim of SND-01 to SND-05)?
 5. Lock the sheet, then unblind and join scores with the logs for cost and time (EVL-04).
 
 | Score | Meaning |
@@ -148,6 +149,8 @@ Go to the product phase only if all four hold. These are the recommended thresho
 | Quality, affordable model | One model you could pay for on users' behalf is kept on at least 14 of 20 | Blind listening sheet and cost report |
 | Speed | Median turn under 30 s on that affordable model | Turn logs |
 | Faster than scrolling | Yes on at least 12 of 20 | Extra question on the sheet |
+
+"Better than I imagined" is counted and reported beside these; whether it gets a threshold of its own is decided with the others (PO-05).
 
 **If no-go:** look at which prompts failed and why (wrong tool use, engine limits, poor targets), improve the system prompt, tools or engine, and run the evaluation again. Nothing built in the MVP is thrown away.
 

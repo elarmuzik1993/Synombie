@@ -81,7 +81,8 @@ TEST_CASE ("a built-in wavetable is ready to play", "[render][wavetable]")
 {
     const auto table = render::builtinWavetable ("saw");
     REQUIRE (table != nullptr);
-    CHECK (table->getNumFrames() == render::builtinFrameCount);
+    CHECK (table->getNumFrames() == 1); // every frame of a saw is the same
+    CHECK (render::builtinWavetable ("pwm")->getNumFrames() == render::builtinFrameCount);
     // The top copy of a saw is close to the saw itself, away from the jump.
     CHECK_THAT (static_cast<double> (table->sample (Wavetable::numCopies - 1, 0.0, 0.25)),
                 Catch::Matchers::WithinAbs (-0.5, 0.01));

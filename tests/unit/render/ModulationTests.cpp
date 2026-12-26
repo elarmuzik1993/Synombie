@@ -1,5 +1,6 @@
 // Route resolution and the modulation maths against the prototype's modded() / norm_array()
 // (reference/synthproto/engine.py).
+#include "synombie/dsp/Filter.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
@@ -32,6 +33,59 @@ TEST_CASE ("routes resolve to source and target indices", "[render]")
     unknown.mods.push_back ({ "lfo9", "fx.drive", 0.1 });
     unknown.mods.push_back ({ "lfo1", "no.such", 0.1 });
     CHECK (render::resolveRoutes (unknown).size() == 2);
+}
+
+TEST_CASE ("the voices' routes carry each amount in its target's units", "[render]")
+{
+    using dsp::ModSource;
+    using dsp::ModTarget;
+    patch::Patch p;
+    p.addModulation ("env2", "filter.cutoff_hz", 0.4);
+    p.addModulation ("lfo1", "osc1.wt_pos", 0.2);
+    p.addModulation ("lfo2", "osc2.level", -0.3);
+    p.addModulation ("velocity", "filter.resonance", 1.0);
+    p.addModulation ("modwheel", "osc1.level", 0.5);
+    p.addModulation ("lfo1", "osc2.wt_pos", -1.0);
+    p.addModulation ("lfo1", "fx.drive", 0.9);
+
+    const auto routes = render::voiceRoutes (p.state());
+    CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc1Position), WithinRel (0.2, 1e-12));
+    CHECK_THAT (routes.at (ModSource::lfo2, ModTarget::osc2Level), WithinRel (-0.3, 1e-12));
+    CHECK_THAT (routes.at (ModSource::velocity, ModTarget::resonance), WithinRel (1.0, 1e-12));
+    CHECK_THAT (routes.at (ModSource::modWheel, ModTarget::osc1Level), WithinRel (0.5, 1e-12));
+    CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc2Position), WithinRel (-1.0, 1e-12));
+    CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::drive), WithinRel (0.9, 1e-12));
+
+    // Octaves on the cutoff land where the prototype's norm_array() does.
+    const auto octaves = routes.at (ModSource::env2, ModTarget::cutoff);
+    const auto& cutoff = *schema::find ("filter.cutoff_hz");
+    CHECK_THAT (200.0 * std::exp2 (octaves), WithinRel (modulatedValue (cutoff, 200.0, 0.4), 1e-9));
+
+    int set = 0;
+    for (const auto& source : routes.amounts)
+        for (const auto amount : source)
+            set += std::abs (amount) > 0.0 ? 1 : 0;
+    CHECK (set == 7);
+}
+
+TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
+{
+    const auto sources = schema::modSources();
+    REQUIRE (sources.size() == dsp::numModSources);
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::env2)] == "env2");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo1)] == "lfo1");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo2)] == "lfo2");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::velocity)] == "velocity");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::modWheel)] == "modwheel");
+
+    // Every modulatable parameter is a target, and dsp clamps the cutoff where the knob ends.
+    std::size_t modulatable = 0;
+    for (const auto& spec : schema::parameters())
+        modulatable += spec.modulatable ? 1 : 0;
+    CHECK (modulatable == dsp::numModTargets);
+    const auto& cutoff = *schema::find ("filter.cutoff_hz");
+    CHECK_THAT (cutoff.minimum, WithinRel (dsp::minCutoffHz, 1e-12));
+    CHECK_THAT (cutoff.maximum, WithinRel (dsp::maxCutoffHz, 1e-12));
 }
 
 TEST_CASE ("modulation moves the knob position, log or linear", "[render]")

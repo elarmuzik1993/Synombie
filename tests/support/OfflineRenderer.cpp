@@ -2,6 +2,7 @@
 #include "support/AllocationTracker.h"
 
 #include <algorithm>
+#include <chrono>
 
 namespace synombie::test
 {
@@ -47,12 +48,16 @@ RenderResult renderOffline (juce::AudioProcessor& processor, const juce::AudioBu
             if (event.sample >= start && event.sample < start + size)
                 midi.addEvent (event.message, event.sample - start);
 
+        std::chrono::duration<double> blockTime {};
         {
             ScopedAllocationCounter allocations;
+            const auto began = std::chrono::steady_clock::now();
             processor.processBlock (block, midi);
+            blockTime = std::chrono::steady_clock::now() - began;
             result.allocationsInProcessBlock += allocations.count() + allocations.frees();
         }
 
+        result.blockSeconds.push_back (blockTime.count());
         midi.clear();
 
         for (int ch = 0; ch < numOut; ++ch)

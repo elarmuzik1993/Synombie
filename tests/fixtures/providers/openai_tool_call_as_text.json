@@ -1,0 +1,20 @@
+{
+  "id": "chatcmpl-fixture",
+  "object": "chat.completion",
+  "model": "fixture",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "I'll make it darker.\n```json\n{\"name\": \"set_params\", \"arguments\": {\"changes\": [{\"id\": \"filter.cutoff_hz\", \"value\": 900}]}}\n```"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 900,
+    "completion_tokens": 40,
+    "total_tokens": 940
+  }
+}

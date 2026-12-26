@@ -49,13 +49,21 @@
             "description": "Ubuntu 24.04 needs: sudo sysctl vm.mmap_rnd_bits=28",
             "inherits": "sanitizer-base",
             "cacheVariables": { "SYNOMBIE_SANITIZERS": "thread" }
+        },
+        {
+            "name": "rtsan",
+            "displayName": "RTSan (Clang 20+, optimised)",
+            "description": "AppleClang has none: put Homebrew's LLVM (or /usr/lib/llvm-20/bin) first on PATH",
+            "inherits": "sanitizer-base",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "SYNOMBIE_SANITIZERS": "realtime" }
         }
     ],
     "buildPresets": [
         { "name": "dev", "configurePreset": "dev" },
         { "name": "release", "configurePreset": "release" },
         { "name": "asan", "configurePreset": "asan" },
-        { "name": "tsan", "configurePreset": "tsan" }
+        { "name": "tsan", "configurePreset": "tsan" },
+        { "name": "rtsan", "configurePreset": "rtsan" }
     ],
     "testPresets": [
         {
@@ -80,6 +88,12 @@
             "inherits": "base",
             "configurePreset": "tsan",
             "environment": { "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1" }
+        },
+        {
+            "name": "rtsan",
+            "inherits": "base",
+            "configurePreset": "rtsan",
+            "environment": { "RTSAN_OPTIONS": "halt_on_error=1" }
         }
     ],
     "workflowPresets": [
@@ -113,6 +127,14 @@
                 { "type": "configure", "name": "tsan" },
                 { "type": "build", "name": "tsan" },
                 { "type": "test", "name": "tsan" }
+            ]
+        },
+        {
+            "name": "rtsan",
+            "steps": [
+                { "type": "configure", "name": "rtsan" },
+                { "type": "build", "name": "rtsan" },
+                { "type": "test", "name": "rtsan" }
             ]
         }
     ]

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +14,10 @@ struct HttpRequest
     std::vector<std::pair<std::string, std::string>> headers; // may hold an API key: never log them
     std::string body;
     int timeoutMs = 60000; // per request; the preset sets it (TDD: 60 s for hosted providers)
+
+    /** The caller's own cancel flag, if it has one: once set, the request is not sent. Set it before
+        cancel(), and no moment between two requests is missed. */
+    const std::atomic<bool>* cancelled = nullptr;
 };
 
 struct HttpResponse

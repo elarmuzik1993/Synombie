@@ -26,7 +26,6 @@
 #include <vector>
 
 // ------------------------------------------------ allocation tripwire
-static thread_local bool g_inAudio = false;
 static std::atomic<long> g_audioAllocs{0};
 #if defined(__SANITIZE_THREAD__)
 #define RT_TSAN 1
@@ -37,13 +36,20 @@ static std::atomic<long> g_audioAllocs{0};
 #endif
 #if RT_TSAN
 // TSan's runtime owns operator new: count through its allocator hook instead (sees malloc too).
+#include <pthread.h>
 #include <sanitizer/allocator_interface.h>
+// A pthread key, not a thread_local: on macOS a thread's first touch of one calls malloc, whose hook
+// this is, so it would recurse for ever.
+static const pthread_key_t g_inAudio = [] { pthread_key_t k{}; pthread_key_create(&k, nullptr); return k; }();
+static void setInAudio(bool on) { pthread_setspecific(g_inAudio, on ? &g_inAudio : nullptr); }
 static void onMalloc(const volatile void*, std::size_t) {
-    if (g_inAudio) g_audioAllocs.fetch_add(1, std::memory_order_relaxed);
+    if (pthread_getspecific(g_inAudio)) g_audioAllocs.fetch_add(1, std::memory_order_relaxed);
 }
 static void onFree(const volatile void*) {}
 static const int g_hooks = __sanitizer_install_malloc_and_free_hooks(onMalloc, onFree);
 #else
+static thread_local bool g_inAudio = false;
+static void setInAudio(bool on) { g_inAudio = on; }
 void* operator new(std::size_t n) {
     if (g_inAudio) g_audioAllocs.fetch_add(1, std::memory_order_relaxed);
     if (void* p = std::malloc(n ? n : 1)) return p;
@@ -104,7 +110,7 @@ struct AudioState {
 };
 
 static void audioCallback(AudioState& s, float* buf) {
-    g_inAudio = true;
+    setInAudio(true);
     Msg m;
     while (g_toAudio.pop(m)) {  // swap in new structures, send old ones back
         if (m.kind == 0) { auto* n = (ModMatrix*)m.ptr; if (n->seq <= s.lastMmSeq) ++s.orderErrors; s.lastMmSeq = n->seq;
@@ -153,7 +159,7 @@ static void audioCallback(AudioState& s, float* buf) {
         buf[i] = s.lp2 * s.level;
     }
     s.out = buf[kBlock - 1];
-    g_inAudio = false;
+    setInAudio(false);
 }
 
 int main(int argc, char** argv) {

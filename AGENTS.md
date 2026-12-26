@@ -25,19 +25,22 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 ## Layout
 | Path | What |
 |---|---|
-| `src/<module>/` | One module each, `synombie_<module>`; what each owns, which may use which, and the planned ones (schema, patch, render, ears, tools, providers, agent, net, storage, wavescript): `docs/ARCHITECTURE.md` |
+| `src/<module>/` | One module each, `synombie_<module>`; what each owns, which may use which, and the planned one (wavescript): `docs/ARCHITECTURE.md` |
 | `src/dsp/` | `synombie_dsp`: pure C++20 DSP, no JUCE, no allocation after `prepare()` |
+| `src/ears/` | `synombie_ears`: measurements of a rendered note (EAR-01), a port of `reference/synthproto/analysis.py` |
 | `src/schema/` | `synombie_schema`: the parameter table (SCH-01), a port of `reference/synthproto/schema.py`; host parameters, knob page and LLM schema are generated from it |
+| `src/tools/` | `synombie_tools`: the tools the chat and MCP share (pure): their schemas, instructions, sound guide, argument coercion and patch edits |
 | `src/providers/`, `src/agent/`, `src/net/` | provider presets and the Chat Completions adapter (pure); one prompt-to-reply call behind `IHttpClient` (pure); the JUCE HTTPS client and the local MCP server |
+| `src/storage/` | `synombie_storage`: everything on disk; today the preset library folder |
 | `src/engine/` | `synombie_engine`: one instance, headless: the `AudioProcessor`, parameters, state; the composition root |
 | `src/ui/` | `synombie_ui`: the editor, its knob page generated from the schema |
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
-| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `schema/`, `patch/`, `render/`, `providers/`, `agent/` |
+| `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `ears/`, `schema/`, `patch/`, `render/`, `tools/`, `providers/`, `agent/` |
 | `tests/integration/`, `tests/audio/`, `tests/ui/` | processor, offline-render regression and editor tests (`synombie_engine_tests`) |
 | `tests/fakes/` | fakes for contracts (`FakeHttpClient.h`); live provider calls are hidden tests: `synombie_engine_tests "[.live]"` |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |
-| `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`: the configure/build/test commands for local and CI |
+| `CMakePresets.json` | `dev`, `release`, `asan`, `tsan`, `rtsan`: the configure/build/test commands for local and CI |
 | `cmake/` | `PluginIdentity.cmake` (name, codes, bundle ID), `Dependencies.cmake` (every pin), sanitizers, warnings, vendored `CPM.cmake` |
 | `scripts/` | `verify.sh`, `check-boundaries.sh` (module table, never list), `check-cmake.sh` (target-based CMake), `test-checks.sh` (plants violations, expects both checks to refuse them), `hooks/pre-push`, `pluginval.sh` (pinned + checksummed), `format.sh`, `update-pins.sh`, `install-linux-deps.sh` |
 | `docs/` | `ARCHITECTURE.md` (modules, scaffolding, housekeeping), `design/` (RDD, TDD, audio thread rules, test plan, plan, runbook), `ROADMAP.md` (milestone progress), `NEW-PLUGIN.md` (template checklist) |
@@ -51,10 +54,10 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | Quick check (session start) | `bash scripts/verify.sh --quick` |
 | Pre-push check (once per clone; `.agents/bootstrap.sh` does it) | `git config core.hooksPath scripts/hooks` |
 | Linux build packages | `bash scripts/install-linux-deps.sh` |
-| Configure + build + test | `cmake --workflow --preset release` (or `dev`, `asan`, `tsan`), into `build/<preset>/` |
+| Configure + build + test | `cmake --workflow --preset release` (or `dev`, `asan`, `tsan`, `rtsan`), into `build/<preset>/` |
 | Step by step | `cmake --preset release` · `cmake --build --preset release` · `ctest --preset release` |
 | One test group | `ctest --preset release -R '^unit: '` |
-| Sanitizers (Clang, not Windows) | `cmake --workflow --preset asan` (ASan + UBSan) · `tsan` (Ubuntu 24.04 first: `sudo sysctl vm.mmap_rnd_bits=28`) |
+| Sanitizers (Clang, not Windows) | `cmake --workflow --preset asan` (ASan + UBSan) · `tsan` (Ubuntu 24.04 first: `sudo sysctl vm.mmap_rnd_bits=28`) · `rtsan` (Clang 20+ first on `PATH`: `/opt/homebrew/opt/llvm/bin`) |
 | Regenerate reference renders | `SYNOMBIE_UPDATE_FIXTURES=1 ctest --preset release -R regression`, then listen and commit |
 | Validate a plugin | `bash scripts/pluginval.sh "<path to .vst3 or .component>"` |
 | Format (clang-format 18) | `bash scripts/format.sh` (`--check` changes nothing) |
@@ -83,6 +86,10 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   their own, and neither builds: Dependabot (Actions pins) and the weekly Pins workflow, each
   opening a PR that needs a CI run by hand before merging. Run CI on `main` after merging a
   build or pin change: its compiler cache is what every branch starts from.
+- **Always install after a build**: on the user's own machines (never cloud or CI), once a
+  `release` build passes `verify.sh`, copy its VST3 over the installed one without asking (Windows:
+  `C:\Program Files\Common Files\VST3\`; macOS: `~/Library/Audio/Plug-Ins/VST3/`), check that the
+  files match and say which commit it is. If a DAW holds the file, say so; never close the DAW.
 - **Presets are the commands**: CI, `verify.sh` and these docs configure, build and test only
   through `CMakePresets.json` (Ninja everywhere; on Windows from an MSVC Developer prompt).
   Personal variations go in the git-ignored `CMakeUserPresets.json`.

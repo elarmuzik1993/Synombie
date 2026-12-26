@@ -325,3 +325,185 @@ TEST_CASE ("a voice gone non-finite is silenced (R36)", "[dsp][voices]")
     const auto out = render (voices, s, 256);
     CHECK (std::all_of (out.left.begin(), out.left.end(), [] (float v) { return std::isfinite (v); }));
 }
+
+namespace
+{
+/** The pitch of a sine, from its interpolated rising zero crossings. */
+double pitchOf (const std::vector<float>& x)
+{
+    double first = -1.0, last = 0.0;
+    int count = 0;
+    for (std::size_t i = 1; i < x.size(); ++i)
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            const auto at =
+                static_cast<double> (i) - static_cast<double> (x[i]) / static_cast<double> (x[i] - x[i - 1]);
+            if (first < 0.0)
+                first = at;
+            else
+                ++count;
+            last = at;
+        }
+    return count * sampleRate / (last - first);
+}
+} // namespace
+
+TEST_CASE ("a full bend lands within a cent of its range (ENG-10)", "[dsp][voices][bend]")
+{
+    for (const auto range : { 0.0, 2.0, 24.0 })
+        for (const auto bend : { -1.0, 0.5, 1.0 })
+        {
+            INFO (range << " semitones, wheel at " << bend);
+            VoicePool voices;
+            voices.prepare (sampleRate);
+            auto s = plainSine();
+            s.bendRangeSemitones = range;
+            voices.noteOn (69, 1.0f);
+            render (voices, s, 480);
+            voices.setPitchBend (bend); // on a note already sounding
+            render (voices, s, 9600);
+            const auto hz = pitchOf (render (voices, s, 48000).left);
+            CHECK_THAT (1200.0 * std::log2 (hz / 440.0), WithinAbs (100.0 * range * bend, 1.0));
+        }
+}
+
+TEST_CASE ("a bend glides, never more than 0.01 semitone a sample (ENG-10)", "[dsp][voices][bend]")
+{
+    for (const auto range : { 2.0, 24.0 })
+    {
+        INFO (range << " semitones");
+        VoicePool voices;
+        voices.prepare (sampleRate);
+        auto s = plainSine();
+        s.bendRangeSemitones = range;
+        voices.noteOn (96, 1.0f);
+        voices.setPitchBend (-1.0);
+        render (voices, s, 480);
+        voices.setPitchBend (1.0); // the worst jump there is
+
+        // The pitch over each 480 samples: at 0.01 a sample it may rise by 4.8 semitones.
+        double before = -range;
+        bool moved = false;
+        for (int window = 0; window < 20; ++window)
+        {
+            const auto now = 12.0 * std::log2 (pitchOf (render (voices, s, 480).left) / VoicePool::noteToHertz (96));
+            CHECK (now - before < 4.8);
+            moved = moved || now - before > 0.5;
+            before = now;
+        }
+        CHECK (moved);
+        CHECK_THAT (before, WithinAbs (range, 0.05));
+    }
+}
+
+TEST_CASE ("the pedal holds notes that are let go until it lifts (ENG-11)", "[dsp][voices][sustain]")
+{
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    const auto s = plainSine();
+    voices.setSustainPedal (true);
+    voices.noteOn (60, 1.0f);
+    voices.noteOn (64, 1.0f);
+    voices.noteOff (60);
+    render (voices, s, 24000);
+    CHECK (voices.getNumActiveVoices() == 2);
+    CHECK (peak (render (voices, s, 4800).left) > 0.5f);
+
+    SECTION ("lifting it releases what was let go, not what is held")
+    {
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 1);
+        voices.noteOff (64);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+    }
+    SECTION ("a sustained note played again restarts on its own voice, and is held when the pedal lifts")
+    {
+        voices.noteOn (60, 1.0f);
+        CHECK (voices.getNumActiveVoices() == 2);
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 2);
+    }
+    SECTION ("all notes off clears it, pedal and all")
+    {
+        voices.allNotesOff();
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+        voices.noteOn (60, 1.0f);
+        voices.noteOff (60);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == 0);
+    }
+    SECTION ("with every voice busy, a note only the pedal holds goes before a held one")
+    {
+        for (int note = 65; note < 65 + VoicePool::maxVoices - 2; ++note)
+            voices.noteOn (note, 1.0f);
+        voices.noteOn (90, 1.0f); // takes 60, the only one let go
+        voices.setSustainPedal (false);
+        render (voices, s, 4800);
+        CHECK (voices.getNumActiveVoices() == VoicePool::maxVoices); // nothing sustained was left to release
+    }
+}
+
+namespace
+{
+float largestStep (const std::vector<float>& x)
+{
+    float step = 0.0f;
+    for (std::size_t i = 1; i < x.size(); ++i)
+        step = std::max (step, std::abs (x[i] - x[i - 1]));
+    return step;
+}
+
+/** A sine upside down: swapped for sineTable() at once, it would jump by up to twice its peak. */
+const Wavetable& flippedTable()
+{
+    static const Wavetable table = []
+    {
+        std::vector<float> x (Wavetable::frameSize);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] = -static_cast<float> (
+                std::sin (2.0 * std::numbers::pi * static_cast<double> (i) / Wavetable::frameSize));
+        return Wavetable (x, 1);
+    }();
+    return table;
+}
+} // namespace
+
+TEST_CASE ("a new unison count or table fades in, whenever it comes (R15, R25)", "[dsp][voices][fade]")
+{
+    // Changes at many moments, some during a fade; blocks of 1 sample up to more than a chunk.
+    for (const int block : { 1, 32, 100 })
+    {
+        INFO ("blocks of " << block);
+        VoicePool voices;
+        voices.prepare (sampleRate);
+        auto s = plainSine();
+        s.oscillators[0].settings.unisonDetuneCents = 30.0;
+        voices.noteOn (57, 1.0f); // 220 Hz: at the peak of 16 voices in step a sample moves 0.17
+        render (voices, s, 4800);
+
+        std::vector<float> all;
+        const int counts[] { 1, 7, 2, 16, 3, 1, 16, 5 };
+        for (int change = 0; change < 40; ++change)
+        {
+            s.oscillators[0].settings.unisonVoices = counts[change % 8];
+            s.oscillators[0].table = change % 3 == 0 ? &flippedTable() : &sineTable();
+            for (int done = 0; done < 97 + 23 * change; done += block)
+            {
+                const auto part = render (voices, s, block);
+                all.insert (all.end(), part.left.begin(), part.left.end());
+            }
+        }
+        CHECK (peak (all) > 1.0f);
+        CHECK (largestStep (all) < 0.19f);
+
+        // It ends up where a pool that never switched is: the same count, table and level.
+        s.oscillators[0].settings.unisonVoices = 1;
+        s.oscillators[0].table = &sineTable();
+        render (voices, s, 2400);
+        CHECK_THAT (peak (render (voices, s, 4800).left), WithinAbs (1.0, 0.01));
+    }
+}

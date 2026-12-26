@@ -56,13 +56,8 @@ McpReply listTools (const json& id, IMcpTools& tools)
 {
     auto list = json::array();
     for (const auto& tool : tools.list())
-    {
-        auto schema = json::parse (tool.inputSchema, nullptr, false);
-        if (schema.is_discarded() || ! schema.is_object())
-            schema = json { { "type", "object" } };
         list.push_back (
-            { { "name", tool.name }, { "description", tool.description }, { "inputSchema", std::move (schema) } });
-    }
+            { { "name", tool.name }, { "description", tool.description }, { "inputSchema", tool.inputSchema } });
     return result (id, { { "tools", std::move (list) } });
 }
 
@@ -74,7 +69,7 @@ McpReply callTool (const json& id, const json& params, IMcpTools& tools)
 
     const auto& toolName = name->get_ref<const std::string&>();
     const auto known = tools.list();
-    if (std::none_of (known.begin(), known.end(), [&] (const McpTool& t) { return t.name == toolName; }))
+    if (std::none_of (known.begin(), known.end(), [&] (const tools::Tool& t) { return t.name == toolName; }))
         return error (id, invalidParams, "Unknown tool: " + toolName);
 
     auto arguments = json::object();

@@ -1,0 +1,168 @@
+#pragma once
+
+#include "synombie/agent/ChatSession.h"
+#include "synombie/agent/ITurnLog.h"
+#include "synombie/engine/PatchBinding.h"
+#include "synombie/engine/ToolRunner.h"
+#include "synombie/patch/Diff.h"
+#include "synombie/storage/UserSettings.h"
+
+#include <juce_events/juce_events.h>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <thread>
+#include <vector>
+
+namespace synombie::engine
+{
+
+/** One instance's chat (CHT-02 to CHT-05): runs each turn on a thread of its own, its tools on this
+    instance, and hands the reply to the message thread. Never blocks the message or audio thread.
+
+    A turn's changes are heard at once and wait for accept() or reject() (PAT-05). A new prompt accepts
+    what is still waiting, as "darker still" builds on it; it stays one undo step of its own.
+
+    Everything here is called on the message thread. The destructor cancels a turn in progress and
+    waits for its thread; its reply is dropped. */
+class ChatWorker final : private juce::Timer
+{
+public:
+    /** How a turn ended, for the chat panel. */
+    struct Reply
+    {
+        bool ok = false;                    // the model finished; otherwise `note` says what stopped it
+        juce::String text;                  // the model's words, may be empty
+        juce::String note;                  // one plain sentence, empty when ok (CHT-05)
+        std::vector<patch::Change> changes; // for the diff card (PAT-04); empty: nothing to decide
+    };
+
+    /** A message and what came of it, for the chat panel. */
+    struct Turn
+    {
+        enum class State
+        {
+            running,
+            done, // it left nothing to decide
+            undecided,
+            accepted,
+            rejected
+        };
+        juce::String prompt;
+        Reply reply; // empty while it runs
+        State state = State::running;
+    };
+
+    /** Where the last message went, as the user typed it. Empty before the first. */
+    struct Provider
+    {
+        juce::String presetId, baseUrl, model;
+    };
+
+    using Done = std::function<void (const Reply&)>;
+
+    ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
+                storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
+                std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
+                std::shared_ptr<agent::ITurnLog> turnLog = nullptr); // without one, no turn is logged
+    ~ChatWorker() override;
+
+    /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
+        send() refuses. */
+    bool isOn() const noexcept { return settings->isChatOn(); }
+
+    /** Switches it for every instance; each follows within a timer tick. Off cancels a turn in progress
+        and puts the patch back; changes that wait are accepted, for nothing is left to decide them with.
+        The conversation is kept. False when the choice could not be saved for next time. */
+    bool setOn (bool on);
+
+    /** Starts a turn; `done` runs later on the message thread. False, and nothing sent, while a turn is
+        running, when the chat is off or when the preset id is unknown. */
+    bool send (const juce::String& presetId, const juce::String& baseUrl, const juce::String& model,
+               const juce::String& prompt, Done done);
+
+    bool isBusy() const noexcept { return busy.load(); }
+
+    /** Ends the turn as soon as it can; its reply still comes, with what it had changed so far. */
+    void cancel();
+
+    /** Whether the last turn's changes wait for the user. */
+    bool isUndecided() const noexcept;
+
+    /** What accept() would keep and reject() take back now: the last turn's changes, less the knobs the
+        user has moved since (PAT-06). Empty when nothing waits. */
+    std::vector<patch::Change> waiting() const;
+
+    /** Keeps the last turn's changes as one undo step, or puts the patch back as it was before the
+        turn. Do nothing while a turn is running or when nothing waits. */
+    void accept() { decide (true); }
+    void reject() { decide (false); }
+
+    /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
+        them; getRevision() moves whenever they change. */
+    const std::vector<Turn>& turns() const noexcept { return transcript; }
+    int getRevision() const noexcept { return revision; }
+    const Provider& lastProvider() const noexcept { return provider; }
+
+    /** Forgets the conversation; what waits is accepted. False while a turn is running. */
+    bool startNewChat();
+
+private:
+    /** The turn's way to the synth, called on its thread. */
+    class Host final : public agent::IToolHost
+    {
+    public:
+        explicit Host (ToolRunner& toolRunner)
+            : runner (toolRunner)
+        {
+        }
+        void beginTurn (std::string_view label) override;
+        tools::ToolResult call (const tools::Tool& tool, const nlohmann::json& args) override;
+        std::string changes() override;
+        void rejectTurn() override;
+
+    private:
+        ToolRunner& runner;
+    };
+
+    class Clock final : public agent::IClock
+    {
+    public:
+        std::chrono::milliseconds now() const override;
+    };
+
+    void timerCallback() override { followSwitch(); }
+    void followSwitch();
+    void decide (bool accepted);
+    Reply finish();
+
+    /** Hands the last turn to the log with what came of it; does nothing when it is there already. */
+    void logTurn (agent::TurnOutcome outcome);
+
+    PatchBinding& binding;
+    std::unique_ptr<agent::IHttpClient> http;
+    std::shared_ptr<storage::UserSettings> settings;
+    std::shared_ptr<agent::ITurnLog> log;
+    ToolRunner runner;
+    Host host { runner };
+    Clock clock;
+    agent::ChatSession session;   // the turn's thread while busy, the message thread otherwise
+    std::vector<Turn> transcript; // this and the next two: the message thread's
+    Provider provider;
+    int revision = 0;
+    const std::string instanceId;
+    std::string sessionId;                     // the message thread's, as the next: new with each chat
+    std::optional<agent::TurnRecord> unlogged; // the last turn, until it is decided (EVL-01)
+    agent::TurnResult lastResult;              // the turn's thread writes it, then the message thread reads it
+    bool dropTurn = false;                     // the message thread's: the chat went off during this turn
+    std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
+    std::atomic<bool> cancelled { false };
+    std::atomic<bool> busy { false };
+    std::thread worker;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatWorker)
+};
+
+} // namespace synombie::engine

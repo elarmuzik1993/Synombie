@@ -1,0 +1,257 @@
+// The mod matrix in the voice pool (ENG-03 env2, ENG-04, ENG-05): each source moves a target by
+// the expected amount, per voice, and nothing clicks when a route or the wheel changes (R13, R26).
+#include "synombie/dsp/VoicePool.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
+#include <vector>
+
+using namespace synombie::dsp;
+using Catch::Matchers::WithinAbs;
+using Catch::Matchers::WithinRel;
+
+namespace
+{
+constexpr double sampleRate = 48000.0;
+
+/** A full-scale sine, so a note's peak is its oscillator's level times the voice's gain. */
+const Wavetable& sineTable()
+{
+    static const Wavetable table = []
+    {
+        std::vector<float> x (Wavetable::frameSize);
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] =
+                static_cast<float> (std::sin (2.0 * std::numbers::pi * static_cast<double> (i) / Wavetable::frameSize));
+        return Wavetable (x, 1);
+    }();
+    return table;
+}
+
+VoiceSettings plain (double level = 0.5)
+{
+    VoiceSettings s;
+    s.filter.enabled = false;
+    s.oscillators[0].enabled = true;
+    s.oscillators[0].table = &sineTable();
+    s.oscillators[0].settings.level = level;
+    s.amp = { 0.5, 1.0, 1.0, 1.0 };
+    return s;
+}
+
+std::vector<float> render (VoicePool& voices, const VoiceSettings& s, int numSamples)
+{
+    std::vector<float> left (static_cast<std::size_t> (numSamples)), right (left.size());
+    voices.process (s, left.data(), right.data(), numSamples);
+    return left;
+}
+
+std::vector<float> renderNote (const VoiceSettings& s, int numSamples, float velocity = 1.0f, int note = 93)
+{
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (note, velocity);
+    return render (voices, s, numSamples);
+}
+
+double peak (const std::vector<float>& x, std::size_t from, std::size_t to)
+{
+    float p = 0.0f;
+    for (auto i = from; i < std::min (to, x.size()); ++i)
+        p = std::max (p, std::abs (x[i]));
+    return static_cast<double> (p);
+}
+} // namespace
+
+TEST_CASE ("velocity moves a level by its amount", "[dsp][modulation]")
+{
+    auto s = plain (0.2);
+    s.routes.at (ModSource::velocity, ModTarget::osc1Level) = 0.5;
+    // 0.2 + 0.5 * 0.6, times the voice's own velocity gain of 0.3 + 0.7 * 0.6.
+    CHECK_THAT (peak (renderNote (s, 9600, 0.6f), 2400, 9600), WithinRel (0.5 * 0.72, 2e-3));
+
+    s.routes.at (ModSource::velocity, ModTarget::osc1Level) = -1.0; // held at the knob's end
+    CHECK (peak (renderNote (s, 9600), 2400, 9600) == 0.0);
+}
+
+TEST_CASE ("the mod wheel moves a target, gliding over 20 ms (R13)", "[dsp][modulation]")
+{
+    auto s = plain (0.0);
+    s.routes.at (ModSource::modWheel, ModTarget::osc1Level) = 1.0;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (93, 1.0f);
+    CHECK (peak (render (voices, s, 4800), 0, 4800) == 0.0);
+
+    voices.setModWheel (0.5f);
+    const auto out = render (voices, s, 4800);
+    CHECK_THAT (peak (out, 456, 504), WithinAbs (0.25, 0.02)); // halfway at 10 ms
+    CHECK_THAT (peak (out, 1000, 4800), WithinRel (0.5, 2e-3));
+}
+
+TEST_CASE ("env2 opens a target and closes it again", "[dsp][modulation]")
+{
+    auto s = plain (0.0);
+    s.routes.at (ModSource::env2, ModTarget::osc1Level) = 1.0;
+    s.env2 = { 100.0, 200.0, 0.25, 50.0 };
+    const auto out = renderNote (s, 48000);
+    CHECK_THAT (peak (out, 2376, 2424), WithinAbs (0.5, 0.02));    // half the attack
+    CHECK_THAT (peak (out, 4776, 4824), WithinAbs (1.0, 0.02));    // its top
+    CHECK_THAT (peak (out, 40000, 48000), WithinAbs (0.25, 0.01)); // the sustain
+}
+
+TEST_CASE ("an LFO moves a target at its rate, within 1% (ENG-04)", "[dsp][modulation]")
+{
+    const auto rate = GENERATE (0.5, 5.0, 40.0);
+    CAPTURE (rate);
+    auto s = plain (0.5);
+    s.lfos[0] = { LfoShape::square, rate };
+    s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+    const auto out = renderNote (s, 48000 * 4);
+
+    // Loud halves peak at 0.9, soft ones at 0.1: count the loud ones' starts by a 1 ms envelope.
+    int starts = 0;
+    bool loud = false;
+    std::size_t first = 0, last = 0;
+    for (std::size_t at = 0; at + 48 <= out.size(); at += 48)
+    {
+        const auto now = peak (out, at, at + 48) > 0.5;
+        if (now && ! loud)
+        {
+            first = starts == 0 ? at : first;
+            last = at;
+            ++starts;
+        }
+        loud = now;
+    }
+    REQUIRE (starts >= 2);
+    const auto measured = (starts - 1) * sampleRate / static_cast<double> (last - first);
+    CHECK_THAT (measured, WithinRel (rate, 0.01));
+}
+
+TEST_CASE ("a modulated filter is the filter at the modulated knob", "[dsp][modulation]")
+{
+    // Velocity 1 holds still, so a route from it must equal turning the knob itself.
+    const auto mode = GENERATE (FilterMode::lp12, FilterMode::lp24, FilterMode::hp12, FilterMode::bp12);
+    auto turned = plain (0.8);
+    turned.filter = { true, mode, 800.0, 0.6 };
+    auto routed = turned;
+    routed.filter.cutoffHz = 200.0;
+    routed.filter.resonance = 0.35;
+    routed.routes.at (ModSource::velocity, ModTarget::cutoff) = 2.0; // octaves
+    routed.routes.at (ModSource::velocity, ModTarget::resonance) = 0.25;
+
+    const auto a = renderNote (turned, 9600, 1.0f, 60);
+    const auto b = renderNote (routed, 9600, 1.0f, 60);
+    REQUIRE (peak (a, 0, 9600) > 0.0);
+    for (std::size_t i = 0; i < a.size(); ++i)
+        REQUIRE (std::abs (a[i] - b[i]) < 1e-5f);
+}
+
+TEST_CASE ("cutoff modulation stops at the knob's ends", "[dsp][modulation]")
+{
+    auto open = plain (0.8);
+    open.filter = { true, FilterMode::lp12, maxCutoffHz, 0.0 };
+    auto routed = open;
+    routed.filter.cutoffHz = 5000.0;
+    routed.routes.at (ModSource::velocity, ModTarget::cutoff) = 9.0;
+    CHECK_THAT (peak (renderNote (routed, 9600), 2400, 9600),
+                WithinRel (peak (renderNote (open, 9600), 2400, 9600), 1e-4));
+}
+
+TEST_CASE ("each voice has its own sources", "[dsp][modulation]")
+{
+    // Two notes, the second half a cycle of a square LFO later: they are never loud together.
+    auto s = plain (0.5);
+    s.lfos[1] = { LfoShape::square, 5.0 };
+    s.routes.at (ModSource::lfo2, ModTarget::osc1Level) = 0.5;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (93, 1.0f);
+    (void) render (voices, s, 4800);
+    voices.noteOn (81, 1.0f);
+    CHECK_THAT (peak (render (voices, s, 48000), 0, 48000), WithinAbs (1.0, 0.02));
+}
+
+TEST_CASE ("a route does not wake a disabled oscillator", "[dsp][modulation]")
+{
+    auto s = plain (0.5);
+    s.oscillators[0].enabled = false;
+    s.routes.at (ModSource::velocity, ModTarget::osc1Level) = 1.0;
+    CHECK (peak (renderNote (s, 9600), 0, 9600) == 0.0);
+}
+
+TEST_CASE ("adding and removing a route glides over 20 ms (R26)", "[dsp][modulation]")
+{
+    const auto bare = plain (0.2);
+    auto routed = bare;
+    routed.routes.at (ModSource::velocity, ModTarget::osc1Level) = 0.6;
+
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (69, 1.0f);
+    (void) render (voices, bare, 4800);
+    auto out = render (voices, routed, 4800);
+    const auto after = render (voices, bare, 4800);
+    CHECK_THAT (peak (out, 1000, 4800), WithinRel (0.8, 2e-3));
+    CHECK_THAT (peak (after, 1000, 4800), WithinRel (0.2, 2e-3));
+
+    // No step bigger than the loudest sine's slope plus the glide's own 0.6 / 960 a sample.
+    out.insert (out.end(), after.begin(), after.end());
+    const auto limit = 0.8 * 2.0 * std::numbers::pi * 440.0 / sampleRate + 1.0 / 960.0;
+    for (std::size_t i = 1; i < out.size(); ++i)
+        REQUIRE (static_cast<double> (std::abs (out[i] - out[i - 1])) <= limit);
+}
+
+TEST_CASE ("removing a filter route goes back to the shared filter without a step", "[dsp][modulation]")
+{
+    auto bare = plain (0.8);
+    bare.filter = { true, FilterMode::lp24, 300.0, 0.7 };
+    auto routed = bare;
+    routed.routes.at (ModSource::velocity, ModTarget::cutoff) = 3.0;
+    routed.routes.at (ModSource::velocity, ModTarget::resonance) = -0.5;
+
+    VoicePool changed, still;
+    for (auto* v : { &changed, &still })
+    {
+        v->prepare (sampleRate);
+        v->noteOn (69, 1.0f);
+        (void) render (*v, bare, 4800);
+    }
+    (void) render (changed, routed, 4800);
+    (void) render (still, bare, 4800);
+    const auto a = render (changed, bare, 24000);
+    const auto b = render (still, bare, 24000);
+    // Once the ringing has died away the two are the same filter again.
+    for (std::size_t i = 20000; i < a.size(); ++i)
+        REQUIRE (std::abs (a[i] - b[i]) < 1e-5f);
+    // And on the way there, no jump.
+    const auto limit = 4.0 * peak (a, 0, a.size()) * 2.0 * std::numbers::pi * 440.0 / sampleRate;
+    for (std::size_t i = 1; i < a.size(); ++i)
+        REQUIRE (static_cast<double> (std::abs (a[i] - a[i - 1])) <= limit);
+}
+
+TEST_CASE ("every route at full amount stays finite (R36)", "[dsp][modulation]")
+{
+    const auto mode = GENERATE (FilterMode::lp12, FilterMode::lp24, FilterMode::hp12, FilterMode::bp12);
+    const auto sign = GENERATE (1.0, -1.0);
+    auto s = plain (0.7);
+    s.filter = { true, mode, 1000.0, 1.0 };
+    s.lfos = { LfoSettings { LfoShape::square, 40.0 }, LfoSettings { LfoShape::saw, 37.0 } };
+    for (auto& source : s.routes.amounts)
+        source.fill (sign * 10.0);
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.setModWheel (1.0f);
+    for (int n = 0; n < VoicePool::maxVoices; ++n)
+        voices.noteOn (30 + 9 * n, 1.0f);
+    const auto out = render (voices, s, 48000);
+    CHECK (std::all_of (out.begin(), out.end(), [] (float v) { return std::isfinite (v) && std::abs (v) < 1000.0f; }));
+    CHECK (voices.getNumActiveVoices() == VoicePool::maxVoices); // none was silenced for going non-finite
+}

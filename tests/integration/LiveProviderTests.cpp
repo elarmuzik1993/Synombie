@@ -1,65 +1,53 @@
-// Live calls to real providers through the whole chain (ProviderCall, agent, net::JuceHttpClient):
-// the M0 gate's "one real turn through OpenRouter and Ollama". Hidden ([.live]): never run by
-// ctest or CI, since they need a running Ollama or a paid key. Run them by hand:
+// Live chat turns with real providers through the whole chain (ChatWorker, agent, the tools,
+// net::JuceHttpClient): one message that must change the sound. Hidden ([.live]): never run by ctest
+// or CI, since they need a running Ollama or a paid key. Run them by hand:
 //   synombie_engine_tests "[.live]"
 // Hosted ones ("[.live][hosted]") run for each key set: OPENROUTER_API_KEY, ANTHROPIC_API_KEY,
-// GEMINI_API_KEY, and cost a fraction of a cent each.
-#include "synombie/engine/ProviderCall.h"
-#include "synombie/net/JuceHttpClient.h"
+// GEMINI_API_KEY, and cost a few cents at most each.
+#include "synombie/engine/Providers.h"
+#include "synombie/engine/SynthProcessor.h"
 
 #include <juce_events/juce_events.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
 #include <optional>
 
-using synombie::engine::ProviderCall;
+using namespace synombie;
 
 namespace
 {
-struct Outcome
+void turnLive (const juce::String& presetId)
 {
-    bool ok = false;
-    juce::String text;
-};
+    engine::SynthProcessor processor;
+    std::optional<engine::ChatWorker::Reply> reply;
 
-Outcome callLive (const juce::String& presetId, const juce::String& model = {})
-{
-    ProviderCall call (std::make_unique<synombie::net::JuceHttpClient>());
-    std::optional<Outcome> outcome;
-
-    juce::String baseUrl, chosenModel = model;
-    for (const auto& c : ProviderCall::choices())
+    for (const auto& c : engine::providerChoices())
         if (c.id == presetId)
-        {
-            baseUrl = c.baseUrl;
-            if (chosenModel.isEmpty())
-                chosenModel = c.model;
-        }
+            REQUIRE (processor.getChat().send (c.id, c.baseUrl, c.model, "Set the filter cutoff to exactly 900 Hz.",
+                                               [&reply] (const engine::ChatWorker::Reply& r) { reply = r; }));
 
-    REQUIRE (call.send (presetId, baseUrl, chosenModel, "Reply with exactly one word: ready",
-                        [&outcome] (bool ok, const juce::String& text) { outcome = Outcome { ok, text }; }));
-
-    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (200);
-    while (! outcome.has_value() && std::chrono::steady_clock::now() < until)
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (320); // the budget and one more request
+    while (! reply && std::chrono::steady_clock::now() < until)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
 
-    REQUIRE (outcome.has_value());
-    return *outcome;
+    REQUIRE (reply.has_value());
+    INFO (reply->text << " / " << reply->note);
+    CHECK (reply->ok);
+    CHECK_FALSE (reply->changes.empty());
+    CHECK (processor.getPatchBinding().patch().state().value ("filter.cutoff_hz") == Catch::Approx (900.0));
 }
 } // namespace
 
-TEST_CASE ("live: one real call to the local Ollama", "[.live][ollama]")
+TEST_CASE ("live: one chat turn with the local Ollama", "[.live][ollama]")
 {
-    const auto outcome = callLive ("ollama");
-    INFO (outcome.text);
-    CHECK (outcome.ok);
-    CHECK (outcome.text.containsIgnoreCase ("ready"));
+    turnLive ("ollama");
 }
 
-TEST_CASE ("live: one real call to a hosted provider", "[.live][hosted]")
+TEST_CASE ("live: one chat turn with a hosted provider", "[.live][hosted]")
 {
     const auto [presetId, keyVariable] = GENERATE (table<const char*, const char*> ({
         { "openrouter", "OPENROUTER_API_KEY" },
@@ -71,8 +59,5 @@ TEST_CASE ("live: one real call to a hosted provider", "[.live][hosted]")
     if (juce::SystemStats::getEnvironmentVariable (keyVariable, {}).isEmpty())
         SKIP (keyVariable << " is not set");
 
-    const auto outcome = callLive (presetId);
-    INFO (outcome.text);
-    CHECK (outcome.ok);
-    CHECK (outcome.text.containsIgnoreCase ("ready"));
+    turnLive (presetId);
 }

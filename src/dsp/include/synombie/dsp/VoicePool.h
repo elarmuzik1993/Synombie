@@ -1,8 +1,12 @@
 #pragma once
 
 #include "synombie/dsp/Adsr.h"
+#include "synombie/dsp/Drive.h"
 #include "synombie/dsp/Filter.h"
+#include "synombie/dsp/Lfo.h"
 #include "synombie/dsp/LinearGlide.h"
+#include "synombie/dsp/ModRoutes.h"
+#include "synombie/dsp/RealTime.h"
 #include "synombie/dsp/WavetableOscillator.h"
 
 #include <array>
@@ -25,23 +29,35 @@ struct VoiceSettings
     std::array<Oscillator, 2> oscillators {};
     FilterSettings filter {};
     Adsr::Params amp {}; // env1, fixed to amplitude (ENG-03)
+    Adsr::Params env2 { 5.0, 400.0, 0.0, 300.0 };
+    std::array<LfoSettings, 2> lfos {};
+    ModRoutes routes {};
+    double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
 };
 
-/** The instrument's voices (RDD ENG-01 to ENG-03): maxVoices notes, each two wavetable
+/** The instrument's voices (RDD ENG-01 to ENG-05): maxVoices notes, each two wavetable
     oscillators through the filter and the amp envelope, scaled by velocity as the prototype does
     (0.3 + 0.7 velocity).
+
+    Each voice has its own env2, LFOs (from phase 0 at the note) and velocity, which with the mod
+    wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
+    worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
+    targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
 
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
     stolen voice out over 5 ms on its own slot while the new note starts on a spare one (R33).
     Continuous settings glide to their targets over 20 ms, per sample, whatever the block size
-    (R13); a voice whose output turns non-finite is silenced (R36). Unison start phases come from
+    (R13), and a new table or unison count fades in over 5 ms (R15, R25); one that arrives during a
+    fade waits for its end. A voice whose output turns non-finite is silenced (R36). Unison start phases come from
     a generator seeded in prepare() and reset() (R37). */
 class VoicePool
 {
 public:
-    static constexpr int maxVoices = 8; // R30: the NFR-03 count
+    static constexpr int maxVoices = 8;                      // R30: the NFR-03 count
+    static constexpr int maxChunk = FilterControl::maxChunk; // samples between two looks at the mod matrix
     static constexpr double fadeSeconds = 0.005;
     static constexpr double glideSeconds = 0.02;
+    static constexpr double maxBendStep = 0.009; // semitones per sample, under ENG-10's 0.01
 
     void prepare (double sampleRate) noexcept;
 
@@ -50,40 +66,69 @@ public:
     void reset() noexcept;
 
     /** Starts a note; a note already sounding attacks again on its own voice, keeping its phases.
-        With every voice busy, the oldest released note is stolen, else the oldest held one.
+        With every voice busy, the oldest releasing note is stolen, else the oldest the pedal
+        holds, else the oldest held one.
         Velocity is 0 to 1; 0 is a note-off. */
     void noteOn (int midiNote, float velocity) noexcept;
 
-    /** Releases the note. Unknown notes are ignored. */
+    /** Releases the note, once the pedal lifts if it is down. Unknown notes are ignored. */
     void noteOff (int midiNote) noexcept;
 
-    /** Releases every note. */
+    /** Releases every note and lifts the pedal. */
     void allNotesOff() noexcept;
+
+    /** The mod wheel, 0 to 1 (CC 1): a mod source, gliding like a knob. */
+    void setModWheel (float value) noexcept;
+
+    /** The pitch wheel, -1 to 1 (ENG-10): bends every voice by up to bendRangeSemitones, gliding
+        like a knob but never faster than maxBendStep. */
+    void setPitchBend (double value) noexcept;
+
+    /** The sustain pedal (CC 64, ENG-11): while it is down, notes let go keep sounding as if held;
+        lifting it releases them. */
+    void setSustainPedal (bool down) noexcept;
 
     /** Notes sounding, held or releasing, at most maxVoices; stolen voices fading out are not
         counted. */
     [[nodiscard]] int getNumActiveVoices() const noexcept;
 
     /** Adds numSamples of every voice into left and right, gliding towards `targets`. */
-    void process (const VoiceSettings& targets, float* left, float* right, int numSamples) noexcept;
+    void process (const VoiceSettings& targets, float* left, float* right,
+                  int numSamples) noexcept SYNOMBIE_NONBLOCKING;
+
+    /** What the routes add to the shared drive over the last process() of at most maxChunk
+        samples: the newest sounding note's sources, so one note plays as the prototype does. When
+        another note takes over, the amount fades to its own over 5 ms. */
+    [[nodiscard]] const Drive::Modulation& driveModulation() const noexcept { return drive; }
 
     [[nodiscard]] static double noteToHertz (int midiNote) noexcept;
 
 private:
-    static constexpr int chunk = FilterControl::maxChunk; // samples between glide points; glides are per sample
     static constexpr int poolSize = 2 * maxVoices;
     static constexpr int numOscillators = 2;
+
+    using ModOffsets = std::array<double, numModTargets>;
 
     struct Voice
     {
         int note = -1;
-        bool stolen = false; // fading out after a steal: no longer counts as a voice
-        unsigned age = 0;    // order of noteOn calls, for stealing the oldest
+        bool sustained = false; // let go, but the pedal holds it
+        bool stolen = false;    // fading out after a steal: no longer counts as a voice
+        unsigned age = 0;       // order of noteOn calls, for stealing the oldest
         float velocityGain = 0.0f;
-        float fade = 0.0f; // 1, or falling to 0 once stolen
-        Adsr amp;
+        double velocity = 0.0; // the mod source, 0 to 1
+        float fade = 0.0f;     // 1, or falling to 0 once stolen
+        Adsr amp, env2;
+        std::array<Lfo, 2> lfos;
         std::array<WavetableOscillator, numOscillators> oscillators;
         VoiceFilter filter;
+
+        // Where the last chunk's modulation ended, so the next goes on from there.
+        ModOffsets offsets {};
+        double driveStart = 0.0; // the drive's offset where the last chunk began
+        SvfGains gains {};
+        bool fresh = false;     // a new note: its first offsets are its sources' at the start
+        bool ownFilter = false; // `gains` is where its own filter plan ended
 
         [[nodiscard]] bool isActive() const noexcept { return amp.isActive(); }
     };
@@ -95,19 +140,65 @@ private:
         tuneCents,
         detuneCents,
         spread,
+        on, // osc*.enabled, 0 or 1: apart from the level, so a route cannot wake a disabled oscillator
         numGlides
+    };
+
+    /** What every voice shares for one chunk: each glide at its start and end. */
+    struct Chunk
+    {
+        struct End
+        {
+            std::array<WavetableOscillator::Settings, numOscillators> oscillators {};
+            std::array<double, numOscillators> on {};
+            ModRoutes routes {};
+            double wheel = 0.0;
+        };
+        End from {}, to {};
+        std::array<WavetableOscillator::Fade, numOscillators> shapes {};
+        FilterControl::Plan filter {};
+        std::array<double, 2> lfoCycles {};
+        Adsr::Coefficients amp {}, env2 {};
+        bool routed = false; // some amount is not 0
+        int numSamples = 0;
     };
 
     [[nodiscard]] bool counts (const Voice& v) const noexcept { return v.isActive() && ! v.stolen; }
     [[nodiscard]] std::uint32_t nextSeed() noexcept;
     void aimGlides (const VoiceSettings& targets) noexcept;
-    [[nodiscard]] WavetableOscillator::Settings glided (const VoiceSettings& targets, int osc) const noexcept;
-    void renderVoice (Voice& v, const VoiceSettings& targets, const std::array<WavetableOscillator::Settings, 2>& from,
-                      const std::array<WavetableOscillator::Settings, 2>& to, const FilterControl::Plan& filter,
-                      const Adsr::Coefficients& amp, float* left, float* right, int numSamples) noexcept;
+    void readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept;
+    void nextChunk (const VoiceSettings& targets, int numSamples) noexcept;
+    [[nodiscard]] WavetableOscillator::Fade nextShapes (std::size_t oscillator, const VoiceSettings& targets,
+                                                        int numSamples) noexcept;
+    [[nodiscard]] const Voice* newestVoice() const noexcept;
+    void followDrive (const Voice* newest, int numSamples) noexcept;
+    [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
+                                               const Chunk::End& at) noexcept;
+    void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
+    void renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
+    void filterVoice (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
 
     std::array<Voice, poolSize> voices {};
     std::array<std::array<LinearGlide, numGlides>, numOscillators> glides {};
+    struct ShapeFade
+    {
+        WavetableOscillator::Shape from {}, to {};
+        int remaining = 0; // samples left; 0 when `to` plays alone
+    };
+    std::array<ShapeFade, numOscillators> shapes {};                              // R15, R25
+    std::array<LinearGlide, 2> lfoOctaves {};                                     // log2 of the rates
+    std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
+    LinearGlide wheel {};
+    double wheelTarget = 0.0;
+    LinearGlide bend {}; // semitones
+    double bendTarget = 0.0;
+    bool pedalDown = false;
+    Chunk current {};                 // reused, so nothing large goes on the stack
+    FilterControl::Plan voicePlan {}; // a modulated voice's own
+    Drive::Modulation drive {};
+    LinearGlide driveBlend {};   // what is left of the previous note's drive
+    unsigned driveNote = 0;      // the age of the note the drive follows
+    bool driveFollowing = false; // some note sounded in the last chunk
     FilterControl filterControl;
     bool glidesSet = false; // false until the first block after prepare() or reset()
     double sampleRate = 48000.0;

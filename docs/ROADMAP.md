@@ -19,11 +19,11 @@ result here as a dated line.
   - [x] Knob page generated from the parameter schema (SCH-06): `schema` module ported from the
         prototype (40 parameters), host parameters and the knob page generated from it
   - [ ] One background HTTP call each to OpenRouter and Ollama (PRV-02, CHT-03): built (`providers`,
-        `agent`, `net`, test strip in the editor); Ollama verified live 2026-12-19 (cold 55 s, warm
+        `agent`, `net`); Ollama verified live 2026-12-19 (cold 55 s, warm
         3 s), OpenRouter waits
         for a key (`OPENROUTER_API_KEY`, then `synombie_engine_tests "[.live]"`)
   - [ ] Ahead of M2: Claude (Anthropic Messages adapter, PRV-01) and Gemini (Google's OpenAI
-        endpoint) presets in the same strip, fixture-tested; live check waits for
+        endpoint) presets, fixture-tested; live check waits for
         `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` (`synombie_engine_tests "[.live][hosted]"`)
   - [x] MCP spike: serve set_params on 127.0.0.1 (MCP-01); no library, a hand-written server
         in `net` (PO-03)
@@ -37,25 +37,88 @@ result here as a dated line.
         prototype's files: `patch` module, a port of `patch.py`; close-id suggestions checked
         against Python's difflib (`tests/fixtures/patch/`)
   - [x] Plugin state saved and restored with the DAW project (HST-03): the patch as preset JSON;
-        the engine owns the patch model (`engine::PatchBinding`), MCP set_params goes through it
+        the engine owns the patch model (`engine::PatchBinding`), the MCP tools go through it
   - [ ] `render`: mod routes resolved to indices, the modulation maths and the offline note
         render are in; each engine block's mapping joins it with the block (ENG-01 to ENG-06)
   - [ ] Oscillators and amp envelope (ENG-01, ENG-03 env1), played by the engine:
         `dsp::Wavetable` (band-limited copies by harmonic count, R23a, R24),
         `dsp::WavetableOscillator`, `dsp::Adsr`, `dsp::VoicePool` (8 voices, steals with fades,
         20 ms glides, R13, R33) and `render::VoiceMapping`; the six built-in tables checked
-        against the prototype (`tests/fixtures/render/`), built once per process (about 17 MB).
+        against the prototype (`tests/fixtures/render/`), built once per process (about 50 MB).
         Still to come: unison fades (R15), the
         table crossfade and hand-over for scripted tables (R21, R25)
   - [x] Filter (ENG-02): lp12, lp24, hp12 and bp12 per voice, the prototype's biquad response
         from a state-variable filter; cutoff glides in octaves under 0.01 octave a sample
         (ENG-07), a mode change or on/off fades over 5 ms (R15)
-  - [ ] Audio thread checks still to build (AUDIO-THREAD.md): RealtimeSanitizer job (R91), C++
-        hand-over stress test (R92), chat-turn, stepped-parameter and fuzz renders (R94 to R96);
-        ears-while-playing in M2 (R97), four instances in M3 (R98). The never-list check (R99)
-        and its self-test `scripts/test-checks.sh` are built
-- [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library
-- [ ] **M3 · MCP for agents**: all 7 tools over Streamable HTTP, Connect panel
+  - [x] env2, LFOs and mod matrix (ENG-03 to ENG-05): per voice, worked out at the ends of every
+        chunk of at most 32 samples and moving in a line between; a voice with a modulated cutoff
+        or resonance filters on its own coefficients. Routes reach the audio thread through
+        `engine::LockFreeHandOver` (R21) and glide over 20 ms (R26); the mod wheel is CC 1
+  - [x] Modulation panel (ENG-05): `ui::ModulationPanel`, a row per route beside the knobs, to add,
+        change and remove them by hand; agents' and presets' routes show up too
+        ([plan](plans/2026-12-21-modulation-panel.md))
+  - [x] Drive and delay (ENG-06): the prototype's, once on the sum of the voices
+        (`dsp::SignalPath`, which the plugin and the offline render share). The drive fades on and
+        off over 5 ms; its routes take the newest note's sources and hand over in 5 ms
+  - [x] Pitch bend, its range `voice.bend_range_st`, and the sustain pedal (ENG-10, ENG-11), in the
+        prototype too
+  - [x] A new unison count or wavetable fades in over 5 ms (R15, and R25 for the built-in tables)
+  - [x] Reverb (ENG-15), after the delay: Surge XT's Reverb 2 rewritten in `dsp::Reverb`, with decay,
+        size, damping and mix; at 48 kHz within -55 dB of the original for the same
+        loop gain (the decay knob counts the whole loop, the dampers follow the sample rate)
+  - [x] A gentle drive and an output limiter (ENG-06, ENG-16, 2026-12-24): the user heard distortion on the
+        basses. They reach the drive 10 dB over full scale, and at 0.1 a third of the sound was distortion
+  - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
+        of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
+        45% too dark, because band-limited copies went by octave; they now step by an eighth.
+        Waveforms still differ under a fast resonant sweep, where the prototype's biquad, stepped
+        every 32 samples, is the less exact of the two
+  - [x] Audio thread checks (AUDIO-THREAD.md R91 to R96, 2026-12-23): the `rtsan` preset and CI job, the
+        engine's hand-over stress test, and the chat-turn, stepped-parameter and fuzz renders. They
+        found two faults, both fixed: a long SysEx message made the audio thread `malloc`, and a filter
+        type changed twice within 5 ms clicked. On the M1 the heaviest patch takes 22% of a block's
+        deadline. The never-list check (R99) and its self-test `scripts/test-checks.sh` are built;
+        four instances (R98) come in M3
+- [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library;
+  sound design that surprises: listen and fix, techniques, variations, taste learnt from ratings and use (SND-01 to SND-05)
+  - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
+        with known answers and against the prototype; served over MCP as render_and_analyze, with the
+        ears-while-playing test (R97)
+  - [x] The `tools` module: one registry for the chat and MCP, with the same instructions (MCP-02) and
+        the basic schema level (PRV-04). Rendering and presets still run in `engine::ToolRunner`, until
+        `IAnalyser` and `IPresetStore`
+  - [x] Tool calls in both provider adapters, and calls printed as text (PRV-01, PRV-03, PRV-05); their
+        fixtures are hand-written until real replies are recorded
+  - [x] The agent loop (CHT-02, CHT-04, CHT-05): `agent::ChatSession`, with budgets, cancel and session
+        history, tested with a scripted model on both wires
+  - [x] The chat worker (CHT-03, PAT-05): `engine::ChatWorker` runs each turn on its own thread, on the
+        tools MCP uses (`engine::ToolRunner`)
+  - [x] The chat panel and diff card (CHT-01, PAT-04, PAT-05): `ui::ChatPanel` and `ui::DiffCard`, tested with a
+        scripted model; a chat outlives a closed editor. Undo of an accepted turn is not in the editor yet
+  - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
+        `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
+  - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
+        off cancels a running turn, puts the patch back and contacts no provider
+- [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
+  - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP
+        (now in `tools`)
+  - [x] Ahead of M2: get_sound_guide, ten recipes and what common words mean on the knobs
+        (`tools::soundGuide()`); the instructions the chat and MCP share send the model to it first.
+        Told the sound asked for, it answers with the recipes and techniques that fit and names the rest
+  - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
+        per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
+  - [x] Ahead of M2: word targets for listen and fix (SND-01): 16 words with ranges on the ears'
+        measures; every recipe lists the words it meets and is measured against them, so each
+        target is proven reachable. The automatic loop in the chat waits for M2
+  - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the
+        patch, one applied as one undo step; checked over every recipe: clean, and nearly all still
+        meet the recipe's words. Each says whether it kept the style or turned experimental
+        (`ears::drift()`). The chat gets them in M2
+  - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
+        the agent's own, newest first, and is refused once anything else has changed
+  - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library
+        folder, in the new `storage` module. History, audio previews, auto-tags and the prompt in
+        info.json (LIB-01 to LIB-03) wait for M2
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac
@@ -71,9 +134,6 @@ the repo's rules: pinned, run through the presets, a CI job once added.
 **Real-time and threads**
 - Threading tests: automation and state save/restore from the message thread while another
   thread renders; editor open/close during render
-- RealtimeSanitizer job (Clang 20+, `-fsanitize=realtime`), with `processBlock` and the DSP
-  `process()` marked `[[clang::nonblocking]]`: catches locks, syscalls and allocations the
-  allocation counter cannot see (aligned new, malloc, mutexes)
 - Lock-free parameter/state hand-off for non-trivial state (FIFO or double-buffered snapshot)
 - Denormal and non-finite input tests (NaN/Inf in, silence after)
 

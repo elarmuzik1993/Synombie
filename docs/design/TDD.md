@@ -18,7 +18,7 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | --- | --- | --- | --- |
 | Parameter schema | Defines every parameter once; generates the knob page, the LLM schema and preset keys | Build time and message | SCH-01 to SCH-06 |
 | Patch model | Holds the current patch; validates, applies batches, records transactions, diffs and undo | Message | PAT-01 to PAT-06 |
-| Tool registry | The 7 tools; same handlers for chat and MCP | Worker, marshalled to message | MCP-01, PRV-04 |
+| Tool registry | The tools; same handlers for chat and MCP | Worker, marshalled to message | MCP-01, PRV-04 |
 | Agent loop | Runs one chat turn with budgets; leaves the transaction open for Accept or Reject | Worker | CHT-02, CHT-04 |
 | Provider adapters | Build and parse OpenAI Chat Completions and Anthropic Messages requests | Worker | PRV-01 to PRV-05 |
 | MCP server | Streamable HTTP on 127.0.0.1; routes calls to an instance's tool registry | Network worker | MCP-01 to MCP-06, NFR-07 |
@@ -46,6 +46,7 @@ The schema is a single C++ table compiled into the plugin. Everything else is ge
 | unit | Hz | Shown on the knob and in diffs |
 | options | lp12, lp24, hp12, bp12 | Enums only |
 | modulatable | true | Allowed as a mod matrix target |
+| nudge, rhythmic | 0.2, false | The furthest a variation moves it, in knob travel (0: never); rhythmic ones move by simple ratios (SND-03). Not in the LLM schema |
 | desc | Cutoff frequency | One short phrase; goes into the LLM schema |
 
 Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod sources: env2, lfo1, lfo2, velocity, modwheel.
@@ -59,8 +60,8 @@ Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod s
   "format": "aisynth-preset",
   "version": 1,
   "meta": {"name": "Dark reese", "tags": ["bass", "reese", "dark"]},
-  "params": {"osc1.unison_voices": 7, "osc1.unison_detune": 32, "filter.cutoff_hz": 420},
-  "mod": [{"source": "lfo1", "target": "filter.cutoff_hz", "amount": 0.35}],
+  "values": {"osc1.unison_voices": 7, "osc1.unison_detune": 32, "filter.cutoff_hz": 420},
+  "mods": [{"source": "lfo1", "target": "filter.cutoff_hz", "amount": 0.35}],
   "wavetables": {"osc2": "sin(x*2*pi) + 0.3*sin(x*6*pi)"}
 }
 ```
@@ -88,7 +89,7 @@ The patch model lives on the message thread and is the only writer of patch stat
 
 ## Tool layer
 
-Seven tools, one registry, two front doors: the built-in chat and MCP. MCP adds an eighth, list\_instances, and an instance\_id argument on every tool (MCP-03).
+One registry, two front doors: the built-in chat and MCP. The table below is the list of shared tools. MCP adds two of its own, list\_instances and undo, and an instance\_id argument on every tool (MCP-03).
 
 | Tool | Arguments | Returns | Changes the patch |
 | --- | --- | --- | --- |
@@ -98,7 +99,13 @@ Seven tools, one registry, two front doors: the built-in chat and MCP. MCP adds 
 | remove\_modulation | source, target | Confirmation or error | Yes |
 | set\_wavetable | osc (osc1 or osc2), expression | Render status, peak, or the sandbox error | Yes |
 | render\_and\_analyze | note (MIDI 12 to 108, default 48), velocity (default 0.8), hold\_s (0.1 to 4, default 1.0) | Measurements and one-line summary | No |
+| make\_variations | count (2 to 8, default 4), strength (above 0, up to 1, default 0.5), seed (default random), and render\_and\_analyze's note, velocity and hold\_s | The seed, the original's measurements, and per variation what changed and its measurements | No |
+| apply\_variation | seed, variation (1 is the first, 0 the sound they were made from) | What changed; a warning when the patch was changed since | Yes, as one undo step |
 | save\_preset | name, tags (up to 8) | Saved path | No |
+| list\_presets | none | Name and tags of each saved preset | No |
+| load\_preset | name | The loaded patch, as get\_patch returns it, or an error with close matches | Yes, as one undo step |
+
+**undo (MCP only, MCP-07)** takes no arguments, reverts the newest undo step and returns its diff. It runs only when that step is an MCP edit; if the user has changed anything since, it is refused with a hint and the patch stays as it is. The chat does not need it: its diff card has Reject and Undo (PAT-05).
 
 **Contract rules**
 
@@ -117,12 +124,12 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 2. Build a request: system prompt, session history, the new prompt, tool definitions.
 3. Send it non-streaming (PRV-03) with a 60 s request timeout; local presets (Ollama, LM Studio) allow 180 s, because their first call after an idle spell loads the model.
 4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
-5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Cancel stops at the next step boundary.
-6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). The result goes to History either way (LIB-01).
+5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Calls past the 24th are answered with an error asking the model to sum up; if it asks for more tools after that, the turn stops. Time is checked before each request, so the last one may run past 120 s, up to its own timeout. Cancel ends a request in progress and stops before the next request or tool. A turn that fails (CHT-05) puts the patch back and is not remembered.
+6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). A new prompt accepts what still waits. Until it is decided, MCP edits are refused with the reason, so an agent cannot close the user's turn. When the host loads a project during a turn, the turn's later edits are refused. The result goes to History either way (LIB-01).
 
-**Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`juce::PropertiesFile`, owned by `storage`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card and gives their space to the knob page; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
+**Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`storage::UserSettings`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card and shortens the window by their height, so the knob page fills it; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Changes that wait for a decision are accepted, as by a new prompt, since the card that decides them goes. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
 
-Session history keeps prompts, final replies and diffs, but drops raw tool results older than the last turn, to keep tokens under NFR-05.
+Session history keeps prompts, final replies and diffs, never tool results, and forgets its oldest turns past about 3,000 tokens, to keep tokens under NFR-05. Each prompt is sent with what the last turn changed and whether the user accepted it, so the model knows which sound it is working on.
 
 **Adapters** are pure functions: build\_request(system, messages, tools) and parse\_response(json). No network code inside, so they are tested with recorded fixtures (PRV-01).
 
@@ -131,7 +138,9 @@ Session history keeps prompts, final replies and diffs, but drops raw tool resul
 | OpenAI-compatible | Chat Completions: tools as functions, tool\_calls in the reply, results as role tool | OpenRouter, Ollama (localhost:11434/v1), LM Studio (localhost:1234/v1), Gemini OpenAI endpoint |
 | Anthropic | Messages: tool\_use and tool\_result content blocks | Claude API |
 
-**Fallbacks:** a tool call printed as JSON in plain text is parsed and run (PRV-05); malformed JSON arguments return an error with the expected shape.
+**Within a turn** a reply with tool calls goes back to its provider as it came (ChatReply::toSendBack): thinking blocks and signatures are checked there, and any edit can fail the request. Session history therefore keeps only text, never part of such a reply. A call runs only when the reply says it is complete: one cut off at the token limit can still be valid JSON.
+
+**Fallbacks:** a tool call printed as JSON in plain text is parsed and run (PRV-05), when it names a tool on offer; malformed JSON arguments return an error with the expected shape.
 
 **HTTP:** juce::URL and WebInputStream on the worker thread, TLS from the OS, timeouts on connect and read. Errors map to one plain message each: no network, bad key (401 or 403), rate limit (429), model not found, timeout (CHT-05).
 
@@ -178,6 +187,7 @@ The ears give the model numbers about the sound it just made, which is how it ch
 | --- | --- | --- |
 | Level | peak\_dbfs, rms\_db, clipping | Loudness and whether it clips |
 | Brightness | centroid\_hz | Spectral centroid over the sustain |
+| Balance | low\_end\_db, high\_end\_db | Share of the held note below 150 Hz and from 800 Hz up; 0 dB is all of it. On a bass the second is its roar |
 | Noisiness | noisiness | Spectral flatness, 0 tonal to 1 noise |
 | Attack | attack\_ms | Time to reach the sustain level |
 | Release | release\_ms, release\_truncated | Time to −40 dB after note-off, about 60% of the knob value |
@@ -195,7 +205,7 @@ The model writes one formula instead of thousands of sample values (WT-01). Exam
 - **Inputs:** x = phase within one cycle (0 to 1), t = position in the table (0 to 1).
 - **Allowed:** numbers, + − × ÷ % and power, comparisons and if-else, the constants pi, tau and e, and the functions sin, cos, tanh, abs, sign, exp, sqrt, clip, min, max, saw, square, tri, noise and fold.
 - **Rejected before evaluation (WT-02):** any other name, attributes, imports, lambdas, subscripts, loops; more than 400 characters or 120 syntax nodes; powers that could explode, such as 9**9**9.
-- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised, plus one band-limited copy per octave built with it on the build worker, so formulas can have hard edges and a note only picks its copy ([AUDIO-THREAD.md](AUDIO-THREAD.md) R24).
+- **Output:** 64 frames of 2,048 samples, DC removed and peak-normalised, plus band-limited copies built with it on the build worker, so formulas can have hard edges and a note only picks its copy ([AUDIO-THREAD.md](AUDIO-THREAD.md) R24).
 - **C++ port:** ExprTk with a restricted symbol table, or a small recursive-descent parser over the same grammar. Both run on a worker thread; the result reaches the audio thread as a structure swap.
 - **Storage:** the expression string goes in the preset and is re-rendered on load (WT-03).
 
@@ -225,18 +235,20 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 **Network (NFR-08):** the chat calls only the base URL of the chosen preset, and nothing at all while it is switched off (CHT-06). No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
 
-**Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder.
+**Turn log (EVL-01):** one JSON line per turn in Logs/turns-YYYY-MM-DD.jsonl inside the library folder, written once the turn is decided. A crash loses the turn still waiting; closing the plugin logs it as undecided.
 
 | Field | Example |
 | --- | --- |
 | turn\_id, session\_id, instance\_id | UUIDs |
-| front\_door | chat or mcp |
+| time | When the prompt was sent, ISO 8601 with the local offset |
+| front\_door | chat (mcp joins in M3) |
 | provider, model | openrouter, anthropic/claude-sonnet |
 | prompt | dark reese bass with slow movement |
 | steps, tool\_calls | 4, 5 |
 | input\_tokens, output\_tokens | 7,800, 600 (from the provider's usage field) |
 | duration\_ms | 18,400 |
 | tools | Name, arguments, error flag per call |
-| result | accepted, rejected, cancelled or error, plus the diff |
+| ended, note | done, out\_of\_steps, out\_of\_tool\_calls, out\_of\_time, cancelled or error, and the sentence the user saw |
+| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed |
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.

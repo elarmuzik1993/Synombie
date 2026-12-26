@@ -136,6 +136,23 @@ TEST_CASE ("a followed value stands on reject and stays out of the diff", "[patc
     CHECK (p.state().value ("filter.cutoff_hz") == 8000.0);
 }
 
+TEST_CASE ("pending shows an open transaction's changes and leaves it open", "[patch]") // PAT-04
+{
+    Patch p;
+    CHECK (p.pending().empty());
+    p.begin ("darker");
+    CHECK (p.pending().empty());
+    set (p, { { "filter.cutoff_hz", 900 } });
+    p.follow (*indexOf ("fx.drive"), 0.5); // the user's own knob is not the turn's
+
+    const auto changes = p.pending();
+    REQUIRE (changes.size() == 1);
+    CHECK (changes[0].id == "filter.cutoff_hz");
+    CHECK (p.inTransaction());
+    CHECK (p.commit() == changes);
+    CHECK (p.pending().empty());
+}
+
 TEST_CASE ("follow snaps, records no undo step, ignores a bad index", "[patch]")
 {
     Patch p;
@@ -212,4 +229,31 @@ TEST_CASE ("a wavetable script switches the oscillator to custom", "[patch]")
            == std::vector<Change> { { Change::Kind::param, "osc1.wavetable", "basic_shapes", "custom" },
                                     { Change::Kind::wavetable, "osc1", nullptr, "sin(tau*x)" } });
     CHECK (p.setWavetableScript ("osc3", "x").error == "osc must be osc1 or osc2");
+}
+
+TEST_CASE ("undo steps are numbered, and the oldest go after a hundred", "[patch]")
+{
+    Patch p;
+    CHECK_FALSE (p.newestStep().has_value());
+    const auto turn = [&p] (double value)
+    {
+        p.begin ("turn");
+        REQUIRE (p.setParams (std::vector<ParamEdit> { { "fx.drive", value } }).ok());
+        p.commit();
+        return p.newestStep();
+    };
+
+    const auto first = turn (0.001), second = turn (0.002);
+    REQUIRE (first.has_value());
+    CHECK (second != first);
+    p.undo();
+    CHECK (p.newestStep() == first);
+    CHECK (turn (0.003) != second); // a number is never used again
+
+    for (int i = 0; i < 150; ++i)
+        turn (0.1 + i * 0.001);
+    std::size_t steps = 0;
+    while (p.undo())
+        ++steps;
+    CHECK (steps == Patch::maxUndoSteps);
 }
