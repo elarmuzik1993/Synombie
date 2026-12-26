@@ -8,7 +8,7 @@ osc.wt_pos|3|0.5|osc2.wt_pos,osc1.wt_pos,osc2.wavetable
 env1.atack_ms|3|0.5|env1.attack_ms,env2.attack_ms,env1.decay_ms
 env2.release|3|0.5|env2.release_ms,env1.release_ms,env2.decay_ms
 lfo1.rate|3|0.5|lfo1.rate_hz,lfo2.rate_hz,lfo1.shape
-lfo3.shape|3|0.5|lfo2.shape,lfo1.shape,lfo2.rate_hz
+lfo3.shape|3|0.5|lfo2.shape,lfo1.shape,lfo2.phase
 fx.delay_time_ms|3|0.5|fx.delay_ms,fx.delay_mix,fx.delay_feedback
 fx.drive_amount|3|0.5|fx.drive_mix,fx.drive,fx.reverb_damping
 master.volume|3|0.5|master.volume_db

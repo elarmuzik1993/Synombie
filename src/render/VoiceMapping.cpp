@@ -70,8 +70,13 @@ VoiceMapping::VoiceMapping()
                      indexFor ("env1.release_ms") };
     envelopes[1] = { indexFor ("env2.attack_ms"), indexFor ("env2.decay_ms"), indexFor ("env2.sustain"),
                      indexFor ("env2.release_ms") };
-    lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz"), indexFor ("lfo1.sync") };
-    lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz"), indexFor ("lfo2.sync") };
+    for (std::size_t i = 0; i < lfos.size(); ++i)
+    {
+        const auto prefix = "lfo" + std::to_string (i + 1) + ".";
+        auto id = [&] (std::string_view name) { return indexFor (prefix + std::string (name)); };
+        lfos[i] = { id ("shape"), id ("rate_hz"), id ("sync"), id ("start"), id ("phase"), id ("fade_ms") };
+    }
+    noFadeMs = schema::find ("lfo1.fade_ms")->minimum;
     drive = indexFor ("fx.drive");
     driveMix = indexFor ("fx.drive_mix");
     delayMs = indexFor ("fx.delay_ms");
@@ -99,6 +104,19 @@ dsp::EffectSettings VoiceMapping::mapEffects (std::span<const double> values) co
              { at (values, delayMs), at (values, delayFeedback), at (values, delayMix) },
              { at (values, reverbDecay), at (values, reverbSize), at (values, reverbDamping),
                at (values, reverbMix) } };
+}
+
+const SyncLength& VoiceMapping::syncOf (std::span<const double> values, std::size_t lfo) const noexcept
+{
+    return syncLengths[static_cast<std::size_t> (
+        std::clamp (whole (at (values, lfos[lfo].sync)), 0, static_cast<int> (syncLengths.size()) - 1))];
+}
+
+std::optional<double> VoiceMapping::songCycles (std::span<const double> values, std::size_t lfo, double beats,
+                                                const Tempo& tempo) const noexcept
+{
+    const auto& length = syncOf (values, lfo);
+    return length.isOff() ? std::nullopt : std::optional (beats / length.beats (tempo.beatsPerBar));
 }
 
 dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Tempo& tempo) const noexcept
@@ -137,10 +155,12 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
                                                            dsp::LfoShape::saw, dsp::LfoShape::square };
     for (std::size_t i = 0; i < lfos.size(); ++i)
     {
-        const auto& length = syncLengths[static_cast<std::size_t> (
-            std::clamp (whole (at (values, lfos[i].sync)), 0, static_cast<int> (syncLengths.size()) - 1))];
+        const auto& length = syncOf (values, i);
+        const auto fadeMs = at (values, lfos[i].fade);
         s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 3))],
-                      length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo) };
+                      length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo),
+                      at (values, lfos[i].start) >= 0.5, at (values, lfos[i].phase),
+                      fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };
     }
     s.bendRangeSemitones = at (values, bendRange);
     return s;

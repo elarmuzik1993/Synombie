@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 
 namespace synombie::render
@@ -27,6 +28,12 @@ public:
         Real-time safe. */
     [[nodiscard]] dsp::VoiceSettings map (std::span<const double> values, const Tempo& tempo = {}) const noexcept;
 
+    /** Where in its cycle a free LFO is at this point of the song, in cycles (ENG-18): `beats` are quarter
+        notes from its start. Nothing for one that is not synced, which runs on a clock of its own.
+        Real-time safe. */
+    [[nodiscard]] std::optional<double> songCycles (std::span<const double> values, std::size_t lfo, double beats,
+                                                    const Tempo& tempo) const noexcept;
+
     /** The drive, delay and reverb, from the same values. Real-time safe. */
     [[nodiscard]] dsp::EffectSettings mapEffects (std::span<const double> values) const noexcept;
 
@@ -44,14 +51,16 @@ private:
     };
     struct LfoIndices
     {
-        std::size_t shape, rate, sync;
+        std::size_t shape, rate, sync, start, phase, fade;
     };
 
     std::array<EnvelopeIndices, 2> envelopes {};
-    std::array<LfoIndices, 2> lfos {};
+    std::array<LfoIndices, dsp::numLfos> lfos {};
+    [[nodiscard]] const SyncLength& syncOf (std::span<const double> values, std::size_t lfo) const noexcept;
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
     std::size_t reverbDecay = 0, reverbSize = 0, reverbDamping = 0, reverbMix = 0;
     std::size_t bendRange = 0;
+    double noFadeMs = 1.0;                          // lfo*.fade_ms at its lowest is no fade
     std::array<SyncLength, 18> syncLengths {};      // by option index of lfo*.sync
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable
 };

@@ -14,6 +14,7 @@ constexpr std::array<std::string_view, 7> wavetables { "basic_shapes", "sine",  
                                                        "pwm",          "formant", "custom" };
 constexpr std::array<std::string_view, 4> filterTypes { "lp12", "lp24", "hp12", "bp12" };
 constexpr std::array<std::string_view, 4> lfoShapes { "sine", "triangle", "saw", "square" };
+constexpr std::array<std::string_view, 2> lfoStarts { "note", "free" };
 constexpr std::array<std::string_view, 18> syncLengths { "off",  "8bar",  "4bar", "2bar", "1bar", "1/2",
                                                          "1/4",  "1/8",   "1/16", "1/32", "1/2d", "1/4d",
                                                          "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t" };
@@ -105,9 +106,15 @@ constexpr std::array table {
     choice   ("lfo1.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo1.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
     rhythmic (0.17, choice ("lfo1.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
+    choice   ("lfo1.start", 0, lfoStarts, "Restart with each note, or run on with the song"),
+    floating ("lfo1.phase", 0.0, 0, 1, {}, lin, "Start point in the cycle"),
+    varied (0.14, floating ("lfo1.fade_ms", 1, 1, 10000, "ms", lg, "Fade-in per note; 1 = none")),
     choice   ("lfo2.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo2.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
     rhythmic (0.17, choice ("lfo2.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
+    choice   ("lfo2.start", 0, lfoStarts, "Restart with each note, or run on with the song"),
+    floating ("lfo2.phase", 0.0, 0, 1, {}, lin, "Start point in the cycle"),
+    varied (0.14, floating ("lfo2.fade_ms", 1, 1, 10000, "ms", lg, "Fade-in per note; 1 = none")),
 
     varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount: warm up to 0.3, plainly dirty from 0.5", true)),
     floating ("fx.drive_mix", 1.0, 0, 1, {}, lin, "Distortion dry/wet"),

@@ -54,3 +54,14 @@ TEST_CASE ("an LFO keeps its phase through a shape change and restarts on reset"
     lfo.reset();
     CHECK_THAT (lfo.value (LfoShape::saw), WithinAbs (-1.0, 1e-12));
 }
+
+TEST_CASE ("an LFO is read at an offset, and can be placed anywhere in its cycle (ENG-18)", "[dsp][lfo]")
+{
+    Lfo lfo;
+    CHECK_THAT (lfo.value (LfoShape::sine, 0.25), WithinAbs (1.0, 1e-12));
+    CHECK_THAT (lfo.value (LfoShape::saw, 1.0), WithinAbs (-1.0, 1e-12)); // a whole cycle on
+    CHECK_THAT (lfo.place (7.75), WithinAbs (0.25, 1e-12));               // the short way round
+    CHECK_THAT (lfo.value (LfoShape::sine), WithinAbs (-1.0, 1e-12));
+    lfo.place (-0.75); // a song's lead-in counts from below zero
+    CHECK_THAT (lfo.value (LfoShape::sine), WithinAbs (1.0, 1e-12));
+}
