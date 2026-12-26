@@ -32,7 +32,7 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
 - CI's macOS job can be cancelled before its first step (no runner): rerun it.
 - The editor is 1026 px tall (822 with the chat off): more than a laptop may show. Not resizable yet.
-- Run one `verify.sh` at a time, on a quiet machine (R92 counts missed blocks); `git add` new files first.
+- Run one `verify.sh` at a time (the CPU tests measure time); `git add` new files first.
 - JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up.
 - GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`. Envelope times step per block.
