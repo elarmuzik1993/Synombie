@@ -63,7 +63,7 @@ Each is its own PR, with its tests, a picture of the window, and can be used bef
 | Step | What | Done when |
 |---|---|---|
 | 1 (built) | The window: chat on the right, Connect button, scaling | At 100% it is at most 720 px tall, chat on or off; every control is inside it at 60, 100 and 150%; the size comes back in a new instance; pluginval passes |
-| 2 | Names | No control, route or diff row shows an id; every parameter's host name is unique; ids, presets and saved states are unchanged; the AI's instructions are the same text |
+| 2 (built) | Names | No control, route or diff row shows an id; every parameter's host name is unique; ids, presets and saved states are unchanged; the AI's instructions are the same text |
 | 3 | Grouping and dimming | Each case above dims and comes back, also when the host or the AI moves the knob; a dimmed knob still turns |
 | 4 | Example chips | A click fills the prompt and sends nothing |
 

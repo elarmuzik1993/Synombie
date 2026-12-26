@@ -12,7 +12,7 @@ _Updated 2026-12-26_
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. Usability pass (`docs/plans/2026-12-26-usability-pass.md`): step 2, names. The user tries the new window (step 1)
+1. Usability pass (`docs/plans/2026-12-26-usability-pass.md`): step 3, grouping and dimming. The user tries steps 1 and 2
    and LFO steps 1 to 3 in a DAW. LFO 3 and 4 follow, after CPU is measured on the Windows PC
    (`docs/plans/2026-12-26-lfo-improvements.md`, step 4).
 2. M1 Mac: the user tries it in a DAW with a real model: rate and save a few basses and
@@ -25,7 +25,6 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
-- Host parameter names are the schema ids until the UI gets display names.
 - Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
 - A Reese is clean, with no resonance or drive, and experimental is not a wah (user, by ear, 2026-12-24).
 

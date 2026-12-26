@@ -88,10 +88,10 @@ TEST_CASE ("controls follow their parameters and move them", "[ui][parameters]")
     {
         auto& type = parameter (p, "filter.type");
         auto& menu = dynamic_cast<juce::ComboBox&> (*page.findControl ("filter.type"));
-        CHECK (menu.getText() == "lp24");
+        CHECK (menu.getText() == "Low-pass 24 dB");
 
         type.setValueNotifyingHost (type.convertTo0to1 (3.0f));
-        CHECK (menu.getText() == "bp12");
+        CHECK (menu.getText() == "Band-pass 12 dB");
     }
 }
 

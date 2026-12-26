@@ -1,5 +1,6 @@
 #include "synombie/engine/Parameters.h"
 
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 #include "synombie/schema/ValueText.h"
 
@@ -18,7 +19,7 @@ juce::String toString (std::string_view s)
 std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSpec& spec)
 {
     const auto id = idFor (spec.id);
-    const auto name = toString (spec.id);
+    const auto name = toString (schema::fullName (spec)); // what automation lanes show; the id is what they save
 
     // The table outlives every parameter, so the lambdas hold a pointer to its row. Text both ways
     // is the schema's (`8.00 kHz`, `2.1k`), the same in hosts and on the knob page; it carries
@@ -40,8 +41,8 @@ std::unique_ptr<juce::RangedAudioParameter> makeParameter (const schema::ParamSp
         case schema::Kind::choice:
         {
             juce::StringArray options;
-            for (const auto option : spec.options)
-                options.add (toString (option));
+            for (std::size_t i = 0; i < spec.options.size(); ++i)
+                options.add (toString (schema::optionName (spec, i)));
             return std::make_unique<juce::AudioParameterChoice> (
                 id, name, options, static_cast<int> (spec.defaultValue),
                 juce::AudioParameterChoiceAttributes {}
@@ -104,7 +105,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         if (group == nullptr || group->getID() != groupId)
         {
             flush();
-            group = std::make_unique<juce::AudioProcessorParameterGroup> (groupId, groupId, ".");
+            group = std::make_unique<juce::AudioProcessorParameterGroup> (
+                groupId, toString (schema::groupName (spec.group())), " ");
         }
 
         group->addChild (makeParameter (spec));

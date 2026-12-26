@@ -1,6 +1,7 @@
 # The parameter table and the functions that read it (RDD SCH-01). Pure C++20: no JUCE
 # (docs/ARCHITECTURE.md).
 add_library(synombie_schema STATIC
+    DisplayNames.cpp
     ParamSpec.cpp
     Schema.cpp
     ValueText.cpp)

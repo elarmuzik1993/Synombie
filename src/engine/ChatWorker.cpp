@@ -163,7 +163,7 @@ ChatWorker::Reply ChatWorker::finish()
     if (unlogged)
     {
         unlogged->turn = result;
-        unlogged->turn.changes = patch::describeDiff (reply.changes); // what the card shows
+        unlogged->turn.changes = patch::describeDiff (reply.changes); // what the card shows, by id
     }
     if (reply.changes.empty())
         logTurn (outcomeWithoutChanges (result.end));

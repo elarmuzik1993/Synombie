@@ -1,5 +1,6 @@
 #include "synombie/ui/ModulationPanel.h"
 
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 
 #include <algorithm>
@@ -18,6 +19,11 @@ constexpr int padding = 6;
 constexpr int rowHeight = 50;
 constexpr int refreshHz = 15;
 
+juce::String toJuce (const std::string& text)
+{
+    return juce::String::fromUTF8 (text.data(), static_cast<int> (text.size()));
+}
+
 const char* const emptyHint = "No routes yet. Pick a source and a target, then Add.";
 } // namespace
 
@@ -26,14 +32,12 @@ class ModulationPanel::Row : public juce::Component
 {
 public:
     Row (const patch::ModRoute& route, std::function<void (double)> onAmount, std::function<void()> onRemove)
-        : name ({},
-                juce::String (route.source) + juce::String::fromUTF8 (" \xe2\x86\x92 ") + juce::String (route.target))
+        : name ({}, toJuce (schema::routeName (route.source, route.target)))
     {
-        const auto id = juce::String (route.source) + "->" + juce::String (route.target);
-        setComponentID (id);
+        setComponentID (juce::String (route.source) + "->" + juce::String (route.target));
 
         amount.setComponentID ("amount");
-        amount.setTitle (id + " amount");
+        amount.setTitle (name.getText() + " amount");
         amount.setRange (-1.0, 1.0, 0.01);
         amount.setNumDecimalPlacesToDisplay (2);
         amount.setDoubleClickReturnValue (true, 0.0);
@@ -43,7 +47,7 @@ public:
         amount.onValueChange = [this, onAmount] { onAmount (amount.getValue()); };
 
         remove.setComponentID ("remove");
-        remove.setTitle ("Remove " + id);
+        remove.setTitle ("Remove " + name.getText());
         remove.setTooltip ("Remove this route");
         // The row goes at the next refresh, not here: a button must outlive its own click.
         remove.onClick = [this, onRemove]
@@ -79,15 +83,19 @@ private:
 ModulationPanel::ModulationPanel (engine::PatchBinding& patchBinding)
     : binding (patchBinding)
 {
-    int itemId = 1;
-    for (const auto name : schema::modSources())
-        source.addItem (juce::String (std::string (name)), itemId++);
-    itemId = 1;
+    for (const auto id : schema::modSources())
+    {
+        sourceIds.emplace_back (id);
+        source.addItem (toJuce (schema::sourceName (id)), static_cast<int> (sourceIds.size()));
+    }
     for (const auto& spec : schema::parameters())
         if (spec.modulatable)
-            target.addItem (juce::String (std::string (spec.id)), itemId++);
-    source.setTextWhenNothingSelected ("source");
-    target.setTextWhenNothingSelected ("target");
+        {
+            targetIds.emplace_back (spec.id);
+            target.addItem (toJuce (schema::fullName (spec)), static_cast<int> (targetIds.size()));
+        }
+    source.setTextWhenNothingSelected ("Source");
+    target.setTextWhenNothingSelected ("Target");
     source.setTitle ("Modulation source");
     target.setTitle ("Modulation target");
 
@@ -137,7 +145,10 @@ bool ModulationPanel::hasRoute (const std::string& from, const std::string& to) 
 
 void ModulationPanel::add()
 {
-    const auto from = source.getText().toStdString(), to = target.getText().toStdString();
+    if (source.getSelectedId() == 0 || target.getSelectedId() == 0)
+        return;
+    const auto& from = sourceIds[static_cast<std::size_t> (source.getSelectedItemIndex())];
+    const auto& to = targetIds[static_cast<std::size_t> (target.getSelectedItemIndex())];
     if (hasRoute (from, to)) // adding it again would reset its amount
     {
         status.setText ("That route is already there: change its amount below.", juce::dontSendNotification);
@@ -210,7 +221,7 @@ void ModulationPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    g.drawText ("modulation", getLocalBounds().reduced (padding).removeFromTop (line),
+    g.drawText ("Modulation", getLocalBounds().reduced (padding).removeFromTop (line),
                 juce::Justification::centredLeft);
 }
 
@@ -223,7 +234,7 @@ void ModulationPanel::resized()
     auto pick = area.removeFromTop (line);
     addButton.setBounds (pick.removeFromRight (46));
     pick.removeFromRight (gap);
-    source.setBounds (pick.removeFromLeft (88));
+    source.setBounds (pick.removeFromLeft (110));
     pick.removeFromLeft (gap);
     target.setBounds (pick);
 

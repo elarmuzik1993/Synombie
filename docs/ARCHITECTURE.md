@@ -39,7 +39,7 @@ comma-separated list of modules in backticks, or `-` for none.
 | Module | Kind | May use | Owns | Runs on | Port of |
 |---|---|---|---|---|---|
 | `dsp` | pure | - | Signal maths: oscillators and unison, wavetable playback and band-limiting, filter, envelopes, LFOs, mod matrix application, drive, delay, the voice pool, smoothing; the audio-thread structures (`ModRoutes`, `Wavetable`) as plain immutable data | audio (`process`), any other (`prepare`) | `engine.py` (DSP) |
-| `schema` | pure | - | The parameter table (SCH-01): ids, types, ranges, scales, units, enum options, modulatable flags, mod sources; value parsing (`"2.1k"`, `"200ms"`); the compact LLM schema text | any (immutable) | `schema.py` |
+| `schema` | pure | - | The parameter table (SCH-01): ids, types, ranges, scales, units, enum options, modulatable flags, mod sources; value parsing (`"2.1k"`, `"200ms"`); the names people see in place of ids (`DisplayNames.h`); the compact LLM schema text | any (immutable) | `schema.py` |
 | `wavescript` | pure | - | The wavetable expression sandbox (WT-01, WT-02): parse, validate against the grammar and limits, evaluate to raw frames | build worker | `wavescript.py` |
 | `patch` | pure | `schema` | The patch model (PAT-01 to PAT-06): values, mod routes, wavetable expressions, meta; batches, transactions, diff, undo; the sparse preset JSON (SCH-04, SCH-05) | message | `patch.py` |
 | `render` | pure | `dsp`, `schema`, `patch`, `wavescript` | Patch to sound, written once: schema values to `dsp` settings, `ModRoutes` and band-limited `Wavetable` sets built from a patch, the offline note render the ears and History previews use, and variations of a patch (SND-03), which need to know what is heard | message, build and analysis workers | `engine.py` (patch to engine) |
@@ -103,7 +103,7 @@ code goes. A module is created with its first class and test, never empty ahead 
 | New thing | Goes in | Note |
 |---|---|---|
 | A sound-making stage (oscillator mode, filter type, effect) | `dsp`, its settings mapped in `render` | Unit test in `tests/unit/dsp/`; its parameters in `schema` |
-| A parameter | `schema` only | The id is saved state (SCH-02): never renamed. Host parameters, knob page, LLM schema and preset keys are generated from it; nothing else lists ids |
+| A parameter | `schema` only | The id is saved state (SCH-02): never renamed. Host parameters, knob page, LLM schema and preset keys are generated from it; nothing else lists ids. Its name comes from the id unless `DisplayNames.cpp` has a better one |
 | A mod source or target | `schema` (flag and source list), applied in `dsp`, resolved to indices in `render` | |
 | A patch rule (validation, clamping, diff, undo) | `patch` | Tools and UI call it; never re-check in a tool |
 | A tool, or a change to one | `tools`; the Python one in `reference/synthproto/tools.py` too | System prompt and MCP instructions are generated from the registry |
