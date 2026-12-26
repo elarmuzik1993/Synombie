@@ -20,7 +20,7 @@ include(CPM)
 CPMAddPackage(
     NAME JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 9.0.3              # be29c81492b6151c8ea8d14c840e1311963b3a83
+    GIT_TAG 9.0.7              # ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a
     GIT_SHALLOW TRUE
     SYSTEM TRUE
     OPTIONS "JUCE_BUILD_EXAMPLES OFF" "JUCE_BUILD_EXTRAS OFF")

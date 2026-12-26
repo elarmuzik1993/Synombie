@@ -216,7 +216,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 
 | ID | Check | Rules | Status |
 | --- | --- | --- | --- |
-| R90 | Allocation counter in every offline render: `allocationsInProcessBlock == 0`, counting allocations and frees through operator new and delete, plain and aligned (malloc only under `tsan`) | R01, R08, R30, R33 | Built (`tests/support/AllocationTracker`) |
+| R90 | Allocation counter in every offline render: `allocationsInProcessBlock == 0`, counting allocations and frees through operator new and delete, plain, aligned and nothrow (malloc only under `tsan`) | R01, R08, R30, R33 | Built (`tests/support/AllocationTracker`) |
 | R91 | RealtimeSanitizer: the `rtsan` preset (Clang 20+, `-fsanitize=realtime`) and its CI job run every test with the audio path marked `SYNOMBIE_NONBLOCKING`; a probe that mallocs must be caught | R01 to R06, including `malloc`, aligned `new` and locks the counter misses | Built |
 | R92 | Hand-over stress test: knob writes and structure swaps from another thread while rendering; zero allocations, no missed deadline, and afterwards the sound of a new instance given the same patch | R10, R20 to R27 | Built for the engine (`tests/integration/HandOverStressTests.cpp`); wavetable swaps still only in the prototype (`reference/rt/rt_handoff.cpp`, ctest `stress:`) until M4 |
 | R93 | `tsan` and `asan` presets and the CI sanitizer job | R02, R62, R70 | Built |

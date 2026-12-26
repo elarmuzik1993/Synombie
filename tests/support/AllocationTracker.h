@@ -14,8 +14,8 @@ struct HeapCounts
 /** Counts heap allocations and frees made by the current thread while it is alive
     (AUDIO-THREAD.md R01: the audio thread neither allocates nor frees).
 
-    The test executable replaces the global operator new and delete, plain and aligned
-    (std::align_val_t), to do the counting, so this sees everything that goes through them,
+    The test executable replaces the global operator new and delete, plain, aligned
+    (std::align_val_t) and nothrow, to do the counting, so this sees everything that goes through them,
     including the standard library's. Not counted: plain malloc and free, which JUCE's own
     containers (HeapBlock, Array, String) use; RealtimeSanitizer covers those (R91).
     Under ThreadSanitizer, whose runtime owns operator new, it counts through the sanitizer
