@@ -326,3 +326,81 @@ TEST_CASE ("placing a free LFO elsewhere fades, and a small correction does not"
     // From near its top to its bottom: 0.8 of level in 5 ms is at most 0.0034 a sample on top.
     CHECK (largestStep (0.75) <= still + 0.004);
 }
+
+namespace
+{
+/** The peak of each 100 ms of a second of a note, its level moved by a random LFO at 10 Hz. */
+std::vector<double> randomLevels (VoicePool& voices, bool free, int note, double from = 0.0)
+{
+    auto s = plain (0.5);
+    s.lfos[0] = { LfoShape::randomStep, 10.0, free, 0.0, 0.0 };
+    s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+    if (free)
+        voices.placeFreeLfo (0, from);
+    voices.noteOn (note, 1.0f);
+    const auto audio = render (voices, s, 48000);
+    voices.noteOff (note);
+    render (voices, s, 48000);
+    std::vector<double> levels;
+    for (std::size_t i = 0; i < 10; ++i)
+        levels.push_back (peak (audio, i * 4800 + 1000, i * 4800 + 4000));
+    return levels;
+}
+
+double furthest (const std::vector<double>& a, const std::vector<double>& b)
+{
+    double most = 0.0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        most = std::max (most, std::abs (a[i] - b[i]));
+    return most;
+}
+} // namespace
+
+TEST_CASE ("random LFOs: each note its own levels, a free one the same at each place of the song (ENG-19)",
+           "[dsp][modulation]")
+{
+    VoicePool voices, again;
+    voices.prepare (sampleRate);
+    again.prepare (sampleRate);
+
+    const auto first = randomLevels (voices, false, 93);
+    const auto second = randomLevels (voices, false, 93);
+    CHECK (furthest (first, second) > 0.2);
+    CHECK (furthest (first, randomLevels (again, false, 93)) == 0.0); // a render repeats
+
+    // The same place, whatever played before; another place, other levels.
+    const auto verse = randomLevels (voices, true, 93, 40.0);
+    CHECK (furthest (verse, randomLevels (again, true, 93, 40.0)) < 0.01);
+    CHECK (furthest (verse, randomLevels (voices, true, 93, 40.0)) < 0.01);
+    CHECK (furthest (verse, randomLevels (voices, true, 93, 80.0)) > 0.2);
+}
+
+TEST_CASE ("a random LFO moved by whole cycles fades to its new level", "[dsp][modulation]")
+{
+    auto s = plain (0.5);
+    s.lfos[0] = { LfoShape::randomStep, 0.1, true, 0.0, 0.0 };
+    s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (33, 1.0f);
+    auto audio = render (voices, s, 24640);
+    const auto stepIn = [] (const std::vector<float>& x, std::size_t from)
+    {
+        double step = 0.0;
+        for (std::size_t i = from + 1; i < x.size(); ++i)
+            step = std::max (step, static_cast<double> (std::abs (x[i] - x[i - 1])));
+        return step;
+    };
+    auto still = stepIn (audio, 4800);
+    for (int cycle = 1; cycle <= 8; ++cycle)
+    {
+        voices.placeFreeLfo (0, cycle + 0.05);
+        const auto after = render (voices, s, 9600);
+        const auto last = audio.back();
+        audio = after;
+        const auto now = stepIn (after, 480); // once the fade is over
+        CHECK (std::max (stepIn (after, 0), static_cast<double> (std::abs (after[0] - last)))
+               <= std::max (still, now) + 0.004);
+        still = now;
+    }
+}

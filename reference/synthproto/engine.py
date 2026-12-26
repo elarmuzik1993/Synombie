@@ -44,13 +44,14 @@ def adsr(n_total: int, n_gate: int, a_ms, d_ms, s, r_ms, sr=SR) -> np.ndarray:
     return env
 
 
-def lfo(shape: str, rate: float, n: int, sr=SR, phase: float = 0.0, fade_ms: float = 1.0) -> np.ndarray:
+def lfo(shape: str, rate: float, n: int, sr=SR, phase: float = 0.0, fade_ms: float = 1.0,
+        seed: int = 0) -> np.ndarray:
     """Worked out every BLOCK samples and a line between, as the plugin does, so a saw's or
     square's jump does not click. It starts at `phase` and reaches its full depth in `fade_ms`,
-    1 being no fade (ENG-18)."""
+    1 being no fade (ENG-18). `seed` picks the levels of the random shapes (ENG-19)."""
     at = np.arange(0, n + BLOCK, BLOCK)
     depth = np.clip(at / (fade_ms / 1000 * sr), 0, 1) if fade_ms > 1 else 1.0
-    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, np.mod(at * rate / sr + phase, 1.0)))
+    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, at * rate / sr + phase, seed))
 
 
 def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
@@ -63,7 +64,26 @@ def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
     return bpm / 60 / beats
 
 
-def _lfo_shape(shape: str, ph: np.ndarray) -> np.ndarray:
+def random_level(seed: int, cycle: np.ndarray) -> np.ndarray:
+    """The level of a random LFO's cycle, -1 to 1, spread evenly: from the seed and the cycle's number
+    alone, so any place can be worked out again. 32-bit sums, the same in the plugin (ENG-19)."""
+    def mix(x):
+        x = ((x ^ (x >> 16)) * 0x85EBCA6B) & 0xFFFFFFFF
+        x = ((x ^ (x >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF
+        return x ^ (x >> 16)
+    n = np.mod(np.asarray(cycle, dtype=np.int64), 1 << 32).astype(np.uint64)
+    start = np.uint64(mix((seed + 0x9E3779B9) & 0xFFFFFFFF))
+    return mix((start + n * 0x9E3779B9) & 0xFFFFFFFF) / 2.0**31 - 1
+
+
+def _lfo_shape(shape: str, cycles: np.ndarray, seed: int) -> np.ndarray:
+    whole = np.floor(cycles)
+    ph = cycles - whole
+    if shape == "random_step":
+        return random_level(seed, whole)
+    if shape == "random_smooth":
+        a, b = random_level(seed, whole), random_level(seed, whole + 1)
+        return a + (b - a) * ph * ph * (3 - 2 * ph)
     if shape == "sine":
         return np.sin(2 * np.pi * ph)
     if shape == "triangle":
@@ -192,8 +212,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
 
     src = {
         "env2": adsr(n, n_gate, v["env2.attack_ms"], v["env2.decay_ms"], v["env2.sustain"], v["env2.release_ms"], sr),
-        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr, v["lfo1.phase"], v["lfo1.fade_ms"]),
-        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr, v["lfo2.phase"], v["lfo2.fade_ms"]),
+        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr, v["lfo1.phase"], v["lfo1.fade_ms"], seed=16),
+        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr, v["lfo2.phase"], v["lfo2.fade_ms"], seed=17),
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

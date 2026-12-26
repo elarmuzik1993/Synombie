@@ -176,6 +176,12 @@ private:
 
     [[nodiscard]] bool counts (const Voice& v) const noexcept { return v.isActive() && ! v.stolen; }
     [[nodiscard]] std::uint32_t nextSeed() noexcept;
+    /** Random LFO levels: every note since reset() has its own, from 1; 0 is the free ones'. Apart from
+        nextSeed(), which the unison phases use. The prototype plays note 1. */
+    [[nodiscard]] static std::uint32_t lfoSeed (std::uint32_t noteNumber, std::size_t lfo) noexcept
+    {
+        return noteNumber * 16u + static_cast<std::uint32_t> (lfo);
+    }
     void aimGlides (const VoiceSettings& targets) noexcept;
     void readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept;
     void nextChunk (const VoiceSettings& targets, int numSamples) noexcept;

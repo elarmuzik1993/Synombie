@@ -68,6 +68,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-16 | Output limiter after the master volume: a patch or chord that is too loud is turned down, never clipped; nothing below −0.3 dBFS is touched (after the user heard distortion, 2026-12-24) | Eight loud notes stay under the ceiling; below it the output is bit for bit the same; a loud low sine keeps its shape within 1% |
 | ENG-17 | LFOs in time with the song: `lfo*.sync` sets how long one cycle lasts, from 8 bars to 1/32 with dotted and triplet lengths; off uses `rate_hz` (asked for by the user, 2026-12-26) | Every length within 1% at 60, 120 and 174 BPM, at any block size; a tempo change adds no click; without a tempo from the host, 120 or the last one told |
 | ENG-18 | How an LFO starts: `lfo*.start` restarts it with each note or lets it run on with the song, the same for every note; `lfo*.phase` is its start point and `lfo*.fade_ms` its fade-in per note | Free voices agree and the others do not; a free synced LFO is on the song's grid after a loop or jump, without a click; the first value matches `phase`; the fade reaches full depth on time; at the defaults every render is unchanged |
+| ENG-19 | Random LFO shapes: `random_step` holds a new level each cycle, `random_smooth` glides from each to the next | Two renders are identical; levels stay within -1 to 1 and spread evenly; the smooth one has no step; each note has its own levels, and a free one the same levels at the same place of the song |
 
 ### Parameter schema and presets (SCH)
 

@@ -13,7 +13,8 @@ namespace
 constexpr std::array<std::string_view, 7> wavetables { "basic_shapes", "sine",    "saw",   "square",
                                                        "pwm",          "formant", "custom" };
 constexpr std::array<std::string_view, 4> filterTypes { "lp12", "lp24", "hp12", "bp12" };
-constexpr std::array<std::string_view, 4> lfoShapes { "sine", "triangle", "saw", "square" };
+constexpr std::array<std::string_view, 6> lfoShapes { "sine",   "triangle",    "saw",
+                                                      "square", "random_step", "random_smooth" };
 constexpr std::array<std::string_view, 2> lfoStarts { "note", "free" };
 constexpr std::array<std::string_view, 18> syncLengths { "off",  "8bar",  "4bar", "2bar", "1bar", "1/2",
                                                          "1/4",  "1/8",   "1/16", "1/32", "1/2d", "1/4d",

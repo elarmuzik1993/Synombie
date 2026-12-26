@@ -37,6 +37,7 @@ Gate: reference test passes on 10 presets, real-time suite and sanitizers are cl
 - [x] Pitch bend and sustain pedal (ENG-10, ENG-11), also in the Python prototype so ENG-08 covers them
 - [x] LFOs in time with the song (ENG-17), the first step of the [LFO plan](../plans/2026-12-26-lfo-improvements.md)
 - [x] An LFO that starts with each note or runs with the song, its start point and fade-in (ENG-18), the second step
+- [x] Random LFO shapes, held or gliding (ENG-19), the third step
 - [x] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
 - [x] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
 - [x] Reference test against the Python prototype (ENG-08)
