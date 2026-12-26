@@ -10,7 +10,8 @@ _Updated 2026-12-26_
   it (CHT-06); Undo takes back accepted turns (PAT-05). Tested with a scripted model only. The chat and MCP
   run the same tools (`engine::ToolRunner`).
 - History (LIB-01, LIB-02): every sound the chat made, in memory (`engine::History`), loaded from the header.
-- Chat turns are logged (EVL-01), MCP edits not yet. The library can use `storage::IoWorker` too.
+  Any of them is saved to the library from there (LIB-03). The editor cannot load a library preset yet: agents can.
+- Chat turns are logged (EVL-01), MCP edits not yet.
 - The M1 Mac has the build with the chat's Undo (2026-12-26) installed as VST3. The Windows PC's is older (unverified).
 
 ## Next
@@ -19,7 +20,7 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
    brighter", two surprises, experimental, pedal and bend (2026-12-26, patches made by hand from the guide).
 2. Try the shorter sound guide with a real model: surprises still varied? Turn cost (turn log) against NFR-05?
 3. With keys set, run `synombie_engine_tests "[.live][hosted]"`; record replies over the hand-written fixtures.
-4. Save a History entry to the library from the editor (LIB-03), then taste signals (SND-04).
+4. Load library presets from the editor (today only the chat and agents can), then taste signals (SND-04).
 5. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
 
 ## Decisions

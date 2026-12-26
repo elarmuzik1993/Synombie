@@ -29,15 +29,24 @@ public:
 
     struct Entry
     {
-        std::uint64_t id = 0; // from 1, never used twice
-        juce::String prompt, model;
+        std::uint64_t id = 0;                 // from 1, never used twice
+        juce::String prompt, provider, model; // the provider by its preset id
         juce::Time made;
         patch::PatchState patch;            // the whole sound, as the turn left it
         std::vector<patch::Change> changes; // what the turn changed
         Decision decision = Decision::waiting;
+
+        enum class Saving
+        {
+            no,
+            now,
+            done
+        };
+        Saving saving = Saving::no; // to the library (LIB-03)
+        juce::String savedAs;       // the preset's name, once done
     };
 
-    /** Past this many the oldest goes (TDD "History and library storage"). */
+    /** Past this many the oldest unsaved one goes (TDD "History and library storage"). */
     static constexpr std::size_t maxEntries = 200;
 
     /** Adds a result and returns its id; the entry's own is ignored. */
@@ -45,6 +54,9 @@ public:
 
     /** Does nothing for an entry that is gone. */
     void decide (std::uint64_t id, Decision decision);
+
+    /** Whether the entry is on its way to the library or there, and its name. Nothing for one that is gone. */
+    void setSaving (std::uint64_t id, Entry::Saving saving, const juce::String& savedAs = {});
 
     /** Null for an entry that is gone. Valid until the next add(). */
     const Entry* find (std::uint64_t id) const noexcept;

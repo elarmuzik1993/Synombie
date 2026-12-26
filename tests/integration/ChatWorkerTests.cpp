@@ -9,10 +9,13 @@
 
 #include <juce_events/juce_events.h>
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -312,6 +315,123 @@ TEST_CASE ("every result lands in History and loads back exactly (LIB-01, LIB-02
     CHECK_FALSE (f.chat->loadResult (999));
 }
 
+TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent and preview (LIB-03)",
+           "[engine][chat][history][storage]")
+{
+    struct TemporaryFolder
+    {
+        juce::File parent = juce::File::createTempFile ("synombie-save");
+        ~TemporaryFolder() { parent.deleteRecursively(); }
+    } const temp;
+    const storage::PresetLibrary library (temp.parent.getChildFile ("Library"));
+    engine::SynthProcessor processor;
+    auto& binding = processor.getPatchBinding();
+    auto chat = std::make_unique<engine::ChatWorker> (binding,
+                                                      std::make_unique<test::ScriptedModel> (
+                                                          [] (const Results& results, int turn) {
+                                                              return results.empty() ? setsCutoff (400.0 + turn)
+                                                                                     : Says { "Done." };
+                                                          }),
+                                                      library);
+    const auto turn = [&chat] (const juce::String& prompt)
+    {
+        REQUIRE (chat->send ("ollama", "http://localhost:11434/v1", "test-model", prompt, {}));
+        const auto until = std::chrono::steady_clock::now() + 20s;
+        while (chat->isBusy() && std::chrono::steady_clock::now() < until)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        REQUIRE_FALSE (chat->isBusy());
+        return chat->getHistory().entries().back().id;
+    };
+    std::optional<engine::SavedResult> saved;
+    const auto save = [&] (std::uint64_t id)
+    {
+        saved.reset();
+        REQUIRE (chat->saveResult (id, [&saved] (const engine::SavedResult& s) { saved = s; }));
+        CHECK_FALSE (chat->saveResult (id, {})); // on its way already
+        const auto until = std::chrono::steady_clock::now() + 20s;
+        while (! saved && std::chrono::steady_clock::now() < until)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+        REQUIRE (saved.has_value());
+        INFO (saved->error);
+        REQUIRE (saved->error.empty());
+        return library.load (saved->name);
+    };
+
+    const auto id = turn ("dark bass with key sk-abcdefghijklmnop1234567890");
+    const auto sound = binding.patch().state();
+    const auto live = binding.toPresetJson();
+    const auto loaded = save (id);
+    CHECK (saved->name == "dark bass with key ***");
+    CHECK (loaded.state.values == sound.values);
+    CHECK (loaded.state.mods == sound.mods);
+    CHECK (binding.toPresetJson() == live); // saving is no edit
+    CHECK (chat->isUndecided());
+    CHECK (chat->getHistory().find (id)->savedAs == "dark bass with key ***");
+    CHECK_FALSE (chat->saveResult (id, {}));
+    CHECK_FALSE (chat->saveResult (999, {}));
+
+    const auto folder = library.list().at (0).folder;
+    const auto info = Json::parse (folder.getChildFile ("info.json").loadFileAsString().toStdString());
+    CHECK (info["prompt"] == "dark bass with key ***");
+    CHECK (info["provider"] == "ollama");
+    CHECK (info["model"] == "test-model");
+    CHECK (info["measurements"].contains ("centroid_hz"));
+    CHECK (info["parent"].is_null());
+    CHECK (info.contains ("created"));
+    const auto tags = library.list().at (0).tags;
+    CHECK (std::count (tags.begin(), tags.end(), "bass") == 1);
+    CHECK (std::count (tags.begin(), tags.end(), "dark") == 1);
+
+    juce::OggVorbisAudioFormat ogg;
+    const std::unique_ptr<juce::AudioFormatReader> reader (
+        ogg.createReaderFor (folder.getChildFile ("preview.ogg").createInputStream().release(), true));
+    REQUIRE (reader != nullptr);
+    CHECK (reader->numChannels == 2);
+    CHECK (static_cast<double> (reader->lengthInSamples) / reader->sampleRate == Catch::Approx (4.0).margin (0.05));
+    juce::AudioBuffer<float> heard (2, static_cast<int> (reader->lengthInSamples));
+    REQUIRE (reader->read (&heard, 0, heard.getNumSamples(), 0, true, true));
+    CHECK (heard.getMagnitude (0, heard.getNumSamples()) > 0.05f);
+    CHECK (heard.getMagnitude (0, heard.getNumSamples()) <= 1.0f);
+
+    SECTION ("a name that is taken gets a number, and a sound made from a preset names it as its parent")
+    {
+        auto preset = patch::PatchState();
+        preset.meta = { { "name", "Darker" }, { "tags", Json::array() } };
+        REQUIRE (library.save (preset, Json::object()).error.empty());
+        chat->accept();
+        binding.edit (
+            [&] (patch::Patch& p)
+            {
+                p.replace (preset);
+                return true;
+            });
+        save (turn ("darker"));
+        CHECK (saved->name == "darker 2");
+        for (const auto& entry : library.list())
+            if (entry.name == "darker 2")
+                CHECK (Json::parse (entry.folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
+                       == "Darker");
+    }
+    SECTION ("closing the synth during a save finishes it")
+    {
+        const auto next = turn ("an unusually long description of a sound that goes on and on");
+        bool told = false;
+        REQUIRE (chat->saveResult (next, [&told] (const engine::SavedResult&) { told = true; }));
+        chat.reset(); // waits for its disk worker
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        CHECK_FALSE (told);
+        CHECK (library.load ("an unusually long description of a sound").ok());
+    }
+    SECTION ("a library that cannot be written says so, and the result can be saved again")
+    {
+        engine::History::Entry entry;
+        entry.prompt = "x";
+        const auto file = temp.parent.getChildFile ("a file");
+        REQUIRE (file.replaceWithText ("not a folder"));
+        CHECK_FALSE (engine::saveToLibrary (storage::PresetLibrary (file), entry).error.empty());
+    }
+}
+
 TEST_CASE ("nothing loads while a turn runs", "[engine][chat][history]")
 {
     int turns = 0;
@@ -343,6 +463,18 @@ TEST_CASE ("History keeps the newest 200", "[engine][history]")
     REQUIRE (history.find (6) != nullptr);
     history.decide (5, engine::History::Decision::accepted); // gone: nothing happens
     CHECK (history.entries().back().id == engine::History::maxEntries + 5);
+}
+
+TEST_CASE ("a saved result outlasts older unsaved ones in History", "[engine][history]")
+{
+    engine::History history;
+    const auto saved = history.add ({});
+    history.setSaving (saved, engine::History::Entry::Saving::done, "Kept");
+    for (std::size_t i = 0; i < engine::History::maxEntries; ++i)
+        history.add ({});
+    CHECK (history.entries().size() == engine::History::maxEntries);
+    REQUIRE (history.find (saved) != nullptr);
+    CHECK (history.find (saved + 1) == nullptr);
 }
 
 TEST_CASE ("undo takes back the chat's own turn and nothing made since", "[engine][chat][mcp]")

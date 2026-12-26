@@ -46,6 +46,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (chatSwitch);
     addAndMakeVisible (hint);
     historyButton.setComponentID ("history");
+    historyButton.onMessage = [this] (const juce::String& message)
+    { hint.setText (message, juce::dontSendNotification); };
     addAndMakeVisible (historyButton);
     addAndMakeVisible (knobs);
     addAndMakeVisible (modulation);

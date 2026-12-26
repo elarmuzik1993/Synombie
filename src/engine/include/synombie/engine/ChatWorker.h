@@ -4,8 +4,10 @@
 #include "synombie/agent/ITurnLog.h"
 #include "synombie/engine/History.h"
 #include "synombie/engine/PatchBinding.h"
+#include "synombie/engine/ResultSaver.h"
 #include "synombie/engine/ToolRunner.h"
 #include "synombie/patch/Diff.h"
+#include "synombie/storage/IoWorker.h"
 #include "synombie/storage/UserSettings.h"
 
 #include <juce_events/juce_events.h>
@@ -71,7 +73,8 @@ public:
     ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                 storage::PresetLibrary presets = storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
                 std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
-                std::shared_ptr<agent::ITurnLog> turnLog = nullptr); // without one, no turn is logged
+                std::shared_ptr<agent::ITurnLog> turnLog = nullptr, // without one, no turn is logged
+                std::shared_ptr<storage::IoWorker> ioWorker = std::make_shared<storage::IoWorker>());
     ~ChatWorker() override;
 
     /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
@@ -119,6 +122,11 @@ public:
     /** Puts a result back exactly as it was, as one undo step (LIB-02); with the chat off too. What
         waits is accepted first, as by a new prompt. False while a turn runs or for an entry that is gone. */
     bool loadResult (std::uint64_t id);
+
+    /** Saves a result to the library (LIB-03) on the I/O worker; `done` runs later on the message thread,
+        unless this chat is gone by then: the save itself is always finished. Any time, also while a turn
+        runs. False for an entry that is gone, saved already or on its way. */
+    bool saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done);
 
     /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
         them; getRevision() moves whenever they change. */
@@ -178,6 +186,8 @@ private:
     std::unique_ptr<agent::IHttpClient> http;
     std::shared_ptr<storage::UserSettings> settings;
     std::shared_ptr<agent::ITurnLog> log;
+    const std::shared_ptr<storage::IoWorker> disk;
+    const storage::PresetLibrary library;
     ToolRunner runner;
     Host host { runner };
     Clock clock;

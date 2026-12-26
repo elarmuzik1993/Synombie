@@ -367,6 +367,44 @@ std::string soundGuide()
     return whole.dump();
 }
 
+std::vector<std::string> tagsFor (const std::string& prompt, const nlohmann::json& measurements)
+{
+    constexpr std::size_t mostTags = 8;
+    const auto& whole = parsedGuide();
+
+    std::vector<std::string> tags;
+    const auto add = [&tags] (const std::string& tag)
+    {
+        if (tags.size() < mostTags && std::find (tags.begin(), tags.end(), tag) == tags.end())
+            tags.push_back (tag);
+    };
+    const auto words = wordsIn (prompt);
+    for (const auto& recipe : whole["recipes"])
+        for (const auto& kind : kindsNamed (recipe, words))
+            add (kind);
+
+    const auto within = [&measurements] (const std::string& measure, const OrderedJson& range)
+    {
+        const auto value = measurements.find (measure);
+        return value != measurements.end() && value->is_number()
+            && (range[0].is_null() || value->get<double>() >= range[0].get<double>())
+            && (range[1].is_null() || value->get<double>() <= range[1].get<double>());
+    };
+    // One word each for brightness, attack, movement and width; the guide has more, and closer ones.
+    for (const auto* word : { "dark", "bright", "punchy", "soft", "wobble", "moving", "mono", "wide" })
+    {
+        const auto& target = whole["targets"][word];
+        bool met = true;
+        for (const auto& [measure, range] : target.items())
+            met = met && within (measure, range);
+        if (met)
+            add (word);
+    }
+    if (const auto rate = measurements.find ("movement_rate_hz"); rate != measurements.end() && rate->is_null())
+        add ("static");
+    return tags;
+}
+
 ToolResult getSoundGuide (const nlohmann::json& args)
 {
     if (const auto names = args.find ("names"); names != args.end() && ! names->empty())

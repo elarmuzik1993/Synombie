@@ -31,7 +31,8 @@ juce::String lineFor (const engine::History::Entry& entry)
     auto prompt = entry.prompt.replaceCharacters ("\r\n\t", "   ");
     if (prompt.length() > promptCharacters)
         prompt = prompt.substring (0, promptCharacters).trimEnd() + "...";
-    return entry.made.formatted ("%H:%M") + "  " + prompt + "  (" + describe (entry.decision) + ")";
+    return entry.made.formatted ("%H:%M") + "  " + prompt + "  (" + describe (entry.decision)
+        + (entry.saving == engine::History::Entry::Saving::done ? ", saved as " + entry.savedAs : juce::String()) + ")";
 }
 } // namespace
 
@@ -39,7 +40,8 @@ HistoryButton::HistoryButton (engine::ChatWorker& worker)
     : juce::TextButton ("History"),
       chat (worker)
 {
-    setTooltip ("Every sound the chat made since this SYNOMBIE was opened. Click one to load it.");
+    setTooltip (
+        "Every sound the chat made since this SYNOMBIE was opened. Click one to load it, or save it to your library.");
     onClick = [this] { menu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)); };
     refresh();
     startTimerHz (refreshHz);
@@ -79,7 +81,35 @@ juce::PopupMenu HistoryButton::menu()
                             if (self != nullptr)
                                 self->chat.loadResult (id);
                         });
+
+    juce::PopupMenu unsaved;
+    for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry)
+        if (entry->saving == engine::History::Entry::Saving::no)
+            unsaved.addItem (lineFor (*entry),
+                             [self, id = entry->id]
+                             {
+                                 if (self != nullptr)
+                                     self->save (id);
+                             });
+    result.addSeparator();
+    result.addSubMenu ("Save to library", unsaved, unsaved.getNumItems() > 0);
     return result;
+}
+
+void HistoryButton::save (std::uint64_t id)
+{
+    const juce::Component::SafePointer<HistoryButton> self (this);
+    chat.saveResult (id,
+                     [self] (const engine::SavedResult& saved)
+                     {
+                         if (self == nullptr || ! self->onMessage)
+                             return;
+                         const auto toJuce = [] (const std::string& s)
+                         { return juce::String::fromUTF8 (s.data(), static_cast<int> (s.size())); };
+                         self->onMessage (saved.error.empty()
+                                              ? "Saved to your library as \"" + toJuce (saved.name) + "\"."
+                                              : "Not saved. " + toJuce (saved.error));
+                     });
 }
 
 } // namespace synombie::ui

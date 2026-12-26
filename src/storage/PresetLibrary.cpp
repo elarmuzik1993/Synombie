@@ -2,7 +2,10 @@
 
 #include "synombie/patch/CloseMatches.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace synombie::storage
@@ -14,6 +17,7 @@ using json = nlohmann::json;
 
 constexpr const char* presetFile = "preset.json";
 constexpr const char* infoFile = "info.json";
+constexpr const char* previewFile = "preview.ogg";
 constexpr juce::int64 largestPreset = 1 << 20; // a real one is a few kB
 
 juce::String toJuce (std::string_view text)
@@ -39,6 +43,23 @@ std::string read (const juce::File& file)
 {
     return file.existsAsFile() && file.getSize() <= largestPreset ? file.loadFileAsString().toStdString()
                                                                   : std::string();
+}
+
+bool write (const juce::File& file, const PresetLibrary::Preview& preview)
+{
+    std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+    if (stream == nullptr || preview.left.size() != preview.right.size())
+        return false;
+
+    juce::OggVorbisAudioFormat ogg;
+    const auto writer = ogg.createWriterFor (stream,
+                                             juce::AudioFormatWriterOptions {}
+                                                 .withSampleRate (preview.sampleRate)
+                                                 .withNumChannels (2)
+                                                 .withBitsPerSample (ogg.getPossibleBitDepths().getLast())
+                                                 .withQualityOptionIndex (ogg.getQualityOptions().size() / 2));
+    const float* const channels[] { preview.left.data(), preview.right.data() };
+    return writer != nullptr && writer->writeFromFloatArrays (channels, 2, static_cast<int> (preview.left.size()));
 }
 
 patch::LoadedPreset refuse (std::string why)
@@ -95,7 +116,8 @@ std::vector<PresetLibrary::Entry> PresetLibrary::list() const
     return entries;
 }
 
-PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const json& info) const
+PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const json& info,
+                                          const Preview* preview) const
 {
     const auto name = state.meta.value ("name", std::string());
     const auto saved = list();
@@ -110,7 +132,8 @@ PresetLibrary::Saved PresetLibrary::save (const patch::PatchState& state, const 
         return { {}, "The library folder cannot be written: " + made.getErrorMessage().toStdString() };
 
     // preset.json last: until it is there, list() does not see a half-written preset.
-    if (folder.getChildFile (infoFile).replaceWithText (toJuce (info.dump (1)), false, false, "\n")
+    if ((preview == nullptr || write (folder.getChildFile (previewFile), *preview))
+        && folder.getChildFile (infoFile).replaceWithText (toJuce (info.dump (1)), false, false, "\n")
         && folder.getChildFile (presetFile).replaceWithText (toJuce (patch::toPresetJson (state)), false, false, "\n"))
         return { folder, {} };
 

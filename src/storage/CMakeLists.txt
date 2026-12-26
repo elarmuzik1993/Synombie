@@ -15,4 +15,5 @@ target_link_libraries(synombie_storage INTERFACE
     synombie::agent
     synombie::patch
     nlohmann_json::nlohmann_json
+    juce::juce_audio_formats   # the presets' Ogg previews
     juce::juce_core)

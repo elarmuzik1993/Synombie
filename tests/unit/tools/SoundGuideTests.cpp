@@ -8,6 +8,7 @@
 
 #include <set>
 #include <string>
+#include <vector>
 
 using namespace synombie;
 using json = nlohmann::json;
@@ -30,6 +31,25 @@ Names namesIn (const json& entries)
     return names;
 }
 } // namespace
+
+TEST_CASE ("tags come from the prompt's nouns and the guide's own targets (LIB-03)", "[tools][guide]")
+{
+    using Tags = std::vector<std::string>;
+    CHECK (tools::tagsFor ("dark reese bass, please",
+                           { { "centroid_hz", 400 },
+                             { "attack_ms", 5 },
+                             { "stereo_width", 0.5 },
+                             { "movement_rate_hz", 0.4 },
+                             { "brightness_movement", 0.1 } })
+           == Tags { "bass", "reese", "dark", "punchy", "moving", "wide" });
+    CHECK (
+        tools::tagsFor (
+            "two soft pads",
+            { { "centroid_hz", 1200 }, { "attack_ms", 900 }, { "stereo_width", 0 }, { "movement_rate_hz", nullptr } })
+        == Tags { "pad", "soft", "mono", "static" });
+    CHECK (tools::tagsFor ("something", { { "silent", true }, { "summary", "silent" } }).empty());
+    CHECK (tools::tagsFor ("reese sub 808 trap wobble growl acid pad lead bell", json::object()).size() == 8);
+}
 
 TEST_CASE ("the guide sends the recipes a description names", "[tools][guide]")
 {

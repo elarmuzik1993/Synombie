@@ -240,14 +240,17 @@ TEST_CASE ("the History button lists the results, newest first, and loads the on
     CHECK (button.isEnabled());
 
     auto shown = items();
-    REQUIRE (shown.size() == 2);
+    REQUIRE (shown.size() == 3);
+    CHECK (shown[2].text == "Save to library");
+    REQUIRE (shown[2].subMenu != nullptr);
+    CHECK (shown[2].subMenu->getNumItems() == 2);
     CHECK (shown[0].text.contains ("again"));
     CHECK (shown[1].text.endsWith ("darker  (rejected)"));
 
     shown[1].action();
     CHECK (f.cutoff() == Catch::Approx (900.0));
     shown = items();
-    REQUIRE (shown.size() == 3);
+    REQUIRE (shown.size() == 4);
     CHECK (shown[0].text.startsWith ("Undo"));
     shown[0].action();
     CHECK (f.cutoff() == Catch::Approx (8000.0));

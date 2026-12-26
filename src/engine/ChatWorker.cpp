@@ -34,11 +34,13 @@ agent::TurnOutcome outcomeWithoutChanges (agent::TurnEnd end)
 
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                         storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings,
-                        std::shared_ptr<agent::ITurnLog> turnLog)
+                        std::shared_ptr<agent::ITurnLog> turnLog, std::shared_ptr<storage::IoWorker> ioWorker)
     : binding (patchBinding),
       http (std::move (client)),
       settings (std::move (userSettings)),
       log (std::move (turnLog)),
+      disk (std::move (ioWorker)),
+      library (presets),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
       session (*http, host, clock),
       instanceId (newId()),
@@ -127,9 +129,16 @@ ChatWorker::Reply ChatWorker::finish()
     transcript.back().reply = reply;
     transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
     if (! reply.changes.empty())
-        transcript.back().result =
-            history.add ({ 0, transcript.back().prompt, provider.model, juce::Time::getCurrentTime(),
-                           binding.patch().state(), reply.changes });
+    {
+        History::Entry entry;
+        entry.prompt = transcript.back().prompt;
+        entry.provider = provider.presetId;
+        entry.model = provider.model;
+        entry.made = juce::Time::getCurrentTime();
+        entry.patch = binding.patch().state();
+        entry.changes = reply.changes;
+        transcript.back().result = history.add (std::move (entry));
+    }
     ++revision;
     if (unlogged)
     {
@@ -255,6 +264,36 @@ bool ChatWorker::loadResult (std::uint64_t id)
     if (rememberStep (before, {}, prompt)) // nothing changed when it is what plays already
         session.loaded (prompt);
     ++revision;
+    return true;
+}
+
+bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    using Saving = History::Entry::Saving;
+    const auto* entry = history.find (id);
+    if (entry == nullptr || entry->saving != Saving::no)
+        return false;
+
+    // The job has copies only: this chat may be gone before it runs.
+    history.setSaving (id, Saving::now);
+    disk->post (
+        [this, id, token = alive, to = library, result = *entry, onDone = std::move (done)]
+        {
+            const auto saved = saveToLibrary (to, result);
+            juce::MessageManager::callAsync (
+                [this, id, token, saved, onDone]
+                {
+                    if (! token->load())
+                        return;
+                    if (saved.error.empty())
+                        history.setSaving (id, Saving::done, toString (saved.name));
+                    else
+                        history.setSaving (id, Saving::no);
+                    if (onDone)
+                        onDone (saved);
+                });
+        });
     return true;
 }
 

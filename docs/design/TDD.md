@@ -220,12 +220,12 @@ History is per session and in memory; the library is plain files in a folder the
 ```
 Library/
   Dark reese/
-    preset.json      sparse preset (format above)
-    info.json        prompt, model, provider, measurements, auto-tags, parent preset, created
-    preview.ogg      4 s render of MIDI 48, rendered on the analysis worker
+    preset.json      sparse preset (format above); its meta holds the name and auto-tags
+    info.json        prompt, model, provider, measurements, parent preset, created
+    preview.ogg      4 s render of MIDI 48, rendered on the I/O worker
 ```
 
-**Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (pluck, pad), movement (static, wobble), width (mono, wide), plus nouns from the prompt such as bass, pad or lead. Up to 8 tags.
+**Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (punchy, soft), movement (static, moving, wobble), width (mono, wide), by the sound guide's own targets, plus nouns from the prompt such as bass, pad or lead, as its recipes list them (`tools::tagsFor`). Up to 8 tags. The name is the prompt's first words, with a number when it is taken.
 
 The folder layout leaves room for the product phase: search by words and by sound reads info.json (LIB-05), and continuing from a preset uses the parent field (LIB-06).
 
