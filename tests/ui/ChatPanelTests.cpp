@@ -51,7 +51,7 @@ struct Fixture
     void open()
     {
         panel = std::make_unique<ui::ChatPanel> (chat);
-        panel->setSize (948, ui::ChatPanel::preferredHeight);
+        panel->setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
     }
 
     void click (const char* id) { child<juce::TextButton> (*panel, id).onClick(); }
@@ -362,15 +362,50 @@ TEST_CASE ("an empty message is not sent, and a failure is told in the conversat
     CHECK_FALSE (f.shows ("diff"));
 }
 
-TEST_CASE ("the editor has room for the chat below the knobs", "[ui][chat]")
+TEST_CASE ("the editor has room for the chat beside the knobs, under the routes", "[ui][chat]")
 {
     engine::SynthProcessor p;
     ui::SynthEditor editor (p);
     const auto& panel = editor.getChatPanel();
 
     CHECK (panel.getHeight() == ui::ChatPanel::preferredHeight);
-    CHECK (panel.getBottom() <= editor.getHeight());
-    CHECK (panel.getY() >= editor.getKnobPage().getBottom());
+    CHECK (editor.getContent().getLocalBounds().contains (panel.getBounds()));
+    CHECK (panel.getX() >= editor.getKnobPage().getRight());
+    CHECK (panel.getY() >= editor.getModulationPanel().getBottom());
+}
+
+TEST_CASE ("the provider folds away, and the chat says which one it is", "[ui][chat]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    auto& connection = child<juce::TextButton> (*f.panel, "connection");
+    child<juce::TextEditor> (*f.panel, "model").setText ("some-model");
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (20); // the editor tells of it later
+    CHECK_THAT (connection.getButtonText().toStdString(), ContainsSubstring ("some-model"));
+
+    const auto open = connection.getToggleState();
+    f.click ("connection");
+    CHECK (f.shows ("model") != open);
+    f.click ("connection");
+    CHECK (f.shows ("model") == open);
+    f.send ("darker");
+    f.waitForTurn();
+    CHECK_FALSE (f.shows ("baseUrl")); // room for the answer
+
+    // Everything that shows has its own place, with the changes waiting and the provider open too.
+    f.click ("connection");
+    REQUIRE (f.shows ("diff"));
+    std::vector<juce::Component*> shown;
+    for (auto* c : f.panel->getChildren())
+        if (c->isVisible())
+            shown.push_back (c);
+    for (std::size_t i = 0; i < shown.size(); ++i)
+    {
+        INFO (shown[i]->getComponentID().toStdString());
+        CHECK_FALSE (shown[i]->getBounds().isEmpty());
+        CHECK (f.panel->getLocalBounds().contains (shown[i]->getBounds()));
+        for (std::size_t j = i + 1; j < shown.size(); ++j)
+            CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
+    }
 }
 
 TEST_CASE ("the switch in the header hides the chat in every editor, and brings it back (CHT-06)", "[ui][chat]")
@@ -379,22 +414,23 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     engine::SynthProcessor p (settings), q (settings);
     ui::SynthEditor editor (p), other (q);
     const auto full = editor.getHeight();
+    const auto routes = editor.getModulationPanel().getHeight();
     const auto knobs = editor.getKnobPage().getBounds();
-    auto& chatSwitch = child<juce::ToggleButton> (editor, "chatSwitch");
+    auto& chatSwitch = child<juce::ToggleButton> (editor.getContent(), "chatSwitch");
     CHECK (chatSwitch.getToggleState());
 
     chatSwitch.setToggleState (false, juce::sendNotificationSync);
     CHECK_FALSE (p.getChat().isOn());
     CHECK_FALSE (editor.getChatPanel().isVisible());
-    CHECK (editor.getHeight() < full);
-    CHECK (child<juce::Component> (editor, "history").isVisible()); // both work with the chat off
-    CHECK (child<juce::Component> (editor, "library").isVisible());
+    CHECK (editor.getHeight() == full); // the routes take its room
+    CHECK (editor.getModulationPanel().getHeight() > routes);
+    CHECK (child<juce::Component> (editor.getContent(), "history").isVisible()); // both work with the chat off
+    CHECK (child<juce::Component> (editor.getContent(), "library").isVisible());
     CHECK (editor.getKnobPage().getBounds() == knobs);
-    CHECK (editor.getMcpPanel().getBottom() <= editor.getHeight());
 
     other.followChatSwitch(); // its timer's work
     CHECK_FALSE (other.getChatPanel().isVisible());
-    CHECK_FALSE (child<juce::ToggleButton> (other, "chatSwitch").getToggleState());
+    CHECK_FALSE (child<juce::ToggleButton> (other.getContent(), "chatSwitch").getToggleState());
     CHECK_FALSE (ui::SynthEditor (q).getChatPanel().isVisible()); // opened while it is off
 
     chatSwitch.setToggleState (true, juce::sendNotificationSync);

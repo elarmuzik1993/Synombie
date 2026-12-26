@@ -27,7 +27,7 @@ nothing looks like any other. This pass fixes those; the look stays as it is unt
 - **MCP folds into a Connect button** beside History and Library. It is set up once and then takes 114 px
   for nothing. The button shows whether it is on.
 - **The chat's provider, address and model fold** into one line that opens on a click.
-- That makes 1348 x 700 px, about a third less height, chat on or off.
+- That makes 1348 x 720 px, 30% less height, chat on or off.
 - **It resizes by scaling,** 60 to 150% at a fixed shape, by dragging the corner. The size is a user
   setting like the chat switch, not part of the preset or the project. It never opens larger than the
   screen.
@@ -62,7 +62,7 @@ Each is its own PR, with its tests, a picture of the window, and can be used bef
 
 | Step | What | Done when |
 |---|---|---|
-| 1 | The window: chat on the right, Connect button, scaling | At 100% it is at most 720 px tall, chat on or off; every control is inside it at 60, 100 and 150%; the size comes back in a new instance; pluginval passes |
+| 1 (built) | The window: chat on the right, Connect button, scaling | At 100% it is at most 720 px tall, chat on or off; every control is inside it at 60, 100 and 150%; the size comes back in a new instance; pluginval passes |
 | 2 | Names | No control, route or diff row shows an id; every parameter's host name is unique; ids, presets and saved states are unchanged; the AI's instructions are the same text |
 | 3 | Grouping and dimming | Each case above dims and comes back, also when the host or the AI moves the knob; a dimmed knob still turns |
 | 4 | Example chips | A click fills the prompt and sends nothing |

@@ -66,7 +66,7 @@ Six hosts, each run at the end of M0, M2 and M3 (HST-01 to HST-04). Every host r
 1. Plugin scans and opens; knob page shows every parameter.
 2. Plays MIDI with no clicks; CPU within NFR-03.
 3. Save and reopen the DAW project: patch identical (HST-03).
-4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed). A network capture during the turn shows only the chosen provider (NFR-08). Then switch chat off: the panel goes, the knob page fills the editor, a capture while playing and editing shows no provider traffic, and reopening the host keeps it off (CHT-06).
+4. Chat makes one real turn through OpenRouter and one through Ollama (outbound HTTPS and localhost allowed). A network capture during the turn shows only the chosen provider (NFR-08). Then switch chat off: the panel goes, the mod routes take its room, a capture while playing and editing shows no provider traffic, and reopening the host keeps it off (CHT-06).
 5. MCP switched on: Claude Code connects and turns a knob.
 6. Four instances: chat and MCP edits stay in their own instance (HST-04).
 7. Close the plugin during a chat turn: no crash, no hang.

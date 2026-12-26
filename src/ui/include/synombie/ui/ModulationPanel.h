@@ -24,7 +24,7 @@ public:
     explicit ModulationPanel (engine::PatchBinding& binding);
     ~ModulationPanel() override;
 
-    static constexpr int preferredWidth = 300;
+    static constexpr int preferredWidth = 360;
     static constexpr double newRouteAmount = 0.25;
 
     /** Shows the patch's routes as they are now; a timer calls it, so a caller seldom has to. */

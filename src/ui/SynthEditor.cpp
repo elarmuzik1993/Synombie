@@ -1,24 +1,31 @@
 #include "synombie/ui/SynthEditor.h"
 
+#include <algorithm>
+#include <cmath>
+#include <initializer_list>
+
 namespace synombie::ui
 {
 
 namespace
 {
-constexpr int mainWidth = 948; // the knobs and the strips below them
+constexpr int mainWidth = 948; // the knobs
 constexpr int margin = 16;
 constexpr int headerHeight = 56;
 constexpr int gap = 8;
 constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
 constexpr int refreshHz = 10;
+constexpr int smallestRoutes = 212; // the mod routes above the chat
+constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
-const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound in the chat below.";
+const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound in the chat.";
 const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
 } // namespace
 
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
+      synth (p),
       chat (p.getChat()),
       historyButton (p.getChat()),
       libraryButton (p.getChat()),
@@ -43,24 +50,53 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
                           juce::dontSendNotification);
     };
 
-    addAndMakeVisible (title);
-    addAndMakeVisible (chatSwitch);
-    addAndMakeVisible (hint);
+    connectButton.setComponentID ("connect");
+    connectButton.setTooltip ("Let Claude Code or Antigravity turn the knobs. Lit while it is on.");
+    connectButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
+    connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
+
+    addAndMakeVisible (content);
+    content.addAndMakeVisible (title);
+    content.addAndMakeVisible (chatSwitch);
+    content.addAndMakeVisible (hint);
+    content.addAndMakeVisible (connectButton);
     historyButton.setComponentID ("history");
     libraryButton.setComponentID ("library");
     historyButton.onMessage = libraryButton.onMessage = [this] (const juce::String& message)
     { hint.setText (message, juce::dontSendNotification); };
-    addAndMakeVisible (historyButton);
-    addAndMakeVisible (libraryButton);
-    addAndMakeVisible (knobs);
-    addAndMakeVisible (modulation);
-    addChildComponent (chatPanel);
-    addAndMakeVisible (mcpPanel);
+    content.addAndMakeVisible (historyButton);
+    content.addAndMakeVisible (libraryButton);
+    content.addAndMakeVisible (knobs);
+    content.addAndMakeVisible (modulation);
+    content.addChildComponent (chatPanel);
+    content.addChildComponent (mcpPanel); // last: over the others
+    content.addMouseListener (this, true);
 
     chatPanel.setVisible (chat.isOn());
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
     hint.setText (chat.isOn() ? hintWithChat : hintWithoutChat, juce::dontSendNotification);
-    setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin, heightNow());
+
+    // The page decides the height: a new schema row that wraps to a new row grows the editor.
+    const auto body =
+        juce::jmax (knobs.getHeightForWidth (mainWidth), smallestRoutes + gap + ChatPanel::preferredHeight);
+    content.setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin, headerHeight + body + 2 * margin);
+    layOut();
+
+    const auto designed = content.getLocalBounds();
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    const auto* display = displays.getDisplayForPoint (juce::Desktop::getMousePosition().toFloat());
+    const auto scale = openingScale (synth.getUserSettings().getWindowScale(), designed,
+                                     display != nullptr ? display->userBounds.toNearestInt() : juce::Rectangle<int>());
+    const auto sized = [&designed] (double by)
+    {
+        return juce::Point<int> (juce::roundToInt (designed.getWidth() * by),
+                                 juce::roundToInt (designed.getHeight() * by));
+    };
+    setResizable (true, true);
+    setResizeLimits (sized (smallestScale).x, sized (smallestScale).y, sized (largestScale).x, sized (largestScale).y);
+    getConstrainer()->setFixedAspectRatio (static_cast<double> (designed.getWidth()) / designed.getHeight());
+    setSize (sized (scale).x, sized (scale).y);
+    rememberedScale = getScale();
     startTimerHz (refreshHz);
 }
 
@@ -69,11 +105,42 @@ SynthEditor::~SynthEditor()
     stopTimer();
 }
 
-int SynthEditor::heightNow()
+double SynthEditor::openingScale (double wanted, juce::Rectangle<int> designed, juce::Rectangle<int> screen)
 {
-    // The page decides the height: a new schema row that wraps to a new row grows the editor.
-    return headerHeight + knobs.getHeightForWidth (mainWidth) + gap
-        + (chatPanel.isVisible() ? ChatPanel::preferredHeight + gap : 0) + McpPanel::preferredHeight + 2 * margin;
+    auto scale = std::isfinite (wanted) ? wanted : 1.0;
+    if (! screen.isEmpty())
+        scale = std::min ({ scale, static_cast<double> (screen.getWidth()) / designed.getWidth(),
+                            static_cast<double> (screen.getHeight() - hostBars) / designed.getHeight() });
+    return juce::jlimit (smallestScale, largestScale, scale);
+}
+
+void SynthEditor::rememberSize()
+{
+    // The size it opened at is not one the user chose: a small screen must not shrink it on a large one.
+    if (std::abs (getScale() - rememberedScale) < 0.001
+        || juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown())
+        return;
+    rememberedScale = getScale();
+    synth.getUserSettings().setWindowScale (rememberedScale);
+}
+
+void SynthEditor::timerCallback()
+{
+    followChatSwitch();
+    rememberSize();
+    connectButton.setToggleState (synth.getMcpServer().isRunning(), juce::dontSendNotification);
+}
+
+void SynthEditor::showConnect (bool open)
+{
+    mcpPanel.setVisible (open);
+}
+
+void SynthEditor::mouseDown (const juce::MouseEvent& event)
+{
+    const auto* at = event.eventComponent;
+    if (mcpPanel.isVisible() && at != &mcpPanel && ! mcpPanel.isParentOf (at) && at != &connectButton)
+        showConnect (false);
 }
 
 void SynthEditor::followChatSwitch()
@@ -85,7 +152,7 @@ void SynthEditor::followChatSwitch()
     chatPanel.setVisible (on);
     chatSwitch.setToggleState (on, juce::dontSendNotification);
     hint.setText (on ? hintWithChat : hintWithoutChat, juce::dontSendNotification);
-    setSize (getWidth(), heightNow());
+    layOut();
 }
 
 void SynthEditor::paint (juce::Graphics& g)
@@ -95,24 +162,32 @@ void SynthEditor::paint (juce::Graphics& g)
 
 void SynthEditor::resized()
 {
-    auto area = getLocalBounds().reduced (margin);
+    content.setTransform (juce::AffineTransform::scale (static_cast<float> (getScale())));
+}
+
+void SynthEditor::layOut()
+{
+    auto area = content.getLocalBounds().reduced (margin);
     auto header = area.removeFromTop (headerHeight);
     chatSwitch.setBounds (header.removeFromRight (switchWidth).removeFromTop (30));
-    header.removeFromRight (gap);
-    libraryButton.setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
-    header.removeFromRight (gap);
-    historyButton.setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
+    for (auto* button : std::initializer_list<juce::Component*> { &libraryButton, &historyButton, &connectButton })
+    {
+        header.removeFromRight (gap);
+        button->setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
+    }
     title.setBounds (header.removeFromTop (30));
     hint.setBounds (header.removeFromTop (20));
-    modulation.setBounds (area.removeFromRight (ModulationPanel::preferredWidth));
+    mcpPanel.setBounds (connectButton.getRight() - McpPanel::preferredWidth, connectButton.getBottom() + 4,
+                        McpPanel::preferredWidth, McpPanel::preferredHeight);
+
+    auto column = area.removeFromRight (ModulationPanel::preferredWidth);
     area.removeFromRight (gap);
-    mcpPanel.setBounds (area.removeFromBottom (McpPanel::preferredHeight));
-    area.removeFromBottom (gap);
     if (chatPanel.isVisible())
     {
-        chatPanel.setBounds (area.removeFromBottom (ChatPanel::preferredHeight));
-        area.removeFromBottom (gap);
+        chatPanel.setBounds (column.removeFromBottom (ChatPanel::preferredHeight));
+        column.removeFromBottom (gap);
     }
+    modulation.setBounds (column);
     knobs.setBounds (area);
 }
 

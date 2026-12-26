@@ -102,6 +102,9 @@ public:
         thread. */
     ChatWorker& getChat() noexcept { return chat; }
 
+    /** The user's choices, for the editor's size. Message thread. */
+    storage::UserSettings& getUserSettings() noexcept { return *choices; }
+
     /** The local MCP endpoint serving McpTools, off until started (RDD MCP-01, MCP-06). The
         token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run. Message
         thread. */
@@ -118,6 +121,7 @@ private:
                       const dsp::EffectSettings& effects, int start, int numSamples) noexcept;
 
     std::optional<HostCallLock> closing; // taken by the destructor; first, so held until every member is gone
+    std::shared_ptr<storage::UserSettings> choices; // the user's, shared with the chat
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");

@@ -12,6 +12,7 @@ namespace
 using json = nlohmann::json;
 
 constexpr const char* chatKey = "chat";
+constexpr const char* windowScaleKey = "windowScale";
 
 /** What the file holds; an empty object when there is none or it cannot be read. */
 json read (const juce::File& file)
@@ -29,6 +30,8 @@ UserSettings::UserSettings (juce::File settingsFile)
     const auto content = read (file);
     if (const auto chat = content.find (chatKey); chat != content.end() && chat->is_boolean())
         chatOn = chat->get<bool>();
+    if (const auto scale = content.find (windowScaleKey); scale != content.end() && scale->is_number())
+        windowScale = scale->get<double>();
 }
 
 juce::File UserSettings::defaultFile()
@@ -58,11 +61,23 @@ std::shared_ptr<UserSettings> UserSettings::shared()
 bool UserSettings::setChatOn (bool on)
 {
     chatOn = on;
+    return write (chatKey, on);
+}
+
+bool UserSettings::setWindowScale (double scale)
+{
+    windowScale = scale;
+    return write (windowScaleKey, scale);
+}
+
+template<typename Value>
+bool UserSettings::write (const char* key, Value value) const
+{
     if (file == juce::File())
         return true;
 
     auto content = read (file); // again, to keep what another process or a newer version wrote
-    content[chatKey] = on;
+    content[key] = value;
     return file.getParentDirectory().createDirectory().wasOk()
         && file.replaceWithText (juce::String (content.dump (1)), false, false, "\n");
 }
