@@ -38,6 +38,9 @@ struct RenderResult
     /** Heap allocations and frees made inside processBlock(); a real-time-safe processor makes
         none (AUDIO-THREAD.md R01, R90). */
     std::size_t allocationsInProcessBlock = 0;
+
+    /** How long each processBlock() took, in seconds. */
+    std::vector<double> blockSeconds;
 };
 
 /** Faster-than-real-time, deterministic offline render: prepares the processor, pushes `input`

@@ -39,7 +39,7 @@ Pins stay where the template keeps them: JUCE 9.0.3 and Catch2 v3 in cmake/Depen
 
 ## Build, test and CI
 
-The template's presets are the only build commands: dev, release, asan and tsan.
+The template's presets are the only build commands: dev, release, asan, tsan and rtsan.
 
 | Task | Command |
 | --- | --- |

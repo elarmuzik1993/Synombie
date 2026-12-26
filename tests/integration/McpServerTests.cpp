@@ -1,6 +1,7 @@
 // The M0 MCP spike (RDD MCP-01, MCP-06, NFR-07): the JSON-RPC protocol on its own, the HTTP
 // endpoint on 127.0.0.1 with its security checks, and set_params turning real host parameters.
 // Loopback only, so it runs in CI.
+#include "support/OfflineRenderer.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -35,12 +36,12 @@ class FakeTools final : public net::IMcpTools
 public:
     std::string instructions() const override { return "Use set_params."; }
 
-    std::vector<net::McpTool> list() const override
+    std::vector<tools::Tool> list() const override
     {
-        return { { "set_params", "Set parameters.", R"({"type":"object"})" } };
+        return { { "set_params", "Set parameters.", json { { "type", "object" } } } };
     }
 
-    net::McpToolResult call (const std::string& name, const std::string& arguments) override
+    tools::ToolResult call (const std::string& name, const std::string& arguments) override
     {
         lastArguments = arguments;
         return { false, "called " + name };
@@ -109,14 +110,15 @@ float valueOf (engine::SynthProcessor& p, std::string_view id)
 }
 
 /** Runs `tools.call` on another thread, as the MCP worker does, pumping the message loop here. */
-net::McpToolResult callFromWorker (net::IMcpTools& tools, const std::string& arguments)
+tools::ToolResult callFromWorker (net::IMcpTools& tools, const std::string& arguments,
+                                  const std::string& name = "set_params")
 {
-    net::McpToolResult result;
+    tools::ToolResult result;
     std::atomic<bool> done { false };
     std::thread worker (
         [&]
         {
-            result = tools.call ("set_params", arguments);
+            result = tools.call (name, arguments);
             done = true;
         });
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
@@ -245,8 +247,9 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
     engine::McpTools tools (p.getPatchBinding());
 
     const auto list = tools.list();
-    REQUIRE (list.size() == 1);
-    CHECK (json::parse (list[0].inputSchema)["required"][0] == "changes");
+    REQUIRE (list.size() == 12);
+    CHECK (list[1].name == "set_params");
+    CHECK (list[1].inputSchema["required"][0] == "changes");
     CHECK_THAT (tools.instructions(), ContainsSubstring ("master.volume_db"));
 
     SECTION ("a change from the MCP worker lands on the message thread")
@@ -299,7 +302,7 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
         // The message thread is busy (here: not pumping), as it is while it stops the server.
         tools.shutdown();
         const auto before = valueOf (p, "master.volume_db");
-        net::McpToolResult result;
+        tools::ToolResult result;
         const auto started = std::chrono::steady_clock::now();
         std::thread worker (
             [&] { result = tools.call ("set_params", R"({"changes":[{"id":"master.volume_db","value":-30}]})"); });
@@ -311,6 +314,102 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
         juce::MessageManager::getInstance()->runDispatchLoopUntil (20); // the posted change runs now: dropped
         CHECK_THAT (valueOf (p, "master.volume_db"), Catch::Matchers::WithinAbs (before, 0.001));
     }
+}
+
+TEST_CASE ("the route tools add, update and remove modulation, as the prototype's do", "[mcp][engine][modulation]")
+{
+    engine::SynthProcessor p;
+    engine::McpTools tools (p.getPatchBinding());
+    const auto& mods = p.getPatchBinding().patch().state().mods;
+    const auto add = [&] (const char* arguments) { return callFromWorker (tools, arguments, "add_modulation"); };
+    const auto remove = [&] (const char* arguments) { return callFromWorker (tools, arguments, "remove_modulation"); };
+
+    const auto added = add (R"({"source":"lfo1","target":"filter.cutoff_hz","amount":0.3})");
+    INFO (added.text);
+    REQUIRE_FALSE (added.isError);
+    CHECK (json::parse (added.text)["added"]
+           == json { { "source", "lfo1" }, { "target", "filter.cutoff_hz" }, { "amount", 0.3 } });
+    REQUIRE (mods.size() == 1);
+
+    SECTION ("the same route again changes its amount")
+    {
+        const auto updated = json::parse (add (R"({"source":"lfo1","target":"filter.cutoff_hz","amount":2})").text);
+        CHECK (updated["updated"]["from"] == 0.3);
+        CHECK (updated["updated"]["to"] == 1.0);
+        CHECK_THAT (updated["warnings"][0].get<std::string>(), ContainsSubstring ("clamped"));
+        CHECK (mods.size() == 1);
+
+        const auto same = json::parse (add (R"({"source":"lfo1","target":"filter.cutoff_hz","amount":1})").text);
+        CHECK (same["updated"]["from"] == 1.0);
+        CHECK (same["updated"]["to"] == 1.0);
+    }
+    SECTION ("get_patch shows it beside the changed knobs, and removing it takes it away")
+    {
+        REQUIRE_FALSE (callFromWorker (tools, R"({"changes":[{"id":"lfo1.rate_hz","value":0.5}]})").isError);
+        auto patch = json::parse (callFromWorker (tools, "{}", "get_patch").text);
+        CHECK (patch["non_default_values"] == json { { "lfo1.rate_hz", 0.5 } });
+        REQUIRE (patch["modulation"].size() == 1);
+        CHECK (patch["modulation"][0]["target"] == "filter.cutoff_hz");
+
+        const auto removed = remove (R"({"source":"lfo1","target":"filter.cutoff_hz"})");
+        REQUIRE_FALSE (removed.isError);
+        CHECK (json::parse (removed.text)["removed"]["source"] == "lfo1");
+        CHECK (json::parse (callFromWorker (tools, "{}", "get_patch").text)["modulation"].empty());
+        CHECK (remove (R"({"source":"lfo1","target":"filter.cutoff_hz"})").isError); // gone already
+    }
+    SECTION ("a bad route is refused with what would work, and nothing changes")
+    {
+        CHECK_THAT (add (R"({"source":"lfo3","target":"filter.cutoff_hz","amount":0.1})").text,
+                    ContainsSubstring ("lfo2"));
+        CHECK_THAT (add (R"({"source":"lfo1","target":"filter.type","amount":0.1})").text,
+                    ContainsSubstring ("not modulatable"));
+        CHECK (add (R"({"source":"lfo1","target":"osc1.level"})").isError); // no amount
+        CHECK (add (R"({"source":5,"target":"osc1.level","amount":0.1})").isError);
+        CHECK (add ("[]").isError);
+        CHECK (add ("{broken").isError);
+        CHECK (mods.size() == 1);
+    }
+}
+
+TEST_CASE ("the route tools list the schema's sources and targets", "[mcp][engine][modulation]")
+{
+    engine::SynthProcessor p;
+    engine::McpTools tools (p.getPatchBinding());
+    for (const auto& tool : tools.list())
+    {
+        const auto& input = tool.inputSchema;
+        CHECK (input["type"] == "object");
+        if (tool.name != "add_modulation" && tool.name != "remove_modulation")
+            continue;
+        CHECK (input["properties"]["source"]["enum"].size() == schema::modSources().size());
+        CHECK (input["properties"]["target"]["enum"]
+               == json::array ({ "osc1.wt_pos", "osc1.level", "osc2.wt_pos", "osc2.level", "filter.cutoff_hz",
+                                 "filter.resonance", "fx.drive" }));
+        CHECK (input["required"].size() == (tool.name == "add_modulation" ? 3u : 2u));
+    }
+}
+
+TEST_CASE ("a route added over MCP is heard in a held note", "[mcp][engine][modulation]")
+{
+    engine::SynthProcessor p;
+    engine::McpTools tools (p.getPatchBinding());
+    REQUIRE_FALSE (callFromWorker (tools, R"({"changes":[{"id":"filter.enabled","value":false},
+        {"id":"env1.sustain","value":1},{"id":"osc1.level","value":0.2},{"id":"master.volume_db","value":0}]})")
+                       .isError);
+
+    test::RenderSettings settings;
+    settings.blockSizes = { 128 };
+    settings.midi = { { 0, juce::MidiMessage::noteOn (1, 93, 1.0f) } };
+    settings.beforeBlock = [&tools] (int firstSample)
+    {
+        if (firstSample == 128 * 75)
+            CHECK_FALSE (
+                tools.call ("add_modulation", R"({"source":"velocity","target":"osc1.level","amount":0.5})").isError);
+    };
+    const auto result = test::renderOffline (p, test::silence (128 * 150), settings);
+    CHECK (result.allocationsInProcessBlock == 0);
+    CHECK_THAT (result.output.getMagnitude (0, 4800, 4800), Catch::Matchers::WithinRel (0.2f, 3e-3f));
+    CHECK_THAT (result.output.getMagnitude (0, 9600 + 1200, 8000), Catch::Matchers::WithinRel (0.7f, 3e-3f));
 }
 
 TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", "[mcp][engine]")

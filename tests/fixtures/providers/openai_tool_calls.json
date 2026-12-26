@@ -1,0 +1,51 @@
+{
+  "id": "chatcmpl-fixture",
+  "object": "chat.completion",
+  "model": "fixture",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "reasoning": "The user wants it darker.",
+        "reasoning_details": [
+          {
+            "type": "reasoning.encrypted",
+            "id": "r1",
+            "data": "opaque"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "call_a",
+            "type": "function",
+            "function": {
+              "name": "get_patch",
+              "arguments": ""
+            },
+            "extra_content": {
+              "vendor": {
+                "signature": "keep-me"
+              }
+            }
+          },
+          {
+            "id": "call_b",
+            "type": "function",
+            "function": {
+              "name": "set_params",
+              "arguments": "{\"changes\":[{\"id\":\"filter.cutoff_hz\",\"value\":900}]}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 900,
+    "completion_tokens": 40,
+    "total_tokens": 940
+  }
+}

@@ -1,6 +1,7 @@
 // Schema values to voice settings: every oscillator and amp envelope parameter reaches the pool.
 #include "synombie/patch/Patch.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/schema/Schema.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -36,7 +37,10 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
         { "osc2.unison_voices", 5 }, { "osc2.unison_detune", 33 }, { "osc2.stereo_spread", 0.1 },
         { "env1.attack_ms", 12 },    { "env1.decay_ms", 900 },     { "env1.sustain", 0.3 },
         { "env1.release_ms", 1500 }, { "filter.enabled", false },  { "filter.type", "bp12" },
-        { "filter.cutoff_hz", 640 }, { "filter.resonance", 0.9 },
+        { "filter.cutoff_hz", 640 }, { "filter.resonance", 0.9 },  { "env2.attack_ms", 21 },
+        { "env2.decay_ms", 350 },    { "env2.sustain", 0.6 },      { "env2.release_ms", 80 },
+        { "lfo1.shape", "saw" },     { "lfo1.rate_hz", 0.5 },      { "lfo2.shape", "square" },
+        { "lfo2.rate_hz", 7 },
     };
     REQUIRE (p.setParams (edits).error.empty());
 
@@ -59,10 +63,42 @@ TEST_CASE ("every oscillator and envelope knob reaches the voices", "[render][vo
     CHECK (s.filter.type == dsp::FilterMode::bp12);
     CHECK (s.filter.cutoffHz == 640.0);
     CHECK (s.filter.resonance == 0.9);
+    CHECK (s.env2.attackMs == 21.0);
+    CHECK (s.env2.decayMs == 350.0);
+    CHECK (s.env2.sustain == 0.6);
+    CHECK (s.env2.releaseMs == 80.0);
+    CHECK (s.lfos[0].shape == dsp::LfoShape::saw);
+    CHECK (s.lfos[0].rateHz == 0.5);
+    CHECK (s.lfos[1].shape == dsp::LfoShape::square);
+    CHECK (s.lfos[1].rateHz == 7.0);
 
     // The saw table is not the default basic_shapes one, and every instance shares it.
     CHECK (o.table != s.oscillators[0].table);
     CHECK (render::VoiceMapping().map (p.state().values).oscillators[1].table == o.table);
+}
+
+TEST_CASE ("every effect knob reaches the drive, delay and reverb, inside dsp's limits", "[render][effects]")
+{
+    patch::Patch p;
+    const std::vector<patch::ParamEdit> edits { { "fx.drive", 0.3 },       { "fx.drive_mix", 0.6 },
+                                                { "fx.delay_ms", 250 },    { "fx.delay_feedback", 0.5 },
+                                                { "fx.delay_mix", 0.2 },   { "fx.reverb_decay_ms", 3000 },
+                                                { "fx.reverb_size", 0.7 }, { "fx.reverb_damping", 0.4 },
+                                                { "fx.reverb_mix", 0.1 } };
+    REQUIRE (p.setParams (edits).error.empty());
+    const auto e = render::VoiceMapping().mapEffects (p.state().values);
+    CHECK (e.drive.amount == 0.3);
+    CHECK (e.drive.mix == 0.6);
+    CHECK (e.delay.timeMs == 250.0);
+    CHECK (e.delay.feedback == 0.5);
+    CHECK (e.delay.mix == 0.2);
+    CHECK (e.reverb.decayMs == 3000.0);
+    CHECK (e.reverb.size == 0.7);
+    CHECK (e.reverb.damping == 0.4);
+    CHECK (e.reverb.mix == 0.1);
+
+    CHECK (schema::find ("fx.delay_ms")->maximum == dsp::maxDelayMs);
+    CHECK (schema::find ("fx.delay_feedback")->maximum == dsp::maxDelayFeedback);
 }
 
 TEST_CASE ("custom plays the sine table until scripts arrive", "[render][voices]")

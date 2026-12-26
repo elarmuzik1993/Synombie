@@ -17,24 +17,56 @@
 #endif
 
 #if SYNOMBIE_TSAN
+#include <pthread.h>
 #include <sanitizer/allocator_interface.h>
 #endif
 
 namespace
 {
+#if SYNOMBIE_TSAN
+// The hooks run inside malloc, and on macOS a thread's first touch of a thread_local calls malloc: it
+// would recurse for ever. Reading a pthread key never allocates.
+const pthread_key_t counterKey = []
+{
+    pthread_key_t key {};
+    pthread_key_create (&key, nullptr);
+    return key;
+}();
+
+synombie::test::HeapCounts* activeCounter() noexcept
+{
+    return static_cast<synombie::test::HeapCounts*> (pthread_getspecific (counterKey));
+}
+
+void setActiveCounter (synombie::test::HeapCounts* counts) noexcept
+{
+    pthread_setspecific (counterKey, counts);
+}
+#else
 // Plain pointer: no dynamic initialisation, so it is safe to touch from inside operator new.
-thread_local synombie::test::HeapCounts* activeCounter = nullptr;
+thread_local synombie::test::HeapCounts* threadCounter = nullptr;
+
+synombie::test::HeapCounts* activeCounter() noexcept
+{
+    return threadCounter;
+}
+
+void setActiveCounter (synombie::test::HeapCounts* counts) noexcept
+{
+    threadCounter = counts;
+}
+#endif
 
 void countAllocation() noexcept
 {
-    if (activeCounter != nullptr)
-        ++activeCounter->allocations;
+    if (auto* counts = activeCounter())
+        ++counts->allocations;
 }
 
 void countFree (const volatile void* p) noexcept
 {
-    if (activeCounter != nullptr && p != nullptr)
-        ++activeCounter->frees;
+    if (auto* counts = activeCounter(); counts != nullptr && p != nullptr)
+        ++counts->frees;
 }
 
 #if SYNOMBIE_TSAN
@@ -101,14 +133,14 @@ void releaseAligned (void* p) noexcept
 namespace synombie::test
 {
 ScopedAllocationCounter::ScopedAllocationCounter() noexcept
-    : previous (activeCounter)
+    : previous (activeCounter())
 {
-    activeCounter = &counts;
+    setActiveCounter (&counts);
 }
 
 ScopedAllocationCounter::~ScopedAllocationCounter()
 {
-    activeCounter = previous;
+    setActiveCounter (previous);
 }
 } // namespace synombie::test
 

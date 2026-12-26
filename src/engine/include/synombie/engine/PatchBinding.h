@@ -1,10 +1,14 @@
 #pragma once
 
+#include "synombie/dsp/ModRoutes.h"
+#include "synombie/engine/LockFreeHandOver.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/patch/Preset.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <nlohmann/json.hpp>
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,8 +17,14 @@
 namespace synombie::engine
 {
 
+/** The mod routes on their way from the patch model to the audio thread (R20, R21). */
+using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
+
 /** One instance's patch model (TDD "Patch model") and its host parameters, kept in step. Message
-    thread only; the audio thread still reads the parameters' atomics and never sees this.
+    thread only, or holding its lock (HostCallLock); the audio thread still reads the parameters'
+    atomics and never sees this. What is not a parameter, the mod routes, goes out through the
+    hand-over, after the knobs of the same edit (R16); when it is full the newest routes wait for
+    the next timer tick (R27).
 
     The patch model is the only writer of patch state. Tool calls, presets and undo edit it
     through edit(), which then sets the host parameters that changed, one gesture each. Values
@@ -24,7 +34,7 @@ namespace synombie::engine
 class PatchBinding final : private juce::Timer
 {
 public:
-    explicit PatchBinding (juce::AudioProcessorValueTreeState& parameters);
+    PatchBinding (juce::AudioProcessorValueTreeState& parameters, RoutesHandOver& routes);
     ~PatchBinding() override;
 
     const patch::Patch& patch() const noexcept { return model; }
@@ -37,8 +47,14 @@ public:
         pullFromHost();
         auto result = std::forward<Change> (change) (model);
         pushToHost (true);
+        publishRoutes();
         return result;
     }
+
+    /** Adds a mod route or changes its amount, and removes one, as Patch's own do. For the MCP
+        tools and the editor, which never edits a patch itself. */
+    patch::EditResult addModulation (std::string_view source, std::string_view target, const nlohmann::json& amount);
+    patch::EditResult removeModulation (std::string_view source, std::string_view target);
 
     /** Takes in every host parameter that moved since it was last seen. */
     void pullFromHost();
@@ -51,14 +67,18 @@ public:
     patch::LoadedPreset loadPresetJson (std::string_view text);
 
 private:
-    void timerCallback() override { pullFromHost(); }
+    void timerCallback() override;
     void pushToHost (bool asGesture);
+    void takeHostValues(); // pullFromHost(), also for the constructor, which some hosts run on another thread
+    void publishRoutes();
     double hostValue (std::size_t index) const;
 
     std::vector<juce::RangedAudioParameter*> parameters; // in schema order, owned by the processor
     std::vector<double> seenOnHost;                      // each parameter's value when last pulled or pushed
     std::vector<double> pushed;                          // the patch value the host was last given or followed
     patch::Patch model;
+    RoutesHandOver& handOver;
+    std::vector<patch::ModRoute> published; // the routes the audio thread was last given
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchBinding)
 };

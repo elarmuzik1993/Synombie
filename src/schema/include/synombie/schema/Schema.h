@@ -20,7 +20,7 @@ inline constexpr std::string_view masterVolumeDb = "master.volume_db";
 /** The parameter table, a port of reference/synthproto/schema.py: the single source of truth
     for engine, UI, presets, tools and the LLM (SCH-01). Immutable; any thread.
 
-    Groups in table order: osc1, osc2, filter, env1, env2, lfo1, lfo2, fx, master. */
+    Groups in table order: osc1, osc2, filter, env1, env2, lfo1, lfo2, fx, voice, master. */
 std::span<const ParamSpec> parameters() noexcept;
 
 /** The parameter with this id, or nullptr. */

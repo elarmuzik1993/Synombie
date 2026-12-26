@@ -1,14 +1,17 @@
 #include "synombie/engine/PatchBinding.h"
 
 #include "synombie/engine/Parameters.h"
+#include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
 
+#include <cmath>
 #include <limits>
 
 namespace synombie::engine
 {
 
-PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state)
+PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHandOver& routes)
+    : handOver (routes)
 {
     for (const auto& spec : schema::parameters())
     {
@@ -19,13 +22,30 @@ PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state)
 
     seenOnHost.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN());
     pushed = model.state().values;
-    pullFromHost(); // whatever the host holds now becomes the patch
+    takeHostValues(); // whatever the host holds now becomes the patch
     startTimerHz (30);
 }
 
 PatchBinding::~PatchBinding()
 {
     stopTimer();
+}
+
+void PatchBinding::timerCallback()
+{
+    pullFromHost();
+    publishRoutes();
+}
+
+void PatchBinding::publishRoutes()
+{
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
+    handOver.freeRetired();
+    if (model.state().mods == published)
+        return;
+    auto next = std::make_unique<dsp::ModRoutes> (render::voiceRoutes (model.state()));
+    if (handOver.publish (next))
+        published = model.state().mods;
 }
 
 double PatchBinding::hostValue (std::size_t index) const
@@ -37,21 +57,32 @@ double PatchBinding::hostValue (std::size_t index) const
 
 void PatchBinding::pullFromHost()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
+    takeHostValues();
+}
+
+void PatchBinding::takeHostValues()
+{
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = hostValue (i);
         if (juce::exactlyEqual (value, seenOnHost[i])) // the host's own value: float rounding never loops
             continue;
         seenOnHost[i] = value;
-        model.follow (i, value);
+        // A float through a range comes back a little off (300 ms as 299.99994). A knob at its
+        // default takes the default itself, or it would count as changed in get_patch and presets.
+        const auto initial = schema::parameters()[i].defaultValue;
+        const auto* parameter = parameters[i];
+        const auto atDefault = parameter != nullptr
+            && std::abs (parameter->getValue() - parameter->convertTo0to1 (static_cast<float> (initial))) < 1.0e-6f;
+        model.follow (i, atDefault ? initial : value);
         pushed[i] = model.state().values[i];
     }
 }
 
 void PatchBinding::pushToHost (bool asGesture)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     for (std::size_t i = 0; i < parameters.size(); ++i)
     {
         const auto value = model.state().values[i];
@@ -71,6 +102,17 @@ void PatchBinding::pushToHost (bool asGesture)
     }
 }
 
+patch::EditResult PatchBinding::addModulation (std::string_view source, std::string_view target,
+                                               const nlohmann::json& amount)
+{
+    return edit ([&] (patch::Patch& p) { return p.addModulation (source, target, amount); });
+}
+
+patch::EditResult PatchBinding::removeModulation (std::string_view source, std::string_view target)
+{
+    return edit ([&] (patch::Patch& p) { return p.removeModulation (source, target); });
+}
+
 std::string PatchBinding::toPresetJson()
 {
     pullFromHost();
@@ -79,7 +121,7 @@ std::string PatchBinding::toPresetJson()
 
 patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     auto loaded = patch::fromPresetJson (text);
     if (! loaded.ok())
         return loaded;
@@ -87,6 +129,7 @@ patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
     model = patch::Patch (loaded.state);
     pushed.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN()); // every one goes out
     pushToHost (false);                                                          // restoring state is no user gesture
+    publishRoutes();
     return loaded;
 }
 

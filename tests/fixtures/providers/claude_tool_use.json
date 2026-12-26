@@ -1,0 +1,44 @@
+{
+  "id": "msg_03fixture",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "sig-fixture-1"
+    },
+    {
+      "type": "text",
+      "text": "Let me look at the patch first."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_01fixture",
+      "name": "get_patch",
+      "input": {}
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_02fixture",
+      "name": "set_params",
+      "input": {
+        "changes": [
+          {
+            "value": 900,
+            "id": "filter.cutoff_hz"
+          }
+        ]
+      }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 12,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 4000,
+    "output_tokens": 80
+  }
+}

@@ -94,6 +94,12 @@ jobs:
       - name: Unit, integration and offline-render tests
         run: ctest --preset release
 
+      # ctest shows a passing test's output only in its log; these figures are worth comparing.
+      - name: Timing figures
+        if: success() || failure()
+        run: |
+          grep -aE '^(cpu|stress): ' build/release/Testing/Temporary/LastTest.log || true
+
       - name: pluginval (VST3)
         run: bash scripts/pluginval.sh "$PLUGIN_VST3"
 
@@ -197,6 +203,7 @@ jobs:
         include:
           - { name: ASan + UBSan, preset: asan }
           - { name: TSan, preset: tsan }
+          - { name: RTSan, preset: rtsan }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -219,6 +226,13 @@ jobs:
         if: matrix.preset == 'tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      # RealtimeSanitizer came with Clang 20; the runner's default is older.
+      - name: Clang 20
+        if: matrix.preset == 'rtsan'
+        run: |
+          sudo apt-get install -y -q --no-install-recommends clang-20 libclang-rt-20-dev
+          echo /usr/lib/llvm-20/bin >> "$GITHUB_PATH"
+
       # Tests only (the preset turns the plugin off); its test preset sets the sanitizer options.
       - name: Configure
         run: cmake --preset ${{ matrix.preset }}
@@ -226,6 +240,7 @@ jobs:
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
 
+      # Four at once, one per core; the tests that measure time run alone (tests/CMakeLists.txt).
       - name: Tests
-        run: ctest --preset ${{ matrix.preset }}
+        run: ctest --preset ${{ matrix.preset }} -j 4
 

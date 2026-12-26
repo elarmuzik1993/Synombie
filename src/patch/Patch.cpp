@@ -44,7 +44,7 @@ std::vector<Change> Patch::commit()
     auto changes = diff (before, current);
     if (! changes.empty())
     {
-        undoSteps.emplace_back (std::move (label), std::move (before));
+        addUndoStep (std::move (label), std::move (before));
         redoSteps.clear();
     }
     return changes;
@@ -58,13 +58,30 @@ void Patch::reject()
     open.reset();
 }
 
+std::vector<Change> Patch::pending() const
+{
+    return open ? diff (open->second, current) : std::vector<Change>();
+}
+
+void Patch::addUndoStep (std::string label, PatchState before)
+{
+    if (undoSteps.size() >= maxUndoSteps)
+        undoSteps.erase (undoSteps.begin());
+    undoSteps.push_back ({ std::move (label), std::move (before), ++stepsMade });
+}
+
+std::optional<std::uint64_t> Patch::newestStep() const noexcept
+{
+    return undoSteps.empty() ? std::nullopt : std::optional (undoSteps.back().number);
+}
+
 std::optional<std::string> Patch::undo()
 {
     if (undoSteps.empty())
         return std::nullopt;
-    auto [label, before] = std::move (undoSteps.back());
+    auto [label, before, number] = std::move (undoSteps.back());
     undoSteps.pop_back();
-    redoSteps.emplace_back (label, std::move (current));
+    redoSteps.push_back ({ label, std::move (current), number });
     current = std::move (before);
     return label;
 }
@@ -73,9 +90,9 @@ std::optional<std::string> Patch::redo()
 {
     if (redoSteps.empty())
         return std::nullopt;
-    auto [label, after] = std::move (redoSteps.back());
+    auto [label, after, number] = std::move (redoSteps.back());
     redoSteps.pop_back();
-    undoSteps.emplace_back (label, std::move (current));
+    addUndoStep (label, std::move (current));
     current = std::move (after);
     return label;
 }

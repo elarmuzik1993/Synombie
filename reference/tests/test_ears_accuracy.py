@@ -92,3 +92,28 @@ def test_noisiness_separates_noise_from_tone():
     noise = np.random.default_rng(1).uniform(-0.5, 0.5, 2 * SR)
     assert analyze(stereo(noise), hold_s=HOLD, sr=SR)["noisiness"] > 0.3
     assert analyze(stereo(tone()), hold_s=HOLD, sr=SR)["noisiness"] < 0.05
+
+
+@pytest.mark.parametrize("sr", [44100, 48000])
+@pytest.mark.parametrize("freq", [41.2, 65.4, 73.4, 98.0])
+def test_pitch_when_the_fundamental_is_cancelled_for_a_moment(freq, sr):
+    # Two detuned voices whose fundamentals cancel right where the pitch is measured, under a
+    # resonant eighth harmonic: what a Reese bass on C2 did (it read 546 Hz).
+    t = np.arange(2 * sr) / sr
+    beat = np.sin(np.pi * 1.0 * (t - 0.44))
+    s = beat * np.sin(2 * np.pi * freq * t) + 0.35 * np.sin(2 * np.pi * 8 * freq * t)
+    assert analyze(np.stack([s, s]), hold_s=1.5, sr=sr)["pitch_hz"] == pytest.approx(freq, rel=0.02)
+    # With a saw an octave down, whose own fundamental is below the range of the search.
+    s = s + 0.2 * np.sin(np.pi * freq * t) + 0.2 * np.sin(2 * np.pi * freq * t)
+    pitch = analyze(np.stack([s, s]), hold_s=1.5, sr=sr)["pitch_hz"]
+    assert min(abs(pitch / freq - 1), abs(2 * pitch / freq - 1)) < 0.02
+
+
+def test_balance_of_lows_and_highs():
+    # 60 Hz and 2 kHz at equal power: half each, 3 dB down. The high one only on the side.
+    low, high = tone(60), tone(2000)
+    f = analyze(np.stack([low + high, low - high]).astype(np.float32), hold_s=HOLD, sr=SR)
+    assert f["low_end_db"] == pytest.approx(-3.0, abs=0.15)
+    assert f["high_end_db"] == pytest.approx(-3.0, abs=0.15)
+    f = analyze(stereo(tone(60)), hold_s=HOLD, sr=SR)
+    assert f["low_end_db"] == pytest.approx(0, abs=0.05) and f["high_end_db"] < -40

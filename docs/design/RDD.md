@@ -8,6 +8,8 @@ SYNOMBIE is a wavetable synth plugin where you find a sound by describing it in 
 
 **Positioning:** "Stop scrolling. Start describing." The chat sits where the preset browser usually is, and every AI change shows on the knobs and can be undone. The chat is optional: one switch turns it off, and SYNOMBIE is then a plain synth with knobs and presets.
 
+**Vision:** a synth that learns its user's taste and surprises them. Every result is measured with the ears, tries something beyond the literal request, and teaches SYNOMBIE what this user keeps (Sound design, SND).
+
 | User | Need | Phase |
 | --- | --- | --- |
 | Boris (tester and developer) | Compare OpenRouter, Ollama, Claude Code, Codex and Antigravity on the same prompts | MVP |
@@ -24,7 +26,7 @@ The MVP is a working plugin for one tester on his own machines; it is for judgin
 
 | Area | MVP (M0 to M4) | Product (P1 to P3, only after go) |
 | --- | --- | --- |
-| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay; about 40 parameters | Vital-class engine: more oscillators, filters, FX and mod sources |
+| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay, reverb; about 45 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
 | Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
 | Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo; one switch turns it off | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
 | AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |
@@ -37,7 +39,7 @@ Out of scope for both phases: generating whole songs or MIDI, audio-to-preset ma
 
 ## MVP functional requirements
 
-There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
+There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each acceptance test is what the test plan checks.
 
 ### Plugin and hosting (HST)
 
@@ -57,11 +59,13 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | ENG-03 | 2 ADSR envelopes: env1 fixed to amplitude, env2 assignable | Attack and decay times within 10% of the knob value |
 | ENG-04 | 2 LFOs with sine, triangle, saw and square, 0.01 to 40 Hz | Measured rate within 1% |
 | ENG-05 | Mod matrix: sources env2, lfo1, lfo2, velocity and mod wheel to any modulatable parameter, amount −1 to 1 | Each source moves a target by the expected amount |
-| ENG-06 | Drive (amount, mix), delay (time, feedback, mix) and master volume | Unit tests per control |
+| ENG-06 | Drive (amount, mix; a low amount warms, a high one distorts), delay (time, feedback, mix) and master volume | Unit tests per control |
 | ENG-07 | Knob changes are smooth with no zipper noise | Cutoff jump 100 to 10,000 Hz: largest step under 0.01 octave per sample |
 | ENG-08 | Same preset sounds the same as the Python reference | Analysis features within 10% of the reference on 10 presets |
 | ENG-10 | Pitch bend moves every voice's pitch, range set by `voice.bend_range_st` (0 to 24 semitones, default 2), smoothed with no zipper noise | Full bend up and down lands within 1 cent of the range; a bend sweep's largest pitch step under 0.01 semitone per sample |
 | ENG-11 | Sustain pedal (CC 64, on at 64 and above): a note released while it is down keeps sounding until the pedal lifts; a sustained note played again restarts on its own voice | Unit tests: hold, release under pedal, pedal up, replay under pedal, all notes off clears it |
+| ENG-15 | Reverb after the delay: decay (time to −60 dB), size, damping and mix, off at mix 0 (added by the user, 2026-12-22) | Matches the prototype; falls 60 dB in the decay asked for, or in the room's own ring (0.6 to 2.3 s by size) if that is longer, at every sample rate (the dampers shorten it by up to a quarter at 6 s); no click when a knob jumps; bit-identical output at mix 0 |
+| ENG-16 | Output limiter after the master volume: a patch or chord that is too loud is turned down, never clipped; nothing below −0.3 dBFS is touched (after the user heard distortion, 2026-12-24) | Eight loud notes stay under the ceiling; below it the output is bit for bit the same; a loud low sine keeps its shape within 1% |
 
 ### Parameter schema and presets (SCH)
 
@@ -110,12 +114,13 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 
 | ID | Requirement | Acceptance test |
 | --- | --- | --- |
-| MCP-01 | Streamable HTTP endpoint at http://127.0.0.1:&#60;port>/mcp serving the same 7 tools | MCP client lists exactly the chat's tools |
+| MCP-01 | Streamable HTTP endpoint at http://127.0.0.1:&#60;port>/mcp serving the chat's tools | MCP client lists exactly the chat's tools, plus list\_instances and undo |
 | MCP-02 | Server instructions carry the same schema and workflow as the chat's system prompt | Text equality test |
 | MCP-03 | One endpoint per process; list\_instances tool and an instance id on every call | Two instances addressed separately from Claude Code |
 | MCP-04 | MCP edits appear live in the plugin and can be undone | Edit from Codex, Undo in the plugin restores |
 | MCP-05 | Connect panel shows copy-ready setup lines for Claude Code, Codex and Antigravity | Each line, pasted as shown, connects |
 | MCP-06 | MCP can be switched off; it is off until the user turns it on | Fresh install: port closed |
+| MCP-07 | An agent can undo its own last edit with an undo tool; it never undoes a change the user made | Undo after an MCP edit restores the patch bytes; after a later knob move it is refused with a hint and the patch is unchanged |
 
 ### AI ears (EAR)
 
@@ -125,6 +130,18 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | EAR-02 | Timing is measured on a second render with LFO routes muted | 5 ms attack with filter LFO reads under 20 ms |
 | EAR-03 | Analysis of one note takes under 1 s on the reference machine | Timed test |
 | EAR-04 | Analysis never touches the live audio path | No allocation or lock on the audio thread during analysis |
+
+### Sound design (SND)
+
+The aim: results that surprise the user with something better than they imagined ([design note](../plans/2026-12-21-surprising-sounds.md)).
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| SND-01 | Listen and fix: the guide gives each descriptive word a measurement target; after an edit the agent renders it with the ears, compares it with the targets and adjusts, up to 3 rounds within the turn budgets (CHT-02) | Scripted model whose first try at "darker" misses: corrected to brightness at least 30% below the start; a target it cannot reach stops after 3 rounds and is reported |
+| SND-02 | The guide teaches creative techniques beyond the recipes, and asks for one deliberate move beyond the literal request per answer, named in the reply | Guide test: at least 8 techniques, each naming valid parameter ids and mod routes; the move is judged in blind listening |
+| SND-03 | make\_variations returns 2 to 8 versions of the current patch nudged within musical ranges, each with its measurements, a note of what changed and whether it kept the style or turned experimental; nothing changes until one is applied, as one undo step | Same seed, same variations; each valid and distinct; live patch bytes unchanged until apply; apply is one undo step |
+| SND-04 | Taste is learnt from what the user does as well as from ratings: each result records whether it was kept, undone, rejected, tweaked (the knob changes made after it), saved or loaded again, plus an optional thumbs up or down with a note; all of it is saved with its History entry and library preset, with the prompt, patch and measurements | Rate, tweak, save: the preset holds the rating, the note and the tweak's diff; a rejected or undone result is recorded as disliked, a saved or reloaded one as liked, without any rating |
+| SND-05 | Each request gives the model up to 3 of the user's favourite presets closest to it as examples (from ratings and what the user did), and what they disliked to avoid; the user sees which were used and can clear what was learnt | With liked presets: the 3 closest are sent, none disliked sent as examples; after clearing, none are sent |
 
 ### Wavetables (WT)
 
@@ -142,6 +159,7 @@ There are 56 MVP requirements in 11 areas. Every one is a Must for the MVP; each
 | LIB-02 | One click loads any History entry back | Load entry 3 of 10: patch identical to that result |
 | LIB-03 | One click saves an entry as a preset with prompt, model, measurements, auto-tags, parent preset and a 4 s audio preview | Saved folder holds JSON plus preview file with all fields |
 | LIB-04 | The library is plain files in a user-owned folder | Copy folder to another machine: presets load |
+| LIB-08 | The chat and agents can list saved presets and load one by name | Save, change the patch, list, load: patch identical to the saved one; one undo brings back the patch from before the load; an unknown name is refused with close matches |
 
 ### Evaluation and logging (EVL)
 
@@ -188,6 +206,9 @@ These are recorded now so the MVP design leaves room for them, but they are only
 | LIB-06 | Start a new chat from any saved preset | P2 |
 | LIB-07 | Export and share preset packs, including through MONOLITHUB | P2 |
 | ENG-09 | Larger engine; past about 150 parameters the LLM gets a group index and a describe\_params(group) tool | P2 |
+| ENG-12 | Noise generator per voice: on/off, level and colour, mixed before the filter; its level is a mod target | P2 |
+| ENG-13 | More mod sources: four LFOs in all (lfo3, lfo4) and a third envelope | P2 |
+| ENG-14 | A third wavetable oscillator like the first two, within the CPU budget (NFR-03) | P2 |
 | REL-01 | Signed and notarised macOS installer, signed Windows installer | P3 |
 | REL-02 | Licence activation, crash reporting and update check | P3 |
 | REL-03 | Factory presets in the Monolit Beatz style, made with the AI | P3 |
@@ -206,7 +227,7 @@ These are recorded now so the MVP design leaves room for them, but they are only
 - Boris has access to the five test DAWs on at least one Mac and one Windows machine, and to Bitwig and Reaper on one Linux machine.
 - Logic, Ableton, Bitwig, Reaper and FL Studio allow a plugin to make outbound HTTPS calls and open a localhost port.
 - A C++ MCP SDK (cxxmcp or cpp-mcp) can run inside a plugin, or a small hand-written Streamable HTTP server is enough for 8 tools.
-- At least one model on Ollama with tool support handles the 7 tools well enough to be worth testing.
+- At least one model on Ollama with tool support handles the tools well enough to be worth testing.
 
 ## Open decisions
 

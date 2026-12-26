@@ -42,11 +42,11 @@ comma-separated list of modules in backticks, or `-` for none.
 | `schema` | pure | - | The parameter table (SCH-01): ids, types, ranges, scales, units, enum options, modulatable flags, mod sources; value parsing (`"2.1k"`, `"200ms"`); the compact LLM schema text | any (immutable) | `schema.py` |
 | `wavescript` | pure | - | The wavetable expression sandbox (WT-01, WT-02): parse, validate against the grammar and limits, evaluate to raw frames | build worker | `wavescript.py` |
 | `patch` | pure | `schema` | The patch model (PAT-01 to PAT-06): values, mod routes, wavetable expressions, meta; batches, transactions, diff, undo; the sparse preset JSON (SCH-04, SCH-05) | message | `patch.py` |
-| `render` | pure | `dsp`, `schema`, `patch`, `wavescript` | Patch to sound, written once: schema values to `dsp` settings, `ModRoutes` and band-limited `Wavetable` sets built from a patch, and the offline note render the ears and History previews use | message, build and analysis workers | `engine.py` (patch to engine) |
+| `render` | pure | `dsp`, `schema`, `patch`, `wavescript` | Patch to sound, written once: schema values to `dsp` settings, `ModRoutes` and band-limited `Wavetable` sets built from a patch, the offline note render the ears and History previews use, and variations of a patch (SND-03), which need to know what is heard | message, build and analysis workers | `engine.py` (patch to engine) |
 | `ears` | pure | `dsp` | Measurements of a rendered buffer (EAR-01, EAR-02): level, brightness, noisiness, attack, release, width, movement, pitch, the one-line summary | analysis worker | `analysis.py` |
-| `tools` | pure | `schema`, `patch` | The tool registry (MCP-01, PRV-04): the 7 tools, their JSON contracts, errors with hints, basic-schema coercion, the system prompt; the contracts it needs from above (`IAnalyser`, `IWavetableBuilder`, `IPresetStore`) | message (handlers); workers marshal to it | `tools.py` |
+| `tools` | pure | `schema`, `patch` | The tool registry (MCP-01, PRV-04): the tools, their JSON contracts, errors with hints, basic-schema coercion, the system prompt; the contracts it needs from above (`IAnalyser`, `IWavetableBuilder`, `IPresetStore`) | message (handlers); workers marshal to it | `tools.py` |
 | `providers` | pure | - | Provider adapters (PRV-01 to PRV-05): `buildRequest` and `parseResponse` for OpenAI Chat Completions and Anthropic Messages, the text tool-call fallback. No network | chat worker | `providers.py` |
-| `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IClock`, `ITurnLog`) | chat worker | `agent.py` |
+| `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IToolHost`, `IClock`, `ITurnLog`) | chat worker | `agent.py` |
 | `net` | juce | `tools`, `agent` | Everything on a socket: the HTTPS client behind `IHttpClient` (`juce::URL`), the local MCP server (MCP-01 to MCP-06, NFR-07) and its process-wide instance list | chat worker, MCP worker | `mcp_server.py` |
 | `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, the turn and session logs behind `ITurnLog`, API keys (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker | - |
 | `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `providers`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
@@ -56,8 +56,8 @@ comma-separated list of modules in backticks, or `-` for none.
 
 A row may name a module that does not exist yet: it is the plan, and the place a new module's
 code goes. A module is created with its first class and test, never empty ahead of time. Today
-`dsp`, `schema`, `patch`, `render`, `providers`, `agent`, `net`, `engine`, `ui` and `plugin`
-exist; M2 `ears`, `tools` and `storage`, M4 `wavescript`
+`dsp`, `ears`, `schema`, `patch`, `render`, `tools`, `providers`, `agent`, `net`, `storage`, `engine`,
+`ui` and `plugin` exist; M4 `wavescript`
 ([design/PLAN.md](design/PLAN.md)).
 
 ### What no module may contain
@@ -196,8 +196,11 @@ value never changes representation between modules.
    there; another module that needs it calls it. Above all: parameter ids and ranges only in
    `schema`, patch rules only in `patch`, the patch-to-sound mapping only in `render`.
 4. **No shared mutable state.** No mutable statics or globals (AUDIO-THREAD.md R62, R63: several
-   instances share one process). The one exception is `net`'s MCP server, a process-wide
-   singleton by design (TDD, "Local MCP endpoint"), guarded and owned there.
+   instances share one process). There are three exceptions, all off the audio path: `net`'s MCP
+   server, a process-wide singleton by design (TDD, "Local MCP endpoint"), guarded and owned there;
+   `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06); and
+   `storage::IoWorker::shared()`, the one thread that writes to the disk. The last two are held through
+   `juce::SharedResourcePointer`.
 5. **One thread per object.** Every class's header comment names the thread that may call it
    (the *Runs on* column). An object reached from another thread is reached by marshalling
    (tool calls to the message thread) or a lock-free hand-over (audio thread), never by sharing.

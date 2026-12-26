@@ -1,0 +1,174 @@
+// The chat's on/off switch (RDD CHT-06): remembered, shared by every instance, and safe in the middle
+// of a turn. Settings files are temporary ones, never the user's.
+#include "fakes/FakeHttpClient.h"
+#include "fakes/ScriptedModel.h"
+#include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/SynthProcessor.h"
+#include "synombie/storage/UserSettings.h"
+
+#include <juce_events/juce_events.h>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <memory>
+
+using namespace synombie;
+using namespace std::chrono_literals;
+using Results = std::vector<test::ScriptedModel::Result>;
+using Says = test::ScriptedModel::Says;
+
+namespace
+{
+struct TemporaryFile
+{
+    juce::File folder = juce::File::createTempFile ("synombie-settings");
+    juce::File file = folder.getChildFile ("SYNOMBIE").getChildFile ("settings.json");
+    ~TemporaryFile() { folder.deleteRecursively(); }
+};
+
+Says closesTheFilter()
+{
+    return { "", { { "set_params", { { "changes", { { { "id", "filter.cutoff_hz" }, { "value", 900 } } } } } } } };
+}
+
+/** Changes the sound with its first request; the second hangs until it is cancelled. */
+struct HangsSecond final : agent::IHttpClient
+{
+    agent::HttpResponse post (const agent::HttpRequest& request) override
+    {
+        return sent++ == 0 ? model.post (request) : slow.post (request);
+    }
+    void cancel() override { slow.cancel(); }
+    test::ScriptedModel model { [] (const Results&, int) { return closesTheFilter(); } };
+    test::FakeHttpClient slow { {}, 30s };
+    std::atomic<int> sent { 0 };
+};
+
+struct Instance
+{
+    Instance (std::unique_ptr<agent::IHttpClient> client, std::shared_ptr<storage::UserSettings> settings)
+        : chat (processor.getPatchBinding(), std::move (client),
+                storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), std::move (settings))
+    {
+    }
+
+    bool send() { return chat.send ("ollama", "http://localhost:11434/v1", "test-model", "darker", {}); }
+    std::string patch() { return processor.getPatchBinding().toPresetJson(); }
+
+    engine::SynthProcessor processor;
+    engine::ChatWorker chat;
+};
+
+template<typename Condition>
+bool waitUntil (Condition condition)
+{
+    const auto until = std::chrono::steady_clock::now() + 10s;
+    while (! condition() && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    return condition();
+}
+} // namespace
+
+TEST_CASE ("the chat is on until switched off, and the choice is remembered", "[storage][chat]")
+{
+    const TemporaryFile temp;
+    {
+        storage::UserSettings settings (temp.file);
+        CHECK (settings.isChatOn());
+        CHECK_FALSE (temp.file.exists()); // looking makes nothing
+        CHECK (settings.setChatOn (false));
+    }
+    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
+
+    REQUIRE (temp.file.replaceWithText (R"({"chat": false, "later": 3})"));
+    CHECK (storage::UserSettings (temp.file).setChatOn (true));
+    CHECK (temp.file.loadFileAsString().contains ("later")); // a newer version's setting stays
+
+    for (const auto* broken : { "", "not json", "[1]", R"({"chat": "no"})" })
+    {
+        REQUIRE (temp.file.replaceWithText (broken));
+        CHECK (storage::UserSettings (temp.file).isChatOn());
+    }
+}
+
+TEST_CASE ("every instance in the process shares one settings object", "[storage][chat]")
+{
+    const auto a = storage::UserSettings::shared(), b = storage::UserSettings::shared(); // reads only
+    CHECK (a == b);
+}
+
+TEST_CASE ("a choice that cannot be written still holds, and says so", "[storage][chat]")
+{
+    const TemporaryFile temp;
+    REQUIRE (temp.folder.replaceWithText ("a file where the folder should be"));
+    storage::UserSettings settings (temp.file);
+    CHECK_FALSE (settings.setChatOn (false));
+    CHECK_FALSE (settings.isChatOn());
+}
+
+TEST_CASE ("a chat that is off sends nothing", "[engine][chat]")
+{
+    auto client = std::make_unique<test::FakeHttpClient>();
+    const auto* http = client.get();
+    Instance a (std::move (client), std::make_shared<storage::UserSettings>());
+
+    a.chat.setOn (false);
+    CHECK_FALSE (a.chat.isOn());
+    CHECK_FALSE (a.send());
+    CHECK (a.chat.turns().empty());
+    CHECK (http->requests().empty()); // NFR-08
+}
+
+TEST_CASE ("switching off in the middle of a turn puts the patch back, in every instance", "[engine][chat]")
+{
+    const auto settings = std::make_shared<storage::UserSettings>();
+    auto client = std::make_unique<HangsSecond>();
+    const auto* http = client.get();
+    Instance a (std::move (client), settings);
+    Instance b (std::make_unique<test::FakeHttpClient>(), settings);
+    const auto before = a.patch();
+
+    REQUIRE (a.send());
+    REQUIRE (waitUntil ([&] { return http->sent == 2; }));
+    CHECK (a.patch() != before);
+
+    SECTION ("from its own editor")
+    {
+        a.chat.setOn (false);
+    }
+    SECTION ("from another instance's")
+    {
+        b.chat.setOn (false);
+    }
+    SECTION ("and on again before the turn has ended")
+    {
+        a.chat.setOn (false);
+        a.chat.setOn (true);
+    }
+    REQUIRE (waitUntil ([&] { return ! a.chat.isBusy(); }));
+
+    CHECK (a.patch() == before);
+    CHECK_FALSE (a.chat.isUndecided());
+    CHECK_FALSE (a.processor.getPatchBinding().patch().newestStep().has_value());
+    REQUIRE (a.chat.turns().size() == 1); // the conversation is still there
+    CHECK (a.chat.turns()[0].reply.note == "Cancelled.");
+    CHECK (a.chat.turns()[0].state == engine::ChatWorker::Turn::State::rejected);
+}
+
+TEST_CASE ("switching off keeps changes that were waiting, as a new chat does", "[engine][chat]")
+{
+    const auto settings = std::make_shared<storage::UserSettings>();
+    Instance a (
+        std::make_unique<test::ScriptedModel> ([] (const Results& results, int)
+                                               { return results.empty() ? closesTheFilter() : Says { "Done." }; }),
+        settings);
+    REQUIRE (a.send());
+    REQUIRE (waitUntil ([&] { return a.chat.isUndecided(); }));
+    const auto heard = a.patch();
+
+    settings->setChatOn (false); // as another instance would
+    REQUIRE (waitUntil ([&] { return ! a.chat.isUndecided(); }));
+    CHECK (a.patch() == heard);
+    CHECK (a.processor.getPatchBinding().patch().newestStep().has_value());
+}

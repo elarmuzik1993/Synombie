@@ -1,0 +1,236 @@
+#include "synombie/ui/ChatPanel.h"
+
+#include <utility>
+
+namespace synombie::ui
+{
+
+namespace
+{
+constexpr int row = 26;
+constexpr int gap = 6;
+constexpr int padding = 6;
+constexpr int titleWidth = 46;
+constexpr int buttonWidth = 80;
+constexpr int diffWidth = 320;
+constexpr int refreshHz = 15;
+
+using Turn = engine::ChatWorker::Turn;
+} // namespace
+
+ChatPanel::ChatPanel (engine::ChatWorker& worker)
+    : chat (worker)
+{
+    int itemId = 1;
+    for (const auto& c : choices)
+        provider.addItem (c.name, itemId++);
+    provider.onChange = [this] { choose (provider.getSelectedItemIndex()); };
+    provider.setTitle ("Provider");
+    baseUrl.setTitle ("Base URL");
+    model.setTitle ("Model");
+
+    prompt.setTitle ("Message");
+    prompt.setTextToShowWhenEmpty ("Describe a sound, or how to change this one", juce::Colours::grey);
+    prompt.onReturnKey = [this] { send(); };
+    sendButton.onClick = [this] { send(); };
+    cancelButton.onClick = [this] { cancel(); };
+    newChatButton.setTooltip ("Forget this conversation. The sound stays; changes still waiting are accepted.");
+    newChatButton.onClick = [this]
+    {
+        chat.startNewChat();
+        refresh();
+    };
+    diff.onAccept = [this]
+    {
+        chat.accept();
+        refresh();
+    };
+    diff.onReject = [this]
+    {
+        chat.reject();
+        refresh();
+    };
+
+    transcript.setTitle ("Conversation");
+    transcript.setMultiLine (true, true);
+    transcript.setReadOnly (true);
+    transcript.setCaretVisible (false);
+
+    struct Named
+    {
+        juce::Component& component;
+        const char* id;
+    };
+    for (auto [component, id] :
+         { Named { provider, "provider" }, Named { baseUrl, "baseUrl" }, Named { model, "model" }, Named { key, "key" },
+           Named { newChatButton, "newChat" }, Named { transcript, "transcript" }, Named { status, "status" },
+           Named { prompt, "prompt" }, Named { sendButton, "send" } })
+    {
+        component.setComponentID (id);
+        addAndMakeVisible (component);
+    }
+    diff.setComponentID ("diff");
+    cancelButton.setComponentID ("cancel");
+    addChildComponent (diff);
+    addChildComponent (cancelButton);
+
+    // As the last message was sent, when the editor is opened again.
+    const auto& last = chat.lastProvider();
+    int index = 0;
+    for (std::size_t i = 0; i < choices.size(); ++i)
+        if (choices[i].id == last.presetId)
+            index = static_cast<int> (i);
+    provider.setSelectedItemIndex (index, juce::dontSendNotification);
+    choose (index);
+    if (last.presetId.isNotEmpty())
+    {
+        baseUrl.setText (last.baseUrl, false);
+        model.setText (last.model, false);
+    }
+
+    refresh();
+    startTimerHz (refreshHz);
+}
+
+ChatPanel::~ChatPanel()
+{
+    stopTimer();
+}
+
+void ChatPanel::choose (int index)
+{
+    if (index < 0 || index >= static_cast<int> (choices.size()))
+        return;
+
+    const auto& c = choices[static_cast<std::size_t> (index)];
+    baseUrl.setText (c.baseUrl, false);
+    model.setText (c.model, false);
+    key.setText (c.keyVariable.isEmpty() ? juce::String ("No key needed")
+                     : c.keyIsSet        ? "Key from " + c.keyVariable
+                                         : "Set " + c.keyVariable + " and restart",
+                 juce::dontSendNotification);
+}
+
+void ChatPanel::send()
+{
+    const auto index = provider.getSelectedItemIndex();
+    if (chat.isBusy() || index < 0 || index >= static_cast<int> (choices.size()))
+        return; // what was typed stays, for when the turn is over
+
+    if (prompt.getText().trim().isEmpty())
+    {
+        status.setText ("Type a message first.", juce::dontSendNotification);
+        return;
+    }
+
+    if (chat.send (choices[static_cast<std::size_t> (index)].id, baseUrl.getText(), model.getText(), prompt.getText(),
+                   {}))
+        prompt.clear();
+    refresh();
+}
+
+void ChatPanel::cancel()
+{
+    chat.cancel();
+    cancelButton.setEnabled (false);
+    status.setText ("Cancelling...", juce::dontSendNotification);
+}
+
+juce::String ChatPanel::transcriptText() const
+{
+    juce::StringArray lines;
+    for (const auto& turn : chat.turns())
+    {
+        if (! lines.isEmpty())
+            lines.add ({});
+        lines.add ("You: " + turn.prompt);
+        if (turn.reply.text.isNotEmpty())
+            lines.add (turn.reply.text);
+        if (turn.reply.note.isNotEmpty())
+            lines.add (turn.reply.note);
+        if (turn.state == Turn::State::accepted)
+            lines.add ("[Accepted]");
+        else if (turn.state == Turn::State::rejected)
+            lines.add ("[Rejected]");
+    }
+    return lines.joinIntoString ("\n");
+}
+
+void ChatPanel::refresh()
+{
+    // Apart from the rest: a knob moved by hand leaves the card, and the conversation stays where it is.
+    if (auto waiting = chat.waiting(); waiting != shownChanges)
+    {
+        shownChanges = std::move (waiting);
+        diff.show (shownChanges);
+    }
+
+    const Shown now { chat.getRevision(), chat.isBusy(), chat.isUndecided() };
+    if (now == shown)
+        return;
+    shown = now;
+
+    transcript.setText (transcriptText(), false);
+    transcript.moveCaretToEnd(); // scrolls to the newest
+
+    sendButton.setVisible (! now.busy);
+    cancelButton.setVisible (now.busy);
+    cancelButton.setEnabled (now.busy);
+    newChatButton.setEnabled (! now.busy);
+    status.setText (now.busy            ? "Working. You will hear changes as they are made."
+                        : now.undecided ? "Play it, then accept or reject. Another message accepts it."
+                                        : "",
+                    juce::dontSendNotification);
+
+    if (diff.isVisible() != now.undecided)
+    {
+        diff.setVisible (now.undecided);
+        resized();
+    }
+}
+
+void ChatPanel::paint (juce::Graphics& g)
+{
+    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
+    g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
+    g.drawText ("chat", getLocalBounds().reduced (padding).removeFromTop (row).removeFromLeft (titleWidth),
+                juce::Justification::centredLeft);
+}
+
+void ChatPanel::resized()
+{
+    auto area = getLocalBounds().reduced (padding);
+
+    auto top = area.removeFromTop (row);
+    top.removeFromLeft (titleWidth);
+    provider.setBounds (top.removeFromLeft (150));
+    top.removeFromLeft (gap);
+    baseUrl.setBounds (top.removeFromLeft (230));
+    top.removeFromLeft (gap);
+    model.setBounds (top.removeFromLeft (160));
+    top.removeFromLeft (gap);
+    newChatButton.setBounds (top.removeFromRight (buttonWidth));
+    top.removeFromRight (gap);
+    key.setBounds (top);
+
+    area.removeFromTop (gap);
+    if (diff.isVisible())
+    {
+        diff.setBounds (area.removeFromRight (diffWidth));
+        area.removeFromRight (gap);
+    }
+
+    auto bottom = area.removeFromBottom (row);
+    const auto button = bottom.removeFromRight (buttonWidth);
+    sendButton.setBounds (button);
+    cancelButton.setBounds (button);
+    bottom.removeFromRight (gap);
+    prompt.setBounds (bottom);
+
+    status.setBounds (area.removeFromBottom (22));
+    transcript.setBounds (area);
+}
+
+} // namespace synombie::ui

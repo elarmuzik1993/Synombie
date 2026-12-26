@@ -23,14 +23,22 @@ void VoicePool::reset() noexcept
     for (auto& v : voices)
     {
         v.amp.reset();
+        v.env2.reset();
         v.filter.reset();
         v.note = -1;
+        v.sustained = false;
         v.stolen = false;
         v.fade = 0.0f;
     }
     nextAge = 0;
     seedState = 0x2545f491u;
     glidesSet = false;
+    wheelTarget = 0.0;
+    bendTarget = 0.0;
+    pedalDown = false;
+    drive = {};
+    driveBlend.jump (0.0);
+    driveFollowing = false;
     filterControl.reset();
 }
 
@@ -59,12 +67,14 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
 
     if (chosen == nullptr && getNumActiveVoices() >= maxVoices)
     {
-        // Steal: the oldest released note, else the oldest held one. It fades out on its slot.
+        // Steal: the oldest releasing note, else the oldest only the pedal holds, else the oldest
+        // held one. It fades out on its slot.
+        const auto keenness = [] (const Voice& v) { return v.amp.isReleasing() ? 2 : v.sustained ? 1 : 0; };
         Voice* victim = nullptr;
-        for (const bool released : { true, false })
+        for (const int wanted : { 2, 1, 0 })
         {
             for (auto& v : voices)
-                if (counts (v) && v.amp.isReleasing() == released && (victim == nullptr || v.age < victim->age))
+                if (counts (v) && keenness (v) == wanted && (victim == nullptr || v.age < victim->age))
                     victim = &v;
             if (victim != nullptr)
                 break;
@@ -90,16 +100,25 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
     if (! chosen->isActive() || chosen->note != midiNote || chosen->stolen)
     {
         chosen->amp.reset();
+        chosen->env2.reset();
         chosen->filter.reset();
+        for (auto& lfo : chosen->lfos)
+            lfo.reset();
         for (auto& osc : chosen->oscillators)
             osc.start (noteToHertz (midiNote), nextSeed());
+        chosen->offsets = {};
+        chosen->fresh = true;
+        chosen->ownFilter = false;
     }
 
+    chosen->sustained = false; // held again, whatever the pedal does
     chosen->stolen = false;
     chosen->fade = 1.0f;
     chosen->note = midiNote;
+    chosen->velocity = static_cast<double> (std::min (velocity, 1.0f));
     chosen->velocityGain = 0.3f + 0.7f * std::min (velocity, 1.0f);
     chosen->amp.noteOn();
+    chosen->env2.noteOn();
     chosen->age = nextAge++;
 }
 
@@ -107,13 +126,49 @@ void VoicePool::noteOff (int midiNote) noexcept
 {
     for (auto& v : voices)
         if (counts (v) && v.note == midiNote)
-            v.amp.noteOff();
+        {
+            v.sustained = pedalDown;
+            if (! pedalDown)
+            {
+                v.amp.noteOff();
+                v.env2.noteOff();
+            }
+        }
 }
 
 void VoicePool::allNotesOff() noexcept
 {
+    pedalDown = false;
     for (auto& v : voices)
+    {
+        v.sustained = false;
         v.amp.noteOff();
+        v.env2.noteOff();
+    }
+}
+
+void VoicePool::setModWheel (float value) noexcept
+{
+    wheelTarget = std::clamp (static_cast<double> (value), 0.0, 1.0);
+}
+
+void VoicePool::setPitchBend (double value) noexcept
+{
+    bendTarget = std::clamp (value, -1.0, 1.0);
+}
+
+void VoicePool::setSustainPedal (bool down) noexcept
+{
+    pedalDown = down;
+    if (down)
+        return;
+    for (auto& v : voices)
+        if (v.sustained)
+        {
+            v.sustained = false;
+            v.amp.noteOff();
+            v.env2.noteOff();
+        }
 }
 
 int VoicePool::getNumActiveVoices() const noexcept
@@ -124,37 +179,162 @@ int VoicePool::getNumActiveVoices() const noexcept
 
 void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
 {
-    for (int o = 0; o < numOscillators; ++o)
+    const auto send = [this] (LinearGlide& glide, double value)
     {
-        const auto& t = targets.oscillators[static_cast<std::size_t> (o)];
-        const double values[numGlides] = { t.enabled ? std::clamp (t.settings.level, 0.0, 1.0) : 0.0,
+        if (glidesSet)
+            glide.aim (value, glideSamples);
+        else
+            glide.jump (value);
+    };
+
+    for (std::size_t o = 0; o < numOscillators; ++o)
+    {
+        const auto& t = targets.oscillators[o];
+        const double values[numGlides] = { std::clamp (t.settings.level, 0.0, 1.0),
                                            std::clamp (t.settings.position, 0.0, 1.0),
                                            t.settings.semitones * 100.0 + t.settings.fineCents,
                                            t.settings.unisonDetuneCents,
-                                           std::clamp (t.settings.stereoSpread, 0.0, 1.0) };
-        auto& g = glides[static_cast<std::size_t> (o)];
-        for (int i = 0; i < numGlides; ++i)
-        {
-            if (glidesSet)
-                g[static_cast<std::size_t> (i)].aim (values[i], glideSamples);
-            else
-                g[static_cast<std::size_t> (i)].jump (values[i]);
-        }
+                                           std::clamp (t.settings.stereoSpread, 0.0, 1.0),
+                                           t.enabled ? 1.0 : 0.0 };
+        for (std::size_t i = 0; i < numGlides; ++i)
+            send (glides[o][i], values[i]);
+        if (! glidesSet)
+            shapes[o] = { {}, { t.table, t.settings.unisonVoices }, 0 };
     }
+    for (std::size_t i = 0; i < lfoOctaves.size(); ++i)
+        send (lfoOctaves[i], std::log2 (std::max (targets.lfos[i].rateHz, 1.0e-3)));
+    for (std::size_t s = 0; s < numModSources; ++s)
+        for (std::size_t t = 0; t < numModTargets; ++t)
+            send (amounts[s][t], targets.routes.amounts[s][t]);
+    send (wheel, wheelTarget);
+
+    // Long bends take longer than a knob, so no sample steps further than maxBendStep.
+    const auto semitones = bendTarget * std::max (targets.bendRangeSemitones, 0.0);
+    if (glidesSet)
+        bend.aim (
+            semitones,
+            std::max (glideSamples, static_cast<int> (std::ceil (std::abs (semitones - bend.value) / maxBendStep))));
+    else
+        bend.jump (semitones);
     glidesSet = true;
 }
 
-WavetableOscillator::Settings VoicePool::glided (const VoiceSettings& targets, int o) const noexcept
+void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const noexcept
 {
-    const auto& g = glides[static_cast<std::size_t> (o)];
-    auto s = targets.oscillators[static_cast<std::size_t> (o)].settings; // the unison count steps
-    s.level = g[level].value;
-    s.position = g[position].value;
-    s.semitones = 0;
-    s.fineCents = g[tuneCents].value;
-    s.unisonDetuneCents = g[detuneCents].value;
-    s.stereoSpread = g[spread].value;
-    return s;
+    for (std::size_t o = 0; o < numOscillators; ++o)
+    {
+        const auto& g = glides[o];
+        auto& s = out.oscillators[o];
+        s = targets.oscillators[o].settings;
+        s.level = g[level].value;
+        s.position = g[position].value;
+        s.semitones = 0;
+        s.fineCents = g[tuneCents].value + 100.0 * bend.value;
+        s.unisonDetuneCents = g[detuneCents].value;
+        s.stereoSpread = g[spread].value;
+        out.on[o] = g[on].value;
+    }
+    for (std::size_t s = 0; s < numModSources; ++s)
+        for (std::size_t t = 0; t < numModTargets; ++t)
+            out.routes.amounts[s][t] = amounts[s][t].value;
+    out.wheel = wheel.value;
+}
+
+WavetableOscillator::Fade VoicePool::nextShapes (std::size_t o, const VoiceSettings& targets, int n) noexcept
+{
+    auto& s = shapes[o];
+    const auto& t = targets.oscillators[o];
+    const WavetableOscillator::Shape wanted { t.table, t.settings.unisonVoices };
+    const auto length = std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds)));
+    if (s.remaining == 0 && s.to != wanted)
+        s = { s.to, wanted, length };
+    if (s.remaining == 0)
+        return { s.to, s.to };
+
+    const auto progress = [&] { return 1.0 - static_cast<double> (s.remaining) / length; };
+    WavetableOscillator::Fade fade { s.from, s.to, progress() };
+    s.remaining = std::max (0, s.remaining - n);
+    fade.end = progress();
+    return fade;
+}
+
+void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
+{
+    current.numSamples = n;
+    readGlides (current.from, targets);
+    for (std::size_t o = 0; o < numOscillators; ++o)
+        current.shapes[o] = nextShapes (o, targets, n);
+    for (auto& oscillator : glides)
+        for (auto& g : oscillator)
+            g.advance (n);
+    for (std::size_t i = 0; i < lfoOctaves.size(); ++i)
+    {
+        const auto before = std::exp2 (lfoOctaves[i].value);
+        lfoOctaves[i].advance (n);
+        current.lfoCycles[i] = 0.5 * (before + std::exp2 (lfoOctaves[i].value)) * n / sampleRate;
+    }
+    for (auto& source : amounts)
+        for (auto& g : source)
+            g.advance (n);
+    wheel.advance (n);
+    bend.advance (n);
+    readGlides (current.to, targets);
+    filterControl.plan (current.filter, n);
+
+    current.routed = false;
+    for (const auto* end : { &current.from, &current.to })
+        for (const auto& source : end->routes.amounts)
+            for (const auto amount : source)
+                current.routed = current.routed || std::abs (amount) > 0.0;
+}
+
+const VoicePool::Voice* VoicePool::newestVoice() const noexcept
+{
+    const Voice* newest = nullptr;
+    for (const auto& v : voices)
+        if (counts (v) && (newest == nullptr || v.age > newest->age))
+            newest = &v;
+    return newest;
+}
+
+void VoicePool::followDrive (const Voice* newest, int n) noexcept
+{
+    drive.routed = false;
+    for (const auto* end : { &current.from, &current.to })
+        for (const auto& source : end->routes.amounts)
+            drive.routed = drive.routed || std::abs (source[static_cast<std::size_t> (ModTarget::drive)]) > 0.0;
+
+    if (newest == nullptr)
+    {
+        drive.from = drive.to; // nothing drives it: it stays where the last note left it
+        driveFollowing = false;
+        return;
+    }
+
+    if (! driveFollowing)
+        driveBlend.jump (0.0); // from silence there is nothing to blend from
+    else if (newest->age != driveNote)
+    {
+        driveBlend.jump (drive.to - newest->driveStart);
+        driveBlend.aim (0.0, std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds))));
+    }
+    driveNote = newest->age;
+    driveFollowing = true;
+
+    drive.from = newest->driveStart + driveBlend.value;
+    driveBlend.advance (n);
+    drive.to = newest->offsets[static_cast<std::size_t> (ModTarget::drive)] + driveBlend.value;
+}
+
+VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings& targets, const Chunk::End& at) noexcept
+{
+    const std::array<double, numModSources> sources { v.env2.value(), v.lfos[0].value (targets.lfos[0].shape),
+                                                      v.lfos[1].value (targets.lfos[1].shape), v.velocity, at.wheel };
+    ModOffsets offsets {};
+    for (std::size_t s = 0; s < numModSources; ++s)
+        for (std::size_t t = 0; t < numModTargets; ++t)
+            offsets[t] += at.routes.amounts[s][t] * sources[s];
+    return offsets;
 }
 
 void VoicePool::process (const VoiceSettings& targets, float* left, float* right, int numSamples) noexcept
@@ -164,43 +344,84 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
 
     aimGlides (targets);
     filterControl.aim (targets.filter);
-    const auto amp = Adsr::coefficients (targets.amp, sampleRate);
-    FilterControl::Plan filter;
+    current.amp = Adsr::coefficients (targets.amp, sampleRate);
+    current.env2 = Adsr::coefficients (targets.env2, sampleRate);
 
-    for (int start = 0; start < numSamples; start += chunk)
+    for (int start = 0; start < numSamples; start += maxChunk)
     {
-        const auto n = std::min (chunk, numSamples - start);
-        std::array<WavetableOscillator::Settings, numOscillators> from {}, to {};
-        for (int o = 0; o < numOscillators; ++o)
-        {
-            from[static_cast<std::size_t> (o)] = glided (targets, o);
-            for (auto& g : glides[static_cast<std::size_t> (o)])
-                g.advance (n);
-            to[static_cast<std::size_t> (o)] = glided (targets, o);
-        }
-        filterControl.plan (filter, n);
-
+        const auto n = std::min (maxChunk, numSamples - start);
+        nextChunk (targets, n);
+        const auto* newest = newestVoice(); // before rendering, which may end it
         for (auto& v : voices)
             if (v.isActive())
-                renderVoice (v, targets, from, to, filter, amp, left + start, right + start, n);
+                renderVoice (v, targets, left + start, right + start);
+        followDrive (newest, n);
     }
 }
 
-void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets,
-                             const std::array<WavetableOscillator::Settings, 2>& from,
-                             const std::array<WavetableOscillator::Settings, 2>& to, const FilterControl::Plan& filter,
-                             const Adsr::Coefficients& amp, float* left, float* right, int numSamples) noexcept
+void VoicePool::renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left,
+                                   float* right) noexcept
 {
-    std::array<float, chunk> l {}, r {};
+    static constexpr std::array<ModTarget, 2> positions { ModTarget::osc1Position, ModTarget::osc2Position };
+    static constexpr std::array<ModTarget, 2> levels { ModTarget::osc1Level, ModTarget::osc2Level };
+
     for (std::size_t o = 0; o < numOscillators; ++o)
-        if (from[o].level > 0.0 || to[o].level > 0.0)
-            v.oscillators[o].process (targets.oscillators[o].table, from[o], to[o], l.data(), r.data(), numSamples);
-    v.filter.process (l.data(), r.data(), numSamples, filter); // the prototype's order: oscillators, filter, amp
+    {
+        const auto modulated = [&] (const Chunk::End& end, const ModOffsets& offsets)
+        {
+            auto s = end.oscillators[o];
+            s.position = std::clamp (s.position + offsets[static_cast<std::size_t> (positions[o])], 0.0, 1.0);
+            s.level = std::clamp (s.level + offsets[static_cast<std::size_t> (levels[o])], 0.0, 1.0) * end.on[o];
+            return s;
+        };
+        const auto a = modulated (current.from, from);
+        const auto b = modulated (current.to, to);
+        if (a.level > 0.0 || b.level > 0.0)
+            v.oscillators[o].process (current.shapes[o], a, b, left, right, current.numSamples);
+    }
+}
+
+void VoicePool::filterVoice (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept
+{
+    constexpr auto cutoff = static_cast<std::size_t> (ModTarget::cutoff);
+    constexpr auto resonance = static_cast<std::size_t> (ModTarget::resonance);
+    const auto& shared = current.filter;
+    const auto moved = [] (const ModOffsets& m) { return std::abs (m[cutoff]) > 0.0 || std::abs (m[resonance]) > 0.0; };
+
+    if ((shared.from == FilterMode::off && shared.to == FilterMode::off) || ! (moved (from) || moved (to)))
+    {
+        v.ownFilter = false;
+        v.filter.process (left, right, current.numSamples, shared);
+        return;
+    }
+
+    const auto start = v.ownFilter ? v.gains : filterControl.modulated (shared.start, from[cutoff], from[resonance]);
+    v.gains = filterControl.modulated (shared.end, to[cutoff], to[resonance]);
+    v.ownFilter = true;
+    FilterControl::planVoice (voicePlan, shared, start, v.gains, current.numSamples);
+    v.filter.process (left, right, current.numSamples, voicePlan);
+}
+
+void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept
+{
+    const auto numSamples = current.numSamples;
+    const auto from = v.fresh && current.routed ? offsetsOf (v, targets, current.from) : v.offsets;
+    v.env2.advance (current.env2, numSamples);
+    for (std::size_t i = 0; i < v.lfos.size(); ++i)
+        v.lfos[i].advance (current.lfoCycles[i]);
+    const auto to = current.routed ? offsetsOf (v, targets, current.to) : ModOffsets {};
+    v.driveStart = from[static_cast<std::size_t> (ModTarget::drive)];
+    v.offsets = to;
+    v.fresh = false;
+
+    std::array<float, maxChunk> l {}, r {};
+    renderOscillators (v, from, to, l.data(), r.data()); // the prototype's order: oscillators, filter, amp
+    filterVoice (v, from, to, l.data(), r.data());
 
     float sum = 0.0f;
     for (std::size_t i = 0; i < static_cast<std::size_t> (numSamples); ++i)
     {
-        const auto gain = v.amp.next (amp) * v.velocityGain * v.fade;
+        const auto gain = v.amp.next (current.amp) * v.velocityGain * v.fade;
         if (v.stolen)
         {
             v.fade = std::max (0.0f, v.fade - fadeStep);
@@ -228,6 +449,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets,
     if (! v.isActive())
     {
         v.note = -1;
+        v.sustained = false;
         v.stolen = false;
     }
 }

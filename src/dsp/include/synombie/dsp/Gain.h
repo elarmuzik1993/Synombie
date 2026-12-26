@@ -1,5 +1,7 @@
 #pragma once
 
+#include "synombie/dsp/RealTime.h"
+
 namespace synombie::dsp
 {
 
@@ -28,7 +30,7 @@ public:
 
     /** Processes numChannels non-interleaved channels of numSamples each, in place.
         Every channel gets the same gain curve. */
-    void process (float* const* channels, int numChannels, int numSamples) noexcept;
+    void process (float* const* channels, int numChannels, int numSamples) noexcept SYNOMBIE_NONBLOCKING;
 
     [[nodiscard]] static float decibelsToGain (float decibels) noexcept;
 

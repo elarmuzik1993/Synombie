@@ -65,14 +65,34 @@ VoiceMapping::VoiceMapping()
     filterType = indexFor ("filter.type");
     cutoff = indexFor ("filter.cutoff_hz");
     resonance = indexFor ("filter.resonance");
-    attack = indexFor ("env1.attack_ms");
-    decay = indexFor ("env1.decay_ms");
-    sustain = indexFor ("env1.sustain");
-    release = indexFor ("env1.release_ms");
+    envelopes[0] = { indexFor ("env1.attack_ms"), indexFor ("env1.decay_ms"), indexFor ("env1.sustain"),
+                     indexFor ("env1.release_ms") };
+    envelopes[1] = { indexFor ("env2.attack_ms"), indexFor ("env2.decay_ms"), indexFor ("env2.sustain"),
+                     indexFor ("env2.release_ms") };
+    lfos[0] = { indexFor ("lfo1.shape"), indexFor ("lfo1.rate_hz") };
+    lfos[1] = { indexFor ("lfo2.shape"), indexFor ("lfo2.rate_hz") };
+    drive = indexFor ("fx.drive");
+    driveMix = indexFor ("fx.drive_mix");
+    delayMs = indexFor ("fx.delay_ms");
+    delayFeedback = indexFor ("fx.delay_feedback");
+    delayMix = indexFor ("fx.delay_mix");
+    reverbDecay = indexFor ("fx.reverb_decay_ms");
+    reverbSize = indexFor ("fx.reverb_size");
+    reverbDamping = indexFor ("fx.reverb_damping");
+    reverbMix = indexFor ("fx.reverb_mix");
+    bendRange = indexFor ("voice.bend_range_st");
 
     const auto* spec = schema::find ("osc1.wavetable");
     for (std::size_t i = 0; i < tables.size(); ++i)
         tables[i] = sharedBuiltin (spec != nullptr && i < spec->options.size() ? spec->options[i] : "sine");
+}
+
+dsp::EffectSettings VoiceMapping::mapEffects (std::span<const double> values) const noexcept
+{
+    return { { at (values, drive), at (values, driveMix) },
+             { at (values, delayMs), at (values, delayFeedback), at (values, delayMix) },
+             { at (values, reverbDecay), at (values, reverbSize), at (values, reverbDamping),
+               at (values, reverbMix) } };
 }
 
 dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noexcept
@@ -100,7 +120,19 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values) const noex
     s.filter.type = modes[static_cast<std::size_t> (std::clamp (whole (at (values, filterType)), 0, 3))];
     s.filter.cutoffHz = at (values, cutoff);
     s.filter.resonance = at (values, resonance);
-    s.amp = { at (values, attack), at (values, decay), at (values, sustain), at (values, release) };
+
+    const auto envelope = [&] (const EnvelopeIndices& e) -> dsp::Adsr::Params
+    { return { at (values, e.attack), at (values, e.decay), at (values, e.sustain), at (values, e.release) }; };
+    s.amp = envelope (envelopes[0]);
+    s.env2 = envelope (envelopes[1]);
+
+    // lfo*.shape's options in schema order.
+    static constexpr std::array<dsp::LfoShape, 4> shapes { dsp::LfoShape::sine, dsp::LfoShape::triangle,
+                                                           dsp::LfoShape::saw, dsp::LfoShape::square };
+    for (std::size_t i = 0; i < lfos.size(); ++i)
+        s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 3))],
+                      at (values, lfos[i].rate) };
+    s.bendRangeSemitones = at (values, bendRange);
     return s;
 }
 

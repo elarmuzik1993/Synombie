@@ -17,7 +17,7 @@ struct HeapCounts
     The test executable replaces the global operator new and delete, plain and aligned
     (std::align_val_t), to do the counting, so this sees everything that goes through them,
     including the standard library's. Not counted: plain malloc and free, which JUCE's own
-    containers (HeapBlock, Array, String) use; RealtimeSanitizer covers those (R91, M1).
+    containers (HeapBlock, Array, String) use; RealtimeSanitizer covers those (R91).
     Under ThreadSanitizer, whose runtime owns operator new, it counts through the sanitizer
     allocator's hooks instead, which see malloc and free too. */
 class ScopedAllocationCounter

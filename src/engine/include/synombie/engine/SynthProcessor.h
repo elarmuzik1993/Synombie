@@ -1,31 +1,54 @@
 #pragma once
 
 #include "synombie/dsp/Gain.h"
-#include "synombie/dsp/VoicePool.h"
+#include "synombie/dsp/Limiter.h"
+#include "synombie/dsp/RealTime.h"
+#include "synombie/dsp/SignalPath.h"
+#include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/HostCallLock.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/PatchBinding.h"
-#include "synombie/engine/ProviderCall.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/storage/TurnLog.h"
+#include "synombie/storage/UserSettings.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <atomic>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace synombie::engine
 {
 
+/** The user's settings, one object for every instance in the process (CHT-06). */
+inline std::shared_ptr<storage::UserSettings> sharedUserSettings()
+{
+    return storage::UserSettings::shared();
+}
+
+/** The user's turn log (EVL-01), written by the one I/O worker of the process. */
+inline std::shared_ptr<agent::ITurnLog> userTurnLog()
+{
+    return std::make_shared<storage::TurnLog> (storage::TurnLog::defaultFolder(), storage::IoWorker::shared());
+}
+
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
-    Sound: the voice pool (two wavetable oscillators and the amp envelope per note) through the
-    master volume; the rest of the engine (RDD ENG-02, ENG-04 to ENG-06) joins it in M1. */
+    Sound: the signal path (the voices, drive, delay and reverb, RDD ENG-01 to
+    ENG-06, ENG-15) through the master volume and the output limiter (ENG-16). */
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
-    SynthProcessor();
+    /** The plugin passes sharedUserSettings() and userTurnLog(); without them the user's own files are
+        never touched. */
+    explicit SynthProcessor (
+        std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
+        std::shared_ptr<agent::ITurnLog> turnLog = nullptr);
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
@@ -35,7 +58,7 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
 
     /** The audio thread (AUDIO-THREAD.md): never allocates, locks, waits or throws. */
-    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept override;
+    void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept SYNOMBIE_NONBLOCKING override;
     using juce::AudioProcessor::processBlock;
 
     juce::AudioProcessorEditor* createEditor() override { return nullptr; }
@@ -45,7 +68,8 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    /** The amp envelope's release to -80 dB. */
+    /** The amp envelope's release to -80 dB, then the delay's repeats and the reverb to
+        the same level. */
     double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }
@@ -66,13 +90,13 @@ public:
     /** The patch model and its host parameters (TDD "Patch model"). Message thread. */
     PatchBinding& getPatchBinding() noexcept { return patchBinding; }
 
-    /** The M0 provider spike: one prompt to OpenRouter or Ollama, off the audio and message
-        threads (RDD PRV-02, CHT-03). Message thread. */
-    ProviderCall& getProviderCall() noexcept { return providerCall; }
+    /** The built-in chat: turns that change this instance's patch (RDD CHT-02 to CHT-05). Message
+        thread. */
+    ChatWorker& getChat() noexcept { return chat; }
 
-    /** The M0 MCP spike: a local endpoint serving set_params, off until started (RDD MCP-01,
-        MCP-06). The token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run.
-        Message thread. */
+    /** The local MCP endpoint serving McpTools, off until started (RDD MCP-01, MCP-06). The
+        token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run. Message
+        thread. */
     bool startMcp();
     void stopMcp();
     const net::McpServer& getMcpServer() const noexcept { return mcpServer; }
@@ -80,19 +104,23 @@ public:
 
 private:
     void handleMidi (const juce::MidiMessage& message) noexcept;
-    void renderVoices (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings, int start,
-                       int numSamples) noexcept;
+    void renderSound (juce::AudioBuffer<float>& buffer, const dsp::VoiceSettings& settings,
+                      const dsp::EffectSettings& effects, int start, int numSamples) noexcept;
 
+    std::optional<HostCallLock> closing; // taken by the destructor; first, so held until every member is gone
     juce::AudioProcessorValueTreeState state;
     std::atomic<float>& volumeDb; // owned by `state`; read lock-free on the audio thread
     static_assert (std::atomic<float>::is_always_lock_free, "AUDIO-THREAD.md R71");
     std::vector<std::atomic<float>*> parameterValues; // every schema row's atomic, in schema order
     std::vector<double> blockValues;                  // their values, read once per block (R10)
     render::VoiceMapping voiceMapping;
-    dsp::VoicePool voices;
+    dsp::SignalPath path;
     dsp::Gain volume;
-    PatchBinding patchBinding { state }; // after `state`, whose parameters it holds
-    ProviderCall providerCall;           // composition root: the concrete HTTPS client is built here
+    dsp::Limiter limiter;
+    RoutesHandOver routesHandOver;                       // patchBinding publishes, processBlock takes
+    dsp::ModRoutes routes;                               // the audio thread's copy of the newest
+    PatchBinding patchBinding { state, routesHandOver }; // after `state`, whose parameters it holds
+    ChatWorker chat;                                     // composition root: its HTTPS client is built here
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;

@@ -169,3 +169,18 @@ TEST_CASE ("a high note keeps its harmonics under Nyquist", "[dsp][oscillator]")
     CHECK (bin (1000.0) < 1e-3);
     CHECK (bin (4000.0) < 1e-3); // 48 - 11 * 4 = 4 kHz: where harmonic 11 would fold
 }
+
+TEST_CASE ("a pitch above the sample rate folds down, and one that is no number is silent (R36)", "[dsp][oscillator]")
+{
+    WavetableOscillator::Settings s;
+    s.unisonVoices = 1;
+    const auto folded = play (&sineTable(), s, 3.25 * rate, 4800); // 3.25 cycles a sample sound as 0.25
+    CHECK_THAT (frequency (folded.left), Catch::Matchers::WithinRel (0.25 * rate, 1e-3));
+
+    for (const auto hertz : { std::nan (""), HUGE_VAL })
+    {
+        const auto none = play (&sineTable(), s, hertz, 256);
+        CHECK (std::all_of (none.left.begin(), none.left.end(), [] (float x) { return ! (x < 0.0f || x > 0.0f); }));
+        CHECK (std::none_of (none.left.begin(), none.left.end(), [] (float x) { return std::isnan (x); }));
+    }
+}

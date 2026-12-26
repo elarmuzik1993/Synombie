@@ -80,10 +80,15 @@ std::vector<float> builtinFrames (std::string_view name)
     return out;
 }
 
+bool builtinMorphs (std::string_view name) noexcept
+{
+    return name == "basic_shapes" || name == "pwm" || name == "formant"; // the formulas that use t
+}
+
 std::unique_ptr<const dsp::Wavetable> builtinWavetable (std::string_view name)
 {
     const auto frames = builtinFrames (name);
-    return std::make_unique<const dsp::Wavetable> (frames, builtinFrameCount);
+    return std::make_unique<const dsp::Wavetable> (frames, builtinMorphs (name) ? builtinFrameCount : 1);
 }
 
 } // namespace synombie::render
