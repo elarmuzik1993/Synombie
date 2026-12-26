@@ -4,6 +4,8 @@
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
+#include "synombie/ui/HistoryButton.h"
+#include "synombie/ui/LibraryButton.h"
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_approx.hpp>
@@ -150,6 +152,31 @@ TEST_CASE ("a prompt changes the sound and shows its reply and its changes to de
     CHECK (f.status().empty());
 }
 
+TEST_CASE ("Like and Dislike rate the sound that plays (SND-04)", "[ui][chat][taste]")
+{
+    using Rating = engine::History::Rating;
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    CHECK_FALSE (f.shows ("like"));
+    f.send ("darker");
+    f.waitForTurn();
+    const auto rating = [&f] { return f.chat.getHistory().entries().at (0).rating; };
+    REQUIRE (f.shows ("like"));
+    CHECK_FALSE (f.shows ("note"));
+
+    f.click ("like");
+    CHECK (rating() == Rating::up);
+    CHECK (child<juce::TextButton> (*f.panel, "like").getToggleState());
+    CHECK (f.shows ("note"));
+    f.click ("dislike");
+    CHECK (rating() == Rating::down);
+    CHECK_FALSE (child<juce::TextButton> (*f.panel, "like").getToggleState());
+    f.click ("dislike"); // again: taken back
+    CHECK (rating() == Rating::none);
+
+    f.clickDiff ("reject");
+    CHECK_FALSE (f.shows ("like")); // that sound is gone
+}
+
 TEST_CASE ("the card drops a change once the user moves that knob (PAT-06)", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::ScriptedModel> (
@@ -211,6 +238,117 @@ TEST_CASE ("closing the editor during a turn loses nothing", "[ui][chat]")
     CHECK (f.cutoff() == Catch::Approx (8000.0));
 }
 
+TEST_CASE ("the History button lists the results, newest first, and loads the one clicked (LIB-02)",
+           "[ui][chat][history]")
+{
+    Fixture f (std::make_unique<test::ScriptedModel> (closesTheFilter));
+    ui::HistoryButton button (f.chat);
+    const auto items = [&button]
+    {
+        std::vector<juce::PopupMenu::Item> found;
+        const auto menu = button.menu();
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            if (! i.getItem().isSeparator)
+                found.push_back (i.getItem());
+        return found;
+    };
+    CHECK_FALSE (button.isEnabled());
+
+    f.send ("darker");
+    button.refresh();
+    CHECK_FALSE (button.isEnabled()); // while it runs
+    f.waitForTurn();
+    f.clickDiff ("reject");
+    f.send ("darker\nagain");
+    f.waitForTurn();
+    f.clickDiff ("reject");
+    button.refresh();
+    CHECK (button.isEnabled());
+
+    auto shown = items();
+    REQUIRE (shown.size() == 3);
+    CHECK (shown[2].text == "Save to library");
+    REQUIRE (shown[2].subMenu != nullptr);
+    CHECK (shown[2].subMenu->getNumItems() == 2);
+    CHECK (shown[0].text.contains ("again"));
+    CHECK (shown[1].text.endsWith ("darker  (rejected)"));
+
+    shown[1].action();
+    CHECK (f.cutoff() == Catch::Approx (900.0));
+    shown = items();
+    REQUIRE (shown.size() == 4);
+    CHECK (shown[0].text.startsWith ("Undo"));
+    shown[0].action();
+    CHECK (f.cutoff() == Catch::Approx (8000.0));
+}
+
+TEST_CASE ("the Library button lists the saved presets, or says there are none (LIB-04)", "[ui][chat][storage]")
+{
+    engine::SynthProcessor p;
+    ui::LibraryButton button (p.getChat());
+    const auto items = [&button] (const engine::ChatWorker::Presets& presets)
+    {
+        std::vector<juce::PopupMenu::Item> found;
+        const auto menu = button.menu (presets);
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            found.push_back (i.getItem());
+        return found;
+    };
+    const auto none = items ({});
+    REQUIRE (none.size() == 1);
+    CHECK_FALSE (none[0].isEnabled);
+
+    const auto some = items ({ { "Dark reese", { "bass", "dark" }, {} }, { "Pad", {}, {} } });
+    REQUIRE (some.size() == 2);
+    CHECK (some[0].text == "Dark reese  (bass, dark)");
+    CHECK (some[1].text == "Pad");
+
+    juce::String told;
+    button.onMessage = [&told] (const juce::String& message) { told = message; };
+    some[1].action(); // its folder does not exist
+    const auto until = std::chrono::steady_clock::now() + 20s;
+    while (told.isEmpty() && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    CHECK (told.startsWith ("Not loaded."));
+}
+
+TEST_CASE ("the chat says which sounds the AI was told of, and the Library button offers to forget them (SND-05)",
+           "[ui][chat][taste]")
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("synombie-taste-" + juce::Uuid().toString());
+    const storage::PresetLibrary library (folder);
+    patch::Patch liked;
+    auto state = liked.state();
+    state.meta = { { "name", "Good bass" } };
+    const auto now = juce::Time::getCurrentTime().toISO8601 (true).toStdString();
+    REQUIRE (library.save (state, { { "taste", { { "liked", true }, { "at", now } } } }).error.empty());
+
+    engine::SynthProcessor processor;
+    engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
+                             library, std::make_shared<storage::UserSettings>(), nullptr,
+                             std::make_shared<storage::IoWorker>(),
+                             std::make_shared<const storage::TasteMemory> (folder, folder.getChildFile ("Logs")));
+    REQUIRE (chat.send ("ollama", "http://localhost:11434/v1", "test-model", "a bass", {}));
+    const auto until = std::chrono::steady_clock::now() + 20s;
+    while (chat.isBusy() && std::chrono::steady_clock::now() < until)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+    REQUIRE_FALSE (chat.isBusy());
+
+    ui::ChatPanel panel (chat);
+    panel.refresh();
+    CHECK_THAT (child<juce::TextEditor> (panel, "transcript").getText().toStdString(),
+                ContainsSubstring ("[Told the AI you like: Good bass]") && ! ContainsSubstring ("disliked"));
+
+    ui::LibraryButton button (chat);
+    juce::String last;
+    const auto menu = button.menu ({});
+    for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+        last = i.getItem().text;
+    CHECK (last == "Forget my taste...");
+    folder.deleteRecursively();
+}
+
 TEST_CASE ("an empty message is not sent, and a failure is told in the conversation", "[ui][chat]")
 {
     Fixture f (std::make_unique<test::FakeHttpClient> (agent::HttpResponse { 0, {} }));
@@ -249,6 +387,8 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     CHECK_FALSE (p.getChat().isOn());
     CHECK_FALSE (editor.getChatPanel().isVisible());
     CHECK (editor.getHeight() < full);
+    CHECK (child<juce::Component> (editor, "history").isVisible()); // both work with the chat off
+    CHECK (child<juce::Component> (editor, "library").isVisible());
     CHECK (editor.getKnobPage().getBounds() == knobs);
     CHECK (editor.getMcpPanel().getBottom() <= editor.getHeight());
 

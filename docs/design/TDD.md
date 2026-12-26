@@ -213,19 +213,19 @@ The model writes one formula instead of thousands of sample values (WT-01). Exam
 
 History is per session and in memory; the library is plain files in a folder the user owns (LIB-04). Default folder: \~/Music/SYNOMBIE/Library on macOS and Documents\\SYNOMBIE\\Library on Windows and \~/SYNOMBIE/Library on Linux, changeable in settings.
 
-**History entry (LIB-01, LIB-02):** patch snapshot, prompt, model, measurements, diff, accepted or rejected, timestamp. Up to 200 per session; the oldest unsaved entries drop first. History is also written to the session log so it survives a crash.
+**History entry (LIB-01, LIB-02):** patch snapshot, prompt, model, diff, timestamp and whether it was accepted, rejected or undone. Every chat turn that changed the sound makes one (`engine::History`); a new chat keeps them. Measurements are not stored: the snapshot gives them again, when an entry is saved (LIB-03). Up to 200 per session; the oldest unsaved entries drop first. Loading one is an undo step, and accepts changes that wait. Still to come: MCP edits as entries (MCP-04), and a copy in the session log, so that History survives a crash.
 
 **Saved preset (LIB-03):** one folder per preset.
 
 ```
 Library/
   Dark reese/
-    preset.json      sparse preset (format above)
-    info.json        prompt, model, provider, measurements, auto-tags, parent preset, created
-    preview.ogg      4 s render of MIDI 48, rendered on the analysis worker
+    preset.json      sparse preset (format above); its meta holds the name and auto-tags
+    info.json        prompt, model, provider, measurements, parent preset, created, taste
+    preview.ogg      4 s render of MIDI 48, rendered on the I/O worker
 ```
 
-**Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (pluck, pad), movement (static, wobble), width (mono, wide), plus nouns from the prompt such as bass, pad or lead. Up to 8 tags.
+**Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (punchy, soft), movement (static, moving, wobble), width (mono, wide), by the sound guide's own targets, plus nouns from the prompt such as bass, pad or lead, as its recipes list them (`tools::tagsFor`). Up to 8 tags. The name is the prompt's first words, with a number when it is taken.
 
 The folder layout leaves room for the product phase: search by words and by sound reads info.json (LIB-05), and continuing from a preset uses the parent field (LIB-06).
 
@@ -249,6 +249,20 @@ The folder layout leaves room for the product phase: search by words and by soun
 | duration\_ms | 18,400 |
 | tools | Name, arguments, error flag per call |
 | ended, note | done, out\_of\_steps, out\_of\_tool\_calls, out\_of\_time, cancelled or error, and the sentence the user saw |
-| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed. An accepted turn that is undone later stays accepted here until SND-04 |
+| result, diff | accepted, rejected, unchanged (nothing to decide), undecided, cancelled or error; and what the turn changed. What the user does later, an undo for one, is in the taste log |
 
 The eval harness and the cost report (EVL-02, EVL-04) read these files; nothing else depends on them.
+
+**Taste log (SND-04):** one JSON line per signal in Logs/taste-YYYY-MM-DD.jsonl, written as it happens: turn\_id (the turn log has the prompt, model and diff), time, signal, detail and liked (whether they like the sound once everything so far is counted: true, false or null).
+
+| Signal | When | Says | Detail |
+| --- | --- | --- | --- |
+| kept, rejected | The user presses Accept or Reject. Not when a new message, a load or a new chat accepts, nor when the chat's switch takes it back | liked, disliked | |
+| undone | An accepted turn is undone | disliked | |
+| saved, reloaded | Saved to the library; loaded again from History | liked | saved: the preset's name |
+| tweaked | The sound is left or saved with knobs or routes the user changed since. Not once an agent has edited it: who changed what is not known then | | From the model's values to the user's |
+| liked, disliked, unrated | Like or Dislike in the chat panel; pressed again, taken back | outranks all of the above | The user's note |
+
+The last thing the user did counts, and a rating counts most. History entries hold the same, and a saved preset has it in the taste field of its info.json (liked, at, decision, rating, note, tweaks), brought up to date by later ratings and undos. Saving a sound the user has tweaked saves it as they heard it; the tweaks field says what they changed, and later tweaks are not added.
+
+**Taste memory (SND-05):** the files above are the memory; no copy is kept. For each message, on the chat's thread, `storage::TasteMemory` reads the liked presets (from info.json) and the disliked turns (the last 30 taste logs, joined to the turn logs), and `agent::tasteFor` picks up to 3 of each that share a kind of sound (weight 3) or a telling word (weight 1) with the message, closest first, then newest. Nothing alike, nothing sent. A liked preset goes with its name, prompt, values and routes, note and tweaks; a disliked sound with its prompt, diff, note and tweaks. At most 4000 bytes (NFR-05), keys masked, for that message only: it is not repeated in the chat's history. The chat shows the names under the message. "Forget my taste" writes the time to Logs/forgotten.json, and everything judged before it is left out; presets and logs stay.

@@ -73,22 +73,30 @@ public:
         failed: then the patch is put back (CHT-05).
 
         `cancelled` may be set from any thread, one flag per turn; IHttpClient::cancel() after it
-        ends a request in progress. The turn then stops before its next request or tool. */
+        ends a request in progress. The turn then stops before its next request or tool.
+
+        `background` goes before the prompt, for this turn only: it is not remembered (SND-05). */
     TurnResult run (const Connection& connection, const std::string& prompt, const std::atomic<bool>& cancelled,
-                    tools::SchemaLevel schemaLevel = tools::SchemaLevel::full, const Budgets& budgets = {});
+                    tools::SchemaLevel schemaLevel = tools::SchemaLevel::full, const Budgets& budgets = {},
+                    const std::string& background = {});
 
     /** What the user did with the last turn's changes. The model is told with the next prompt. */
     void decided (bool accepted);
 
     /** The user took back a turn they had accepted, not always the last: `changes` is what it had
         changed. The model is told with the next prompt. */
-    void undone (std::string changes) { undoneSince.push_back (std::move (changes)); }
+    void undone (const std::string& changes);
+
+    /** The user loaded a sound, or took that load back. `sound` names it within a sentence: `the preset
+        "Pad"`. The model is told with the next prompt. */
+    void loaded (const std::string& sound);
+    void loadUndone (const std::string& sound);
 
     /** Starts a new chat. */
     void clear()
     {
         turns.clear();
-        undoneSince.clear();
+        newsSince.clear();
     }
 
     /** About 3000 tokens of earlier turns go with a prompt; the oldest are forgotten first, the last
@@ -119,7 +127,7 @@ private:
     IToolHost& host;
     const IClock& clock;
     std::vector<Turn> turns;
-    std::vector<std::string> undoneSince; // the last remembered turn; newest last
+    std::vector<std::string> newsSince; // what the user did after the last remembered turn, a sentence each
 };
 
 } // namespace synombie::agent

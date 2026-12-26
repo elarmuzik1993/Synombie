@@ -10,6 +10,7 @@ constexpr int margin = 16;
 constexpr int headerHeight = 56;
 constexpr int gap = 8;
 constexpr int switchWidth = 70;
+constexpr int buttonWidth = 80;
 constexpr int refreshHz = 10;
 
 const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound in the chat below.";
@@ -19,6 +20,8 @@ const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
     : AudioProcessorEditor (p),
       chat (p.getChat()),
+      historyButton (p.getChat()),
+      libraryButton (p.getChat()),
       knobs (p.getState()),
       modulation (p.getPatchBinding()),
       chatPanel (p.getChat()),
@@ -43,6 +46,12 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (title);
     addAndMakeVisible (chatSwitch);
     addAndMakeVisible (hint);
+    historyButton.setComponentID ("history");
+    libraryButton.setComponentID ("library");
+    historyButton.onMessage = libraryButton.onMessage = [this] (const juce::String& message)
+    { hint.setText (message, juce::dontSendNotification); };
+    addAndMakeVisible (historyButton);
+    addAndMakeVisible (libraryButton);
     addAndMakeVisible (knobs);
     addAndMakeVisible (modulation);
     addChildComponent (chatPanel);
@@ -89,6 +98,10 @@ void SynthEditor::resized()
     auto area = getLocalBounds().reduced (margin);
     auto header = area.removeFromTop (headerHeight);
     chatSwitch.setBounds (header.removeFromRight (switchWidth).removeFromTop (30));
+    header.removeFromRight (gap);
+    libraryButton.setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
+    header.removeFromRight (gap);
+    historyButton.setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
     title.setBounds (header.removeFromTop (30));
     hint.setBounds (header.removeFromTop (20));
     modulation.setBounds (area.removeFromRight (ModulationPanel::preferredWidth));

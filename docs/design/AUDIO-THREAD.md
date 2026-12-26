@@ -17,8 +17,8 @@ matrix, and offline renders for the AI's ears._
 | Chat worker | One per instance | Agent loop, provider HTTP | Nothing. Tool calls are marshalled to the message thread |
 | MCP worker | One per process (singleton) | Streamable HTTP server, `list_instances`, forwards tool calls | Nothing. Same marshalling as the chat |
 | Build worker | One per instance | `set_wavetable` sandbox and table rendering, preset wavetables (WT-03) | Hands its result to the message thread, which publishes it (R22) |
-| Analysis worker | One per instance | `render_and_analyze`, the 4 s History preview, eval renders | Nothing. It has its own engine (R60) |
-| I/O worker | One per process | Library, turn log, session log | Nothing |
+| Analysis worker | One per instance | `render_and_analyze`, eval renders | Nothing. It has its own engine (R60) |
+| I/O worker | One per process | Library, with the 4 s preview and measurements of a saved sound (R60), turn log, session log | Nothing |
 
 "The audio thread" means everything `processBlock` reaches, including voice start and stop and
 the pick-up of structures. A function that may run there is `noexcept`; the ways in,
@@ -193,7 +193,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 
 - **R60. The ears have their own engine.** `render_and_analyze` (EAR-01), the 4 s `preview.ogg`
   (LIB-03) and eval renders (EVL-02) build a separate engine from a snapshot of the patch on the
-  analysis worker, with their own buffers and structures. They share no object with the live
+  analysis worker (the preview on the I/O worker), with their own buffers and structures. They share no object with the live
   engine (EAR-04).
 - **R61. The analysis worker never competes as real time.** It runs at normal priority, one
   render at a time per instance, so a chat turn's renders slow the chat, never the audio.

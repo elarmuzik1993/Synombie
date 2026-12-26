@@ -80,7 +80,8 @@ ChatSession::ChatSession (IHttpClient& httpClient, IToolHost& toolHost, const IC
 }
 
 TurnResult ChatSession::run (const Connection& connection, const std::string& prompt,
-                             const std::atomic<bool>& cancelled, tools::SchemaLevel schemaLevel, const Budgets& budgets)
+                             const std::atomic<bool>& cancelled, tools::SchemaLevel schemaLevel, const Budgets& budgets,
+                             const std::string& background)
 {
     TurnResult result;
     result.note = prompt.empty() ? "Type a prompt first." : whyNotReady (connection);
@@ -98,7 +99,7 @@ TurnResult ChatSession::run (const Connection& connection, const std::string& pr
         messages.push_back ({ "user", turn.prompt });
         messages.push_back ({ "assistant", turn.reply });
     }
-    messages.push_back ({ "user", sentPrompt });
+    messages.push_back ({ "user", background + sentPrompt });
 
     host.beginTurn (firstCharacters (prompt, labelCharacters));
 
@@ -204,6 +205,21 @@ void ChatSession::decided (bool accepted)
         turns.back().decision = accepted ? Decision::accepted : Decision::rejected;
 }
 
+void ChatSession::undone (const std::string& changes)
+{
+    newsSince.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
+}
+
+void ChatSession::loaded (const std::string& sound)
+{
+    newsSince.push_back ("The user then loaded " + sound + ", which replaced the whole patch.");
+}
+
+void ChatSession::loadUndone (const std::string& sound)
+{
+    newsSince.push_back ("The user then took back loading " + sound + ".");
+}
+
 std::string ChatSession::withNews (const std::string& prompt) const
 {
     std::vector<std::string> news;
@@ -223,8 +239,7 @@ std::string ChatSession::withNews (const std::string& prompt) const
                 break;
         }
     }
-    for (const auto& changes : undoneSince)
-        news.push_back ("The user then undid a turn they had accepted, so the patch no longer has: " + changes + ".");
+    news.insert (news.end(), newsSince.begin(), newsSince.end());
     if (news.empty())
         return prompt;
 
@@ -239,7 +254,7 @@ void ChatSession::remember (std::string sentPrompt, const TurnResult& result)
     // Every message needs some text, also when the turn stopped before the model said anything.
     auto reply = ! result.text.empty() ? result.text : ! result.note.empty() ? result.note : std::string ("Done.");
     turns.push_back ({ std::move (sentPrompt), std::move (reply), result.changes });
-    undoneSince.clear(); // told with this prompt
+    newsSince.clear(); // told with this prompt
 
     std::size_t size = 0;
     auto oldest = turns.end();

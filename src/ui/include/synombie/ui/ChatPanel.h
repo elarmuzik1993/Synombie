@@ -6,6 +6,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace synombie::ui
@@ -14,8 +16,8 @@ namespace synombie::ui
 /** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept, reject
     or undo what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
     closing the editor during a turn, or before deciding, loses nothing. Children carry component ids
-    (provider, baseUrl, model, key, newChat, transcript, diff, status, undo, prompt, send, cancel) for
-    tests and accessibility. Message thread. */
+    (provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, prompt, send, cancel)
+   for tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -40,6 +42,8 @@ private:
         bool busy = false;
         bool undecided = false;
         bool canUndo = false;
+        std::uint64_t rateable = 0; // the result that Like and Dislike are about; 0 for none
+        engine::History::Rating rating = engine::History::Rating::none;
         bool operator== (const Shown&) const = default;
     };
 
@@ -47,6 +51,8 @@ private:
     void choose (int index);
     void send();
     void cancel();
+    void rate (engine::History::Rating rating);
+    void askForNote();
     juce::String transcriptText() const;
 
     engine::ChatWorker& chat;
@@ -58,7 +64,8 @@ private:
     juce::TextEditor baseUrl, model, prompt, transcript;
     juce::Label key, status;
     juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" },
-        undoButton { "Undo" };
+        undoButton { "Undo" }, likeButton { "Like" }, dislikeButton { "Dislike" }, noteButton { "Note..." };
+    std::unique_ptr<juce::AlertWindow> noteWindow;
     DiffCard diff;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatPanel)

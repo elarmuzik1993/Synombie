@@ -8,8 +8,9 @@ through a local MCP endpoint. Every AI change shows on the knobs, can be undone,
 to your own preset library.
 
 > **Status: early development (milestone M1).** The synth plays, with its knobs and modulation on
-> screen, and coding agents can shape its sound over MCP. The built-in chat is still to come. See
-> the [roadmap](docs/ROADMAP.md).
+> screen, and coding agents can shape its sound over MCP. The built-in chat, its history, the preset
+> library and learning your taste are in, but not yet tried with a real model. See the
+> [roadmap](docs/ROADMAP.md).
 
 ## What the MVP will do
 
@@ -19,6 +20,15 @@ to your own preset library.
 - A local MCP endpoint (off by default) so agents can design sounds while you play
 - History of every generated sound, and one-click saving with the prompt and measurements
 - An evaluation harness: 20 golden prompts and a blind listening sheet to compare models
+
+## What the chat keeps and sends
+
+Each chat message goes to the AI provider you chose, with the current sound. If you have liked or
+disliked similar sounds before, up to three of each go with it: what you asked for, your notes, what
+you changed by hand and, for a liked preset, its name and settings. The chat names them under your
+message once the reply is there. **Forget my taste...** in the Library menu starts afresh, and the
+chat's switch turns the chat off. Presets, chat logs and taste logs are plain files in your library
+folder; forgetting deletes none of them.
 
 ## Design documents
 

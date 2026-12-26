@@ -35,6 +35,7 @@ add_executable(synombie_unit_tests
     unit/providers/OpenAiChatTests.cpp
     unit/agent/ChatSessionTests.cpp
     unit/agent/ProviderRequestTests.cpp
+    unit/agent/TasteTests.cpp
     unit/agent/TurnRecordTests.cpp
     unit/tools/ArgumentsTests.cpp
     unit/tools/PatchToolsTests.cpp

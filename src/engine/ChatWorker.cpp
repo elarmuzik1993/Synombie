@@ -34,11 +34,15 @@ agent::TurnOutcome outcomeWithoutChanges (agent::TurnEnd end)
 
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                         storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings,
-                        std::shared_ptr<agent::ITurnLog> turnLog)
+                        std::shared_ptr<agent::ITurnLog> turnLog, std::shared_ptr<storage::IoWorker> ioWorker,
+                        std::shared_ptr<const storage::TasteMemory> tasteMemory)
     : binding (patchBinding),
       http (std::move (client)),
       settings (std::move (userSettings)),
       log (std::move (turnLog)),
+      disk (std::move (ioWorker)),
+      library (presets),
+      taste (std::move (tasteMemory)),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
       session (*http, host, clock),
       instanceId (newId()),
@@ -49,6 +53,7 @@ ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttp
 ChatWorker::~ChatWorker()
 {
     stopTimer();
+    noteTweaks();
     alive->store (false); // a reply already posted to the message thread is dropped
     runner.shutdown();    // a tool waiting for the message thread returns now
     cancel();
@@ -73,9 +78,13 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
     if (connection.preset == nullptr || isBusy() || ! isOn())
         return false;
 
-    accept();
-    logTurn (agent::TurnOutcome::undecided); // a project loaded over it: accept() had nothing to do
-    if (worker.joinable())                   // the last turn has finished: busy was false
+    binding.pullFromHost();
+    noteTweaks();
+    decide (true, By::program);
+    logTurn (agent::TurnOutcome::undecided); // a project loaded over it: there was nothing to decide
+    if (playing && playing->waiting)         // likewise
+        playing.reset();
+    if (worker.joinable()) // the last turn has finished: busy was false
         worker.join();
     transcript.push_back ({ prompt.trim(), {}, Turn::State::running });
     provider = { presetId, baseUrl, model };
@@ -89,6 +98,7 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
                                    {},
                                    agent::TurnOutcome::undecided };
     lastResult = {};
+    lastTaste = {};
     ++revision;
     busy = true;
     cancelled = false;
@@ -99,7 +109,9 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
         [this, to = std::move (connection), text = prompt.trim().toStdString(), onDone = std::move (done),
          token = alive]() mutable
         {
-            lastResult = session.run (to, text, cancelled);
+            if (taste != nullptr)
+                lastTaste = agent::tasteFor (text, taste->sounds());
+            lastResult = session.run (to, text, cancelled, tools::SchemaLevel::full, {}, lastTaste.text);
             to.apiKey.assign (to.apiKey.size(), '\0'); // cleared once the turn is done
 
             juce::MessageManager::callAsync (
@@ -118,13 +130,35 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
 ChatWorker::Reply ChatWorker::finish()
 {
     busy = false;
+    binding.pullFromHost(); // a knob the user moved a moment ago is not the turn's
     const auto result = std::exchange (lastResult, {});
-    Reply reply { result.end == agent::TurnEnd::done, toString (result.text), toString (result.note),
-                  binding.patch().pending() };
+    Reply reply { result.end == agent::TurnEnd::done,
+                  toString (result.text),
+                  toString (result.note),
+                  binding.patch().pending(),
+                  {},
+                  {} };
+    for (const auto& name : lastTaste.liked)
+        reply.liked.add (toString (name));
+    for (const auto& prompt : lastTaste.disliked)
+        reply.disliked.add (toString (prompt));
     if (reply.changes.empty()) // nothing to decide: close the transaction, which leaves no undo step
         binding.edit ([] (patch::Patch& p) { return p.commit(); });
     transcript.back().reply = reply;
     transcript.back().state = reply.changes.empty() ? Turn::State::done : Turn::State::undecided;
+    if (! reply.changes.empty())
+    {
+        History::Entry entry;
+        entry.prompt = transcript.back().prompt;
+        entry.provider = provider.presetId;
+        entry.model = provider.model;
+        entry.turnId = unlogged ? unlogged->turnId : std::string();
+        entry.made = juce::Time::getCurrentTime();
+        entry.patch = binding.patch().state();
+        entry.changes = reply.changes;
+        transcript.back().result = history.add (std::move (entry));
+        playing = Playing { transcript.back().result, true, {} };
+    }
     ++revision;
     if (unlogged)
     {
@@ -136,7 +170,7 @@ ChatWorker::Reply ChatWorker::finish()
     if (dropTurn || ! isOn())
     {
         logTurn (agent::TurnOutcome::cancelled); // the switch took it back, not the user's ears
-        reject();
+        decide (false, By::program);
         reply.changes.clear();
     }
     return reply;
@@ -165,7 +199,7 @@ void ChatWorker::followSwitch()
     if (! isOn())
     {
         if (! isBusy())
-            accept();
+            decide (true, By::program);
         else if (! std::exchange (dropTurn, true))
             cancel();
     }
@@ -189,12 +223,14 @@ std::vector<patch::Change> ChatWorker::waiting() const
     return isUndecided() ? binding.patch().pending() : std::vector<patch::Change>();
 }
 
-void ChatWorker::decide (bool accepted)
+void ChatWorker::decide (bool accepted, By by)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     if (! isUndecided())
         return;
 
+    binding.pullFromHost();
+    noteTweaks();
     const auto before = binding.patch().newestStep();
     binding.edit (
         [accepted] (patch::Patch& p)
@@ -208,23 +244,247 @@ void ChatWorker::decide (bool accepted)
     session.decided (accepted);
     logTurn (accepted ? agent::TurnOutcome::accepted : agent::TurnOutcome::rejected);
     if (! transcript.empty())
-        transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
-    if (const auto made = binding.patch().newestStep(); made && made != before && ! transcript.empty())
     {
-        if (acceptedTurns.size() >= patch::Patch::maxUndoSteps)
-            acceptedTurns.erase (acceptedTurns.begin());
-        const auto& state = binding.patch().state();
-        acceptedTurns.push_back ({ *made, transcript.size() - 1, state.mods, state.wavetableScripts });
+        transcript.back().state = accepted ? Turn::State::accepted : Turn::State::rejected;
+        if (auto* entry = history.find (transcript.back().result))
+        {
+            entry->decision = accepted ? History::Decision::accepted : History::Decision::rejected;
+            if (by == By::user)
+                noteTaste (*entry, accepted ? agent::TasteSignal::Kind::kept : agent::TasteSignal::Kind::rejected);
+        }
+        if (accepted)
+            rememberStep (before, transcript.size() - 1, {});
     }
+    if (const auto step = binding.patch().newestStep(); accepted && playing && step)
+        playing = Playing { playing->id, false, step };
+    else
+        playing.reset();
     ++revision;
+}
+
+bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optional<std::size_t> turn, std::string loaded)
+{
+    const auto made = binding.patch().newestStep();
+    if (! made || made == before)
+        return false;
+    if (ownSteps.size() >= patch::Patch::maxUndoSteps)
+        ownSteps.erase (ownSteps.begin());
+    const auto& state = binding.patch().state();
+    ownSteps.push_back ({ *made, turn, std::move (loaded), state.mods, state.wavetableScripts });
+    return true;
+}
+
+bool ChatWorker::loadResult (std::uint64_t id)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    auto* entry = history.find (id);
+    if (isBusy() || entry == nullptr)
+        return false;
+
+    const auto prompt = entry->prompt.toStdString();
+    if (replacePatch ("Load: " + prompt, "the sound you had made for \"" + prompt + "\"", entry->patch))
+        noteTaste (*entry, agent::TasteSignal::Kind::reloaded);
+    if (const auto step = binding.patch().newestStep())
+        playing = Playing { id, false, step };
+    return true;
+}
+
+bool ChatWorker::replacePatch (const std::string& label, const std::string& sound, const patch::PatchState& state)
+{
+    binding.pullFromHost();
+    noteTweaks();
+    decide (true, By::program);
+    playing.reset();
+    const auto before = binding.patch().newestStep();
+    binding.edit (
+        [&] (patch::Patch& p)
+        {
+            p.begin (label);
+            p.replace (state);
+            return p.commit();
+        });
+    const auto changed = rememberStep (before, {}, sound);
+    if (changed)
+        session.loaded (sound);
+    ++revision;
+    return changed;
+}
+
+void ChatWorker::forgetTaste (std::function<void (bool)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (taste == nullptr)
+        return;
+    disk->post (
+        [token = alive, memory = taste, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [token, forgotten = memory->forget(), onDone]
+                {
+                    if (token->load() && onDone)
+                        onDone (forgotten);
+                });
+        });
+}
+
+void ChatWorker::listPresets (std::function<void (const Presets&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [token = alive, from = library, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [token, presets = from.list(), onDone]
+                {
+                    if (token->load())
+                        onDone (presets);
+                });
+        });
+}
+
+void ChatWorker::loadPreset (const storage::PresetLibrary::Entry& preset,
+                             std::function<void (const LoadedFromLibrary&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [this, token = alive, from = library, preset, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [this, token, name = preset.name, read = from.load (preset), onDone]
+                {
+                    if (! token->load())
+                        return;
+                    LoadedFromLibrary loaded { read.error, read.warnings };
+                    if (loaded.error.empty() && isBusy())
+                        loaded.error = "The chat is working: try again when it has answered.";
+                    if (loaded.error.empty())
+                        replacePatch ("Load " + name, "the preset \"" + name + "\" from their library", read.state);
+                    if (onDone)
+                        onDone (loaded);
+                });
+        });
+}
+
+bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    using Saving = History::Entry::Saving;
+    auto* entry = history.find (id);
+    if (entry == nullptr || entry->saving != Saving::no)
+        return false;
+
+    if (currentResult() == id) // as it is heard now
+    {
+        binding.pullFromHost();
+        entry->tweaked.reset();
+        entry->tweaks.clear();
+        noteTweaks();
+    }
+
+    // The job has copies only: this chat may be gone before it runs.
+    auto copy = *entry;
+    copy.liked = true; // saving it says so
+    copy.judged = juce::Time::getCurrentTime();
+    entry->saving = Saving::now;
+    disk->post (
+        [this, id, token = alive, to = library, result = std::move (copy), onDone = std::move (done)]
+        {
+            const auto saved = saveToLibrary (to, result);
+            juce::MessageManager::callAsync (
+                [this, id, token, saved, onDone]
+                {
+                    if (! token->load())
+                        return;
+                    if (auto* savedEntry = history.find (id))
+                    {
+                        savedEntry->saving = saved.error.empty() ? Saving::done : Saving::no;
+                        if (saved.error.empty())
+                        {
+                            savedEntry->savedAs = toString (saved.name);
+                            savedEntry->savedIn = saved.folder;
+                            noteTaste (*savedEntry, agent::TasteSignal::Kind::saved, savedEntry->savedAs);
+                        }
+                    }
+                    if (onDone)
+                        onDone (saved);
+                });
+        });
+    return true;
+}
+
+std::optional<std::uint64_t> ChatWorker::currentResult() const noexcept
+{
+    if (isBusy() || ! playing)
+        return {};
+    const auto& patch = binding.patch();
+    const auto untouched =
+        playing->waiting ? patch.inTransaction() : ! patch.inTransaction() && patch.newestStep() == playing->step;
+    return untouched ? std::optional (playing->id) : std::nullopt;
+}
+
+void ChatWorker::rate (std::uint64_t id, History::Rating rating, const juce::String& note)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    using Kind = agent::TasteSignal::Kind;
+    using Rating = History::Rating;
+    auto* entry = history.find (id);
+    if (entry == nullptr || (entry->rating == rating && entry->note == note))
+        return;
+    entry->rating = rating;
+    entry->note = rating == Rating::none ? juce::String() : note;
+    noteTaste (*entry,
+               rating == Rating::up         ? Kind::liked
+                   : rating == Rating::down ? Kind::disliked
+                                            : Kind::unrated,
+               entry->note);
+    ++revision;
+}
+
+void ChatWorker::noteTaste (History::Entry& entry, agent::TasteSignal::Kind kind, const juce::String& detail)
+{
+    using Kind = agent::TasteSignal::Kind;
+    if (kind == Kind::kept || kind == Kind::saved || kind == Kind::reloaded)
+        entry.liked = true;
+    else if (kind == Kind::rejected || kind == Kind::undone)
+        entry.liked = false;
+
+    entry.judged = juce::Time::getCurrentTime();
+
+    if (log != nullptr)
+        log->noteTaste (
+            { entry.turnId, entry.judged.toISO8601 (true).toStdString(), kind, detail.toStdString(), entry.isLiked() });
+    updateSaved (entry);
+}
+
+void ChatWorker::updateSaved (const History::Entry& entry)
+{
+    if (entry.saving == History::Entry::Saving::done)
+        disk->post ([to = library, folder = entry.savedIn, judged = tasteOf (entry)]
+                    { to.updateInfo (folder, "taste", judged); });
+}
+
+void ChatWorker::noteTweaks()
+{
+    const auto id = currentResult();
+    auto* entry = id ? history.find (*id) : nullptr;
+    if (entry == nullptr || entry->saving != History::Entry::Saving::no)
+        return; // a saved preset's tweaks are those it was saved with
+
+    const auto& now = binding.patch().state();
+    auto changes = patch::diff (entry->patch, now);
+    if (changes.empty() || changes == entry->tweaks)
+        return;
+    entry->tweaked = now;
+    entry->tweaks = std::move (changes);
+    noteTaste (*entry, agent::TasteSignal::Kind::tweaked, toString (patch::describeDiff (entry->tweaks)));
 }
 
 bool ChatWorker::canUndo() const noexcept
 {
     const auto& patch = binding.patch();
-    if (isBusy() || patch.inTransaction() || acceptedTurns.empty())
+    if (isBusy() || patch.inTransaction() || ownSteps.empty())
         return false;
-    const auto& last = acceptedTurns.back();
+    const auto& last = ownSteps.back();
     return patch.newestStep() == last.step && patch.state().mods == last.mods
         && patch.state().wavetableScripts == last.scripts;
 }
@@ -235,11 +495,26 @@ void ChatWorker::undo()
     if (! canUndo())
         return;
 
+    binding.pullFromHost();
+    noteTweaks();
+    playing.reset();
     binding.edit ([] (patch::Patch& p) { return p.undo(); });
-    auto& turn = transcript[acceptedTurns.back().index];
-    turn.state = Turn::State::undone;
-    session.undone (patch::describeDiff (turn.reply.changes));
-    acceptedTurns.pop_back();
+    if (const auto& last = ownSteps.back(); last.turn)
+    {
+        auto& turn = transcript[*last.turn];
+        turn.state = Turn::State::undone;
+        if (auto* entry = history.find (turn.result))
+        {
+            entry->decision = History::Decision::undone;
+            noteTaste (*entry, agent::TasteSignal::Kind::undone);
+        }
+        session.undone (patch::describeDiff (turn.reply.changes));
+    }
+    else
+    {
+        session.loadUndone (last.loaded);
+    }
+    ownSteps.pop_back();
     ++revision;
 }
 
@@ -247,12 +522,12 @@ bool ChatWorker::startNewChat()
 {
     if (isBusy())
         return false;
-    accept();
+    decide (true, By::program);
     logTurn (agent::TurnOutcome::undecided);
     session.clear();
     sessionId = newId();
     transcript.clear();
-    acceptedTurns.clear();
+    ownSteps.clear();
     ++revision;
     return true;
 }

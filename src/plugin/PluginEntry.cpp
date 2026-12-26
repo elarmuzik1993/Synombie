@@ -8,7 +8,8 @@ class PluginProcessor final : public synombie::engine::SynthProcessor
 {
 public:
     PluginProcessor()
-        : SynthProcessor (synombie::engine::sharedUserSettings(), synombie::engine::userTurnLog())
+        : SynthProcessor (synombie::engine::sharedUserSettings(), synombie::engine::userTurnLog(),
+                          synombie::engine::userTaste())
     {
     }
 

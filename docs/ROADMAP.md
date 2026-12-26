@@ -94,6 +94,15 @@ result here as a dated line.
         tools MCP uses (`engine::ToolRunner`)
   - [x] The chat panel and diff card (CHT-01, PAT-04, PAT-05): `ui::ChatPanel` and `ui::DiffCard`, tested with a
         scripted model; a chat outlives a closed editor. Undo takes back accepted turns, newest first
+  - [x] History (LIB-01, LIB-02): `engine::History` keeps every sound the chat made while the instance is open;
+        `ui::HistoryButton` in the header loads any of them back, with the chat off too
+  - [x] Save to library (LIB-03): any History entry, with its prompt, model, measurements, tags, parent preset
+        and a 4 s preview, rendered and written on the I/O worker
+  - [x] Library presets in the editor (LIB-04): `ui::LibraryButton` in the header lists and loads them
+  - [x] Taste signals (SND-04): what the user does with a sound (`agent::TasteSignal`), and Like, Dislike and a
+        note in the chat panel, kept in History, in the `taste` log and in saved presets
+  - [x] Taste (SND-05): `agent::tasteFor` sends the closest liked presets and disliked sounds with a prompt; the
+        chat names them, and Forget my taste in the Library menu starts afresh. Not yet tried with a real model
   - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
         `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
@@ -116,8 +125,8 @@ result here as a dated line.
   - [x] Ahead of M3: undo for agents (MCP-07): every MCP edit is one undo step; the tool takes back
         the agent's own, newest first, and is refused once anything else has changed
   - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library
-        folder, in the new `storage` module. History, audio previews, auto-tags and the prompt in
-        info.json (LIB-01 to LIB-03) wait for M2
+        folder, in the new `storage` module. Audio previews, auto-tags and the prompt
+        come with sounds saved from History (LIB-03)
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
 ## Before any build leaves the M1 Mac
