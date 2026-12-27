@@ -22,7 +22,7 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Every item here nee
    does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?
 4. By ear, the user: the other recipes and techniques. Good so far: Reese, pad with reverb, "a bit brighter", two surprises, pedal, bend.
 5. With keys set, run `synombie_engine_tests "[.live][hosted]"`; record replies over the hand-written fixtures.
-6. Close the gates of M0 and M1 with items 1, 3 and 5; then M2's keys in the keychain (NFR-06), which the test release (R1) needs first.
+6. Close the gates of M0 and M1 with items 1, 3 and 5; and M2's keys in the keychain (`docs/plans/2026-12-27-key-storage.md`), which R1 needs first.
 
 ## Decisions
 - Codes Mbds and Synb change only before the first build a tester gets (hosts save them).
