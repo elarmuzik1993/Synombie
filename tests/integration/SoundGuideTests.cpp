@@ -60,6 +60,13 @@ void applyThroughTools (engine::McpTools& tools, const json& entry)
         CHECK (json::parse (set.text)["warnings"].empty());
     }
 
+    if (entry.contains ("draw"))
+    {
+        const auto drawn = tools.call ("draw_lfo", entry["draw"].dump());
+        INFO (drawn.text);
+        REQUIRE_FALSE (drawn.isError);
+    }
+
     for (const auto& route : entry["routes"])
     {
         const auto added = tools.call (
@@ -113,6 +120,13 @@ TEST_CASE ("every creative technique applies on its own and over every recipe, a
         {
             CHECK ((route[0] != "lfo1" && route[0] != "env2"));
             onlyModWheel = onlyModWheel && route[0] == "modwheel";
+        }
+        if (technique.contains ("draw")) // the shape it draws is one it plays, on an LFO of its own
+        {
+            const auto& routes = technique["routes"];
+            const auto& lfo = technique["draw"]["lfo"];
+            CHECK (lfo != "lfo1");
+            CHECK (std::any_of (routes.begin(), routes.end(), [&lfo] (const auto& route) { return route[0] == lfo; }));
         }
 
         // Over the default patch and over every recipe: a technique is added to a sound, not a sound.
