@@ -18,6 +18,7 @@ constexpr int groupHeader = 22;
 constexpr int groupPadding = 6;
 constexpr int gap = 8;
 constexpr int tabWidth = 70;
+constexpr int editWidth = 92;
 constexpr int switchLeft = 52, switchWidth = 52; // after the box's name
 constexpr int refreshHz = 15;
 constexpr float idleAlpha = 0.4f;
@@ -159,6 +160,17 @@ void KnobPage::addTab (Group& group)
     group.tab->setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     group.tab->onClick = [this, name = group.name] { showGroup (name); };
     addAndMakeVisible (*group.tab);
+    if (group.family != "lfo")
+        return;
+    group.edit = std::make_unique<juce::TextButton> ("Edit shape");
+    group.edit->setComponentID ("edit." + group.name);
+    group.edit->setTooltip ("Draw this LFO's shape by hand");
+    group.edit->onClick = [this, name = group.name]
+    {
+        if (onEditShape)
+            onEditShape (name);
+    };
+    addChildComponent (*group.edit);
 }
 
 void KnobPage::showGroup (const juce::String& name)
@@ -175,12 +187,24 @@ void KnobPage::showGroup (const juce::String& name)
         {
             group.shown = group.name == name;
             group.tab->setToggleState (group.shown, juce::dontSendNotification);
+            if (group.edit != nullptr)
+                group.edit->setVisible (group.shown);
             for (size_t i = group.first; i < group.first + group.count; ++i)
             {
                 controls[i].label->setVisible (group.shown);
                 controls[i].widget->setVisible (group.shown);
             }
         }
+    if (family == "lfo" && onLfoShown)
+        onLfoShown (name);
+}
+
+juce::Rectangle<int> KnobPage::getGroupBounds (const juce::String& name) const
+{
+    for (const auto& group : groups)
+        if (group.name == name)
+            return group.bounds;
+    return {};
 }
 
 KnobPage::~KnobPage()
@@ -223,6 +247,8 @@ int KnobPage::layout (int width, bool apply)
             if (group.tab != nullptr)
                 group.tab->setBounds (x + groupPadding + static_cast<int> (g - first) * tabWidth, y + 2, tabWidth - 4,
                                       groupHeader - 4);
+            if (group.edit != nullptr)
+                group.edit->setBounds (x + boxWidth - groupPadding - editWidth, y + 2, editWidth, groupHeader - 4);
             auto cellX = x + groupPadding;
             const auto cellY = y + groupHeader;
 

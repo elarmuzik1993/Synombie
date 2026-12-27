@@ -32,6 +32,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
       knobs (p.getState(), p.getPatchBinding()),
       modulation (p.getPatchBinding()),
       chatPanel (p.getChat()),
+      drawing (p.getPatchBinding()),
       mcpPanel (p)
 {
     title.setJustificationType (juce::Justification::centredLeft);
@@ -69,8 +70,21 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (knobs);
     content.addAndMakeVisible (modulation);
     content.addChildComponent (chatPanel);
+    content.addChildComponent (drawing);
     content.addChildComponent (mcpPanel); // last: over the others
     content.addMouseListener (this, true);
+
+    knobs.onEditShape = [this] (const juce::String& lfo)
+    {
+        drawing.open (lfo);
+        drawing.setVisible (true);
+    };
+    knobs.onLfoShown = [this] (const juce::String& lfo)
+    {
+        if (drawing.isVisible() && lfo != juce::String (drawing.getLfo()))
+            drawing.open (lfo);
+    };
+    drawing.onClose = [this] { drawing.setVisible (false); };
 
     chatPanel.setVisible (chat.isOn());
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
@@ -189,6 +203,7 @@ void SynthEditor::layOut()
     }
     modulation.setBounds (column);
     knobs.setBounds (area);
+    drawing.setBounds (area.withHeight (knobs.getGroupBounds ("lfo1").getY() - gap));
 }
 
 } // namespace synombie::ui

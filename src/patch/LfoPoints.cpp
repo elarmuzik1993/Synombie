@@ -58,6 +58,16 @@ CheckedLfoPoints checkLfoPoints (std::string_view lfo, const nlohmann::json& poi
     return result;
 }
 
+std::vector<LfoPoint> heldSteps (std::span<const double> levels)
+{
+    std::vector<LfoPoint> points;
+    const auto count = static_cast<double> (levels.size());
+    for (std::size_t i = 0; i < levels.size(); ++i)
+        for (const auto end : { i, i + 1 })
+            points.push_back ({ static_cast<double> (end) / count, levels[i], 0.0 });
+    return points;
+}
+
 nlohmann::json toJson (std::span<const LfoPoint> points)
 {
     auto list = nlohmann::json::array();

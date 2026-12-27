@@ -1,6 +1,7 @@
 #include "synombie/engine/PatchBinding.h"
 
 #include "synombie/engine/Parameters.h"
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
 
@@ -116,6 +117,25 @@ patch::EditResult PatchBinding::addModulation (std::string_view source, std::str
 patch::EditResult PatchBinding::removeModulation (std::string_view source, std::string_view target)
 {
     return edit ([&] (patch::Patch& p) { return p.removeModulation (source, target); });
+}
+
+patch::EditResult PatchBinding::setLfoPoints (std::string_view lfo, std::span<const patch::LfoPoint> points,
+                                              std::optional<double> shape)
+{
+    return edit (
+        [&] (patch::Patch& p)
+        {
+            auto result = p.setLfoPoints (lfo, patch::toJson (points));
+            const auto id = std::string (lfo) + ".shape";
+            if (const auto index = patch::indexOf (id); result.ok() && shape && index)
+            {
+                const std::vector<patch::ParamEdit> back {
+                    { id, patch::toJsonValue (schema::parameters()[*index], *shape) }
+                };
+                p.setParams (back);
+            }
+            return result;
+        });
 }
 
 std::string PatchBinding::toPresetJson()

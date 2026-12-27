@@ -7,6 +7,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -19,8 +20,8 @@ namespace synombie::ui
     float and int, a toggle for bool, a menu for enum, each attached to its host parameter and
     laid out in one box per group (osc1, filter, master...) or effect, whose on/off switch is beside its name.
     What does nothing as the patch is (patch::isIdle) is dimmed, and still turns. The envelopes share a box, and so do
-    the LFOs, with a tab each, so more of them need no more room. A new schema row shows up here
-    with no change to this code. Message thread. */
+    the LFOs, with a tab each, so more of them need no more room; an LFO's has an Edit button (edit.lfo1...) for its
+   drawn shape. A new schema row shows up here with no change to this code. Message thread. */
 class KnobPage
     : public juce::Component
     , private juce::Timer
@@ -37,6 +38,12 @@ public:
 
     /** Brings this group's tab to the front (env2, lfo1...); one without a tab always shows. */
     void showGroup (const juce::String& name);
+
+    /** Where a group's box is, on the page. */
+    juce::Rectangle<int> getGroupBounds (const juce::String& name) const;
+
+    /** Called with the LFO ("lfo2") when its Edit button is pressed, and when another LFO's tab is. */
+    std::function<void (const juce::String&)> onEditShape, onLfoShown;
 
     /** Dims what does nothing in the patch as it is now; a timer calls it. */
     void refresh();
@@ -64,8 +71,9 @@ private:
         juce::String name;  // schema::sectionOf: osc1, lfo2, fx.delay
         juce::String title; // what people read
         size_t first = 0, count = 0;
-        juce::String family;                   // "env", "lfo": groups in a row that share a box; else empty
-        std::unique_ptr<juce::TextButton> tab; // of a group with a family
+        juce::String family;                    // "env", "lfo": groups in a row that share a box; else empty
+        std::unique_ptr<juce::TextButton> tab;  // of a group with a family
+        std::unique_ptr<juce::TextButton> edit; // an LFO's: draws its shape
         bool shown = true;
         juce::Rectangle<int> bounds;
     };
