@@ -328,6 +328,24 @@ std::optional<double> measurePitch (std::span<const double> mono, const LongSpec
     if (lag == 0)
         return {};
 
+    // A tone repeats after two of its cycles as well as after one: when half the lag is as good, that is it.
+    const auto unbiased = [&] (std::size_t i) { return correlation[i] / static_cast<double> (part.size() - i); };
+    for (bool halved = true; halved;)
+    {
+        halved = false;
+        const auto middle = 0.5 * static_cast<double> (lag), reach = std::max (1.0, 0.015 * static_cast<double> (lag));
+        std::size_t best = 0;
+        for (auto i = std::max (shortest, dip); static_cast<double> (i) <= middle + reach && i < lag; ++i)
+            if (static_cast<double> (i) >= middle - reach && correlation[i] >= correlation[i - 1]
+                && correlation[i] >= correlation[i + 1] && (best == 0 || correlation[i] > correlation[best]))
+                best = i;
+        if (best != 0 && unbiased (best) >= 0.9 * unbiased (lag))
+        {
+            lag = best;
+            halved = true;
+        }
+    }
+
     // Nothing sounds far below a fundamental. Detuned voices cancel theirs for a moment, and a
     // resonant harmonic then wins this one instant: a strong partial below it is the pitch.
     // A sub-oscillator's may lie below the range: then it is an octave of it.
@@ -347,6 +365,195 @@ std::optional<double> measurePitch (std::span<const double> mono, const LongSpec
         }
     }
     return isTone (lag) ? std::optional (refined (lag)) : std::nullopt;
+}
+
+/** Where the pitch is while the note is held, every 2.5 ms. */
+struct PitchTrack
+{
+    std::vector<double> cents;  // from the mean
+    std::vector<double> weight; // how much each counts; they add up to 1
+    std::vector<double> level;
+    double stepSeconds = 0.0, windowSeconds = 0.0;
+};
+
+/** The fundamental is turned down to 0 Hz and averaged over about three of its cycles, which leaves the
+    other partials out: how fast it still turns is how far off the pitch is. */
+std::optional<PitchTrack> trackPitch (std::span<const double> held, double pitch, double sampleRate)
+{
+    constexpr std::size_t fewest = 100; // steps, a quarter of a second
+    const auto size = samples (std::max (3.0 / pitch, 0.004), sampleRate);
+    const auto hop = std::max<std::size_t> (1, samples (0.0025, sampleRate));
+    if (size < 3 || held.size() <= size + fewest * hop)
+        return {};
+    const auto steps = (held.size() - size - 1) / hop; // between the windows
+
+    std::vector<double> window (size);
+    double sum = 0.0;
+    for (std::size_t i = 0; i < size; ++i)
+        sum += window[i] = hann (i, size);
+
+    PitchTrack track;
+    track.stepSeconds = static_cast<double> (hop) / sampleRate;
+    track.windowSeconds = static_cast<double> (size) / sampleRate;
+    std::vector<std::complex<double>> turned (held.size());
+    std::vector<double> hertz (steps);
+    auto centre = pitch; // read at one instant, so maybe at the end of a swing: the second pass has the mean
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        for (std::size_t i = 0; i < held.size(); ++i)
+            turned[i] = held[i]
+                * std::polar (1.0,
+                              -2.0 * std::numbers::pi * std::fmod (centre * static_cast<double> (i) / sampleRate, 1.0));
+        const auto part = [&] (std::size_t step)
+        {
+            std::complex<double> total;
+            for (std::size_t i = 0; i < size; ++i)
+                total += turned[step * hop + i] * window[i];
+            return total / sum;
+        };
+
+        track.weight.assign (steps, 0.0);
+        hertz.assign (steps, 0.0);
+        auto before = part (0);
+        for (std::size_t k = 0; k < steps; ++k)
+        {
+            const auto after = part (k + 1);
+            const auto step = after * std::conj (before);
+            track.weight[k] = std::abs (step);
+            hertz[k] = centre + std::arg (step) / (2.0 * std::numbers::pi * track.stepSeconds);
+            before = after;
+        }
+
+        // 40 dB down the note is over.
+        const auto quiet = 1e-4 * *std::max_element (track.weight.begin(), track.weight.end());
+        auto end = steps;
+        while (end > 0 && track.weight[end - 1] <= quiet)
+            --end;
+        if (end <= fewest)
+            return {};
+        track.weight.resize (end);
+        hertz.resize (end);
+
+        double total = 0.0, weighted = 0.0;
+        for (std::size_t k = 0; k < end; ++k)
+        {
+            total += track.weight[k];
+            weighted += track.weight[k] * hertz[k];
+        }
+        centre = weighted / total;
+        if (! (centre > 0.0))
+            return {};
+    }
+
+    for (const auto w : track.weight)
+        track.level.push_back (std::sqrt (w));
+    const auto usual = median (track.weight); // a loud start does not outweigh the rest
+    double total = 0.0, average = 0.0;
+    for (auto& w : track.weight)
+        total += w = std::min (w, usual);
+    for (std::size_t k = 0; k < hertz.size(); ++k)
+    {
+        track.weight[k] /= total;
+        track.cents.push_back (1200.0 * std::log2 (std::max (hertz[k] / centre, 0.1)));
+        average += track.cents[k] * track.weight[k];
+    }
+    for (auto& c : track.cents)
+        c -= average;
+    return track;
+}
+
+/** The strongest rate the pitch moves at, between 0.2 and 20 Hz. */
+double strongestSwing (const PitchTrack& track)
+{
+    constexpr std::size_t points = 16384;
+    std::vector<std::complex<double>> swing (points);
+    for (std::size_t i = 0; i < std::min (track.cents.size(), points); ++i)
+        swing[i] = hann (i, track.cents.size()) * track.cents[i] * track.weight[i];
+    dsp::fft (swing, false);
+    double strongest = -1.0, rate = 0.0;
+    for (std::size_t k = 0; k <= points / 2; ++k)
+    {
+        const auto hz = static_cast<double> (k) / (static_cast<double> (points) * track.stepSeconds);
+        if (hz > 0.2 && hz < 20.0 && std::abs (swing[k]) > strongest)
+        {
+            strongest = std::abs (swing[k]);
+            rate = hz;
+        }
+    }
+    return rate;
+}
+
+/** Whether the level beats at `rate` or twice that, as two or three detuned voices do. */
+bool levelBeats (const PitchTrack& track, double rate)
+{
+    const auto average = mean (track.level);
+    double fade = 0.0;
+    std::complex<double> once, twice;
+    for (std::size_t i = 0; i < track.level.size(); ++i)
+    {
+        const auto h = hann (i, track.level.size());
+        const auto angle = 2.0 * std::numbers::pi * rate * static_cast<double> (i) * track.stepSeconds;
+        fade += h;
+        once += std::polar (h, -angle) * (track.level[i] - average);
+        twice += std::polar (h, -2.0 * angle) * (track.level[i] - average);
+    }
+    return 2.0 * std::hypot (std::abs (once), std::abs (twice)) / fade > 0.2 * average;
+}
+
+/** How far the pitch swings each way and how often a second: the sine that fits it best. */
+void measurePitchMovement (std::span<const double> held, double pitch, double sampleRate, Measurements& m)
+{
+    const auto track = trackPitch (
+        held.subspan (held.size() > samples (0.5, sampleRate) ? samples (0.25, sampleRate) : 0), pitch, sampleRate);
+    if (! track)
+        return;
+    const auto rate = strongestSwing (*track);
+    const auto count = track->cents.size();
+
+    std::vector<double> sine (count), cosine (count);
+    double sineMean = 0.0, cosineMean = 0.0;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto angle = 2.0 * std::numbers::pi * rate * static_cast<double> (i) * track->stepSeconds;
+        sine[i] = std::sin (angle);
+        cosine[i] = std::cos (angle);
+        sineMean += sine[i] * track->weight[i];
+        cosineMean += cosine[i] * track->weight[i];
+    }
+    double ss = 0.0, cc = 0.0, sc = 0.0, ys = 0.0, yc = 0.0, yy = 0.0; // least squares, weighted
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto w = track->weight[i], y = track->cents[i], s = sine[i] - sineMean, c = cosine[i] - cosineMean;
+        ss += w * s * s;
+        cc += w * c * c;
+        sc += w * s * c;
+        ys += w * y * s;
+        yc += w * y * c;
+        yy += w * y * y;
+    }
+    const auto determinant = ss * cc - sc * sc;
+    if (! (determinant > 1e-9))
+        return;
+    const auto a = (ys * cc - yc * sc) / determinant, b = (yc * ss - ys * sc) / determinant;
+
+    // What averaging over the window took off a swing this fast: the window is far shorter than its cycle.
+    const auto u = rate * track->windowSeconds;
+    const auto kept = std::sin (std::numbers::pi * u) / (std::numbers::pi * u) / (1.0 - u * u);
+    const auto depth = std::hypot (a, b) / kept;
+    if (depth < 3.0)
+    {
+        m.pitchMovementCents = 0.0;
+        return;
+    }
+
+    // Detuned voices swing the pitch too. Many do it without a pattern, so one sine is a small share of
+    // it; two or three have one, but their level beats along with it.
+    const auto share = (a * ys + b * yc) / std::max (yy, 1e-12);
+    const auto cycles = rate * static_cast<double> (count) * track->stepSeconds;
+    if (share < 0.75 || cycles < 2.0 || levelBeats (*track, rate))
+        return;
+    m.pitchMovementCents = depth;
+    m.pitchMovementHz = rate;
 }
 
 /** At most `places` decimals, without trailing zeros. */
@@ -386,8 +593,11 @@ std::string summarise (const Measurements& m)
         text += m.brightnessMovement >= m.levelMovement ? "brightness" : "level";
         text += " movement at ~" + number (*m.movementRateHz, 2) + " Hz";
     }
-    else
+    else if (! m.pitchMovementHz)
         text += "static";
+    if (m.pitchMovementHz)
+        text += (m.movementRateHz ? ", " : "") + ("pitch moving " + number (m.pitchMovementCents.value_or (0.0), 0))
+            + " cents each way at ~" + number (*m.pitchMovementHz, 2) + " Hz";
 
     if (m.noisiness > 0.3)
         text += ", noisy";
@@ -427,6 +637,8 @@ Measurements measure (StereoView sound, double holdSeconds, double sampleRate, S
     const auto spectrum = longSpectrum (mid, side, gate, sampleRate);
     measureBalance (spectrum, m);
     m.pitchHz = measurePitch (mid, spectrum, sampleRate);
+    if (m.pitchHz)
+        measurePitchMovement (held, *m.pitchHz, sampleRate, m);
     m.summary = summarise (m);
     return m;
 }

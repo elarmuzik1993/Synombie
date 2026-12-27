@@ -37,7 +37,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | engine | ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13, ENG-15 to ENG-22 | Filter −3 dB point within 5%; envelope times within 10%; LFO rate within 1%; cutoff jump under 0.01 octave per sample; full bend within 1 cent, bend step under 0.01 semitone per sample; sustain hold, release and replay; synced LFO cycles within 1% of the host's tempo, a free one within 15 ms of the song's grid, after a loop too; a drawn LFO within 1% of its points; one that plays once holds its end; vibrato and pitch drops within 1 cent |
 | reference | ENG-08 | 10 presets: C++ features within 10% of the Python reference |
 | ears | EAR-01 to EAR-03 | Cutoff, attack and LFO sweeps; 5 ms attack with filter LFO reads under 20 ms; under 1 s per call |
-| ears accuracy | EAR-01, golden-prompt targets | Each measure on synthetic signals with a known answer: linear attack within 5% of 90% of its length; release to −40 dB within 5%; pure-tone centroid within 3%; pitch within 1% from 41 Hz to 1.76 kHz; AM rate within 10%; width ratio within 1%. Python version in `reference/tests/test_ears_accuracy.py`, pitch from 41 Hz to 1.76 kHz at 44.1 and 48 kHz; the C++ port must pass the same cases |
+| ears accuracy | EAR-01, EAR-05, golden-prompt targets | Each measure on synthetic signals with a known answer: linear attack within 5% of 90% of its length; release to −40 dB within 5%; pure-tone centroid within 3%; pitch within 1% from 41 Hz to 1.76 kHz; AM rate within 10%; width ratio within 1%. Python version in `reference/tests/test_ears_accuracy.py`, pitch from 41 Hz to 1.76 kHz at 44.1 and 48 kHz; the C++ port must pass the same cases |
 | sound design | SND-01 to SND-05 | Scripted model corrects a missed "darker" within 3 rounds and reports a target it cannot reach; guide techniques name only valid ids and routes; same seed gives the same variations, the live patch is unchanged until apply, apply is one undo step; rating, note and tweak diff saved with the preset; rejected or undone results recorded as disliked and saved or reloaded ones as liked, unrated; the 3 closest liked presets are sent as examples, none after clearing |
 | wavescript | WT-01, WT-02 | 6 valid scripts render normalised; 11 hostile scripts rejected |
 | realtime | NFR-01, NFR-02, EAR-04 | 10 s paced stress at 128 frames, 48 kHz; zero allocations, no lost or reordered structures; sanitizers clean. Deadline misses are reported on every machine and must be zero on the M1 Mac. Two ctests: the engine's (`engine: stress:`) and the prototype's `rt_handoff.cpp` (`stress:`), kept for wavetable swaps until M4 |
@@ -110,7 +110,7 @@ The targets are first guesses from the sandbox results (cutoff 250 to 8,000 Hz m
 | 10 | Detuned brass stab for hip-hop | Attack 20 to 80 ms; release under 300 ms; width over 0.3 |
 | 11 | Dreamy evolving texture | Movement under 0.5 Hz; width over 0.5; attack over 500 ms |
 | 12 | Short trap pluck lead | Attack under 10 ms; brightness over 1,500 Hz |
-| 13 | Mono sine lead with vibrato | Width under 0.1; movement 5 to 7 Hz; noisiness under 0.05 |
+| 13 | Mono sine lead with vibrato | Width under 0.1; pitch movement 5 to 7 Hz; noisiness under 0.05 |
 | 14 | Distorted growl bass | Brightness 800 to 2,500 Hz; no clipping |
 | 15 | Soft sub pad for R&B | Brightness under 500 Hz; attack over 200 ms |
 | 16 | Pluck with a rhythmic delay | Attack under 10 ms; release over 400 ms with the delay tail |

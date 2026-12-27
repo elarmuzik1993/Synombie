@@ -73,6 +73,8 @@ std::string toJson (const ears::Measurements& m)
         { "level_movement", rounded (m.levelMovement, 3) },
         { "movement_rate_hz", rounded (m.movementRateHz, 2) },
         { "pitch_hz", rounded (m.pitchHz, 1) },
+        { "pitch_movement_cents", rounded (m.pitchMovementCents, 0) },
+        { "pitch_movement_hz", rounded (m.pitchMovementHz, 2) },
         { "clipping", m.clipping },
         { "summary", m.summary }
     }.dump();

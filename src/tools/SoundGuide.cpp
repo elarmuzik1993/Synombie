@@ -423,7 +423,8 @@ std::vector<std::string> tagsFor (const std::string& prompt, const nlohmann::jso
         if (met)
             add (word);
     }
-    if (const auto rate = measurements.find ("movement_rate_hz"); rate != measurements.end() && rate->is_null())
+    const auto rate = measurements.find ("movement_rate_hz");
+    if (rate != measurements.end() && rate->is_null() && ! measurements.value ("pitch_movement_hz", json()).is_number())
         add ("static");
     return tags;
 }

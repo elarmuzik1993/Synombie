@@ -16,6 +16,7 @@
 #include <numbers>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace synombie;
@@ -142,6 +143,81 @@ TEST_CASE ("the movement rate is the rate of an amplitude modulation", "[ears]")
     CHECK_THAT (still.summary, ContainsSubstring ("static"));
 }
 
+TEST_CASE ("vibrato reads its depth and rate, on a sine and a saw (EAR-05)", "[ears][pitch]")
+{
+    const auto sampleRate = GENERATE (44100.0, 48000.0);
+    const auto hz = GENERATE (65.4, 440.0, 1318.5, 1760.0);
+    const auto swing = GENERATE (5.0, 6.0, 7.0);
+    const auto saw = GENERATE (false, true);
+    CAPTURE (sampleRate, hz, swing, saw);
+    for (const auto cents : { 10.0, 30.0, 100.0 })
+    {
+        INFO (cents << " cents");
+        double cycles = 0.0;
+        const auto partials = saw ? static_cast<int> (9000.0 / hz) : 1;
+        const auto s = signal (
+            2.0,
+            [&] (double t)
+            {
+                cycles += hz * std::exp2 (cents * std::sin (tau * swing * t) / 1200.0) / sampleRate;
+                double sum = 0.0;
+                for (int k = 1; k <= partials; ++k)
+                    sum += std::sin (tau * k * cycles) / k;
+                return 0.4 * sum;
+            },
+            sampleRate);
+        const auto m = measureMono (s, 1.0, sampleRate);
+        REQUIRE (m.pitchHz.has_value());
+        CHECK_THAT (*m.pitchHz, WithinRel (hz, 0.07)); // the right octave, wherever the swing is
+        REQUIRE (m.pitchMovementCents.has_value());
+        REQUIRE (m.pitchMovementHz.has_value());
+        CHECK_THAT (*m.pitchMovementCents, WithinAbs (cents, 3.0));
+        CHECK_THAT (*m.pitchMovementHz, WithinRel (swing, 0.05));
+        CHECK_THAT (m.summary, ContainsSubstring ("cents each way") && ! ContainsSubstring ("static"));
+    }
+}
+
+TEST_CASE ("a still pitch does not move, whatever the level does (EAR-05)", "[ears][pitch]")
+{
+    const auto hz = GENERATE (65.4, 440.0, 1760.0);
+    CAPTURE (hz);
+    const auto wobbling =
+        signal (2.0, [hz] (double t) { return (1.0 + 0.8 * std::sin (tau * 5.0 * t)) * std::sin (tau * hz * t); });
+    for (const auto& s : { tone (hz), wobbling })
+    {
+        const auto m = measureMono (s);
+        REQUIRE (m.pitchMovementCents.has_value());
+        CHECK_THAT (*m.pitchMovementCents, WithinAbs (0.0, 1e-9));
+        CHECK_FALSE (m.pitchMovementHz.has_value());
+    }
+    const auto gone = signal (4.0, [hz] (double t) { return std::exp (-t / 0.05) * std::sin (tau * hz * t); });
+    CHECK_FALSE (measureMono (gone, 3.0).pitchMovementHz.has_value()); // over long before the note-off
+}
+
+TEST_CASE ("detuned voices are not vibrato (EAR-05)", "[ears][pitch]")
+{
+    using Voices = std::pair<int, double>; // how many, and the outer ones' detune in cents
+    const auto [count, detune] =
+        GENERATE (Voices { 2, 10.0 }, Voices { 3, 12.0 }, Voices { 5, 15.0 }, Voices { 7, 28.0 });
+    const auto hz = GENERATE (110.0, 220.0, 440.0, 880.0);
+    const auto voices = count;
+    const auto cents = detune;
+    CAPTURE (voices, cents, hz);
+    const auto s = signal (3.0,
+                           [=] (double t)
+                           {
+                               double sum = 0.0;
+                               for (int v = 0; v < voices; ++v)
+                               {
+                                   const auto off = cents * (2.0 * v / (voices - 1) - 1.0);
+                                   sum += std::sin (tau * (hz * std::exp2 (off / 1200.0) * t + 0.37 * v * v));
+                               }
+                               return sum / voices;
+                           });
+    for (const auto hold : { 1.0, 2.0, 3.0 })
+        CHECK_FALSE (measureMono (s, hold).pitchMovementHz.has_value());
+}
+
 TEST_CASE ("width is the side over the mid", "[ears]")
 {
     const auto left = tone();
@@ -203,9 +279,10 @@ TEST_CASE ("every measure of a rich sound equals the prototype's", "[ears]")
                        {
                            const auto tilt = 1.5 + 0.5 * std::sin (tau * 2.0 * t);
                            const auto amp = std::min (1.0, t / 0.05) * (t >= 2.0 ? std::exp (-(t - 2.0) / 0.08) : 1.0);
+                           const auto cycles = 110.0 * t + 0.06 * std::sin (tau * 5.0 * t);
                            double sum = 0.0;
                            for (int k = 1; k <= 20; ++k)
-                               sum += 0.3 * std::pow (k, -tilt) * std::sin (tau * 110.0 * k * t + phase * k);
+                               sum += 0.3 * std::pow (k, -tilt) * std::sin (tau * k * cycles + phase * k);
                            return sum * amp;
                        });
     };
@@ -213,6 +290,8 @@ TEST_CASE ("every measure of a rich sound equals the prototype's", "[ears]")
     const auto m = ears::measure ({ left, right }, 2.0, rate);
     REQUIRE (m.movementRateHz.has_value());
     REQUIRE (m.pitchHz.has_value());
+    REQUIRE (m.pitchMovementCents.has_value());
+    REQUIRE (m.pitchMovementHz.has_value());
 
     std::ifstream in (std::string (SYNOMBIE_FIXTURE_DIR) + "/ears/measurements.txt", std::ios::binary);
     REQUIRE (in.good());
@@ -220,7 +299,7 @@ TEST_CASE ("every measure of a rich sound equals the prototype's", "[ears]")
     std::string field;
     for (double value = 0.0; in >> field >> value;)
         expected[field] = value;
-    REQUIRE (expected.size() == 16);
+    REQUIRE (expected.size() == 18);
 
     // The prototype rounds: half a unit of its last decimal, and a little for float input.
     CHECK_THAT (m.peakDbfs, WithinAbs (expected["peak_dbfs"], 0.051));
@@ -238,5 +317,7 @@ TEST_CASE ("every measure of a rich sound equals the prototype's", "[ears]")
     CHECK_THAT (m.levelMovement, WithinAbs (expected["level_movement"], 0.00051));
     CHECK_THAT (*m.movementRateHz, WithinAbs (expected["movement_rate_hz"], 0.0051));
     CHECK_THAT (*m.pitchHz, WithinAbs (expected["pitch_hz"], 0.051));
+    CHECK_THAT (*m.pitchMovementCents, WithinAbs (expected["pitch_movement_cents"], 0.51));
+    CHECK_THAT (*m.pitchMovementHz, WithinAbs (expected["pitch_movement_hz"], 0.0051));
     CHECK (m.clipping == (expected["clipping"] > 0.5));
 }

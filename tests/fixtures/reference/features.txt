@@ -13,6 +13,8 @@ Sub;brightness_movement;0.001
 Sub;level_movement;0.559
 Sub;movement_rate_hz;1.28
 Sub;pitch_hz;66
+Sub;pitch_movement_cents;0
+Sub;pitch_movement_hz;none
 Sub;clipping;0
 Reese;peak_dbfs;2.7
 Reese;rms_db;-11.8
@@ -29,6 +31,8 @@ Reese;brightness_movement;0.301
 Reese;level_movement;0.158
 Reese;movement_rate_hz;0.38
 Reese;pitch_hz;65.4
+Reese;pitch_movement_cents;none
+Reese;pitch_movement_hz;none
 Reese;clipping;1
 Wobble;peak_dbfs;6.9
 Wobble;rms_db;-5.3
@@ -45,6 +49,8 @@ Wobble;brightness_movement;0.775
 Wobble;level_movement;0.183
 Wobble;movement_rate_hz;4.67
 Wobble;pitch_hz;none
+Wobble;pitch_movement_cents;none
+Wobble;pitch_movement_hz;none
 Wobble;clipping;1
 Acid;peak_dbfs;4.4
 Acid;rms_db;-5.4
@@ -61,6 +67,8 @@ Acid;brightness_movement;0.296
 Acid;level_movement;0.32
 Acid;movement_rate_hz;1.81
 Acid;pitch_hz;86.4
+Acid;pitch_movement_cents;0
+Acid;pitch_movement_hz;none
 Acid;clipping;1
 Pad in a room;peak_dbfs;-12.4
 Pad in a room;rms_db;-24.1
@@ -77,6 +85,8 @@ Pad in a room;brightness_movement;0.083
 Pad in a room;level_movement;0.253
 Pad in a room;movement_rate_hz;0.21
 Pad in a room;pitch_hz;131
+Pad in a room;pitch_movement_cents;0
+Pad in a room;pitch_movement_hz;none
 Pad in a room;clipping;0
 Open saw;peak_dbfs;-12.2
 Open saw;rms_db;-20.2
@@ -93,6 +103,8 @@ Open saw;brightness_movement;0
 Open saw;level_movement;0.001
 Open saw;movement_rate_hz;none
 Open saw;pitch_hz;311.1
+Open saw;pitch_movement_cents;0
+Open saw;pitch_movement_hz;none
 Open saw;clipping;0
 Supersaw;peak_dbfs;-4.1
 Supersaw;rms_db;-19.1
@@ -109,6 +121,8 @@ Supersaw;brightness_movement;0.054
 Supersaw;level_movement;0.078
 Supersaw;movement_rate_hz;11.44
 Supersaw;pitch_hz;524.3
+Supersaw;pitch_movement_cents;none
+Supersaw;pitch_movement_hz;none
 Supersaw;clipping;0
 Pluck;peak_dbfs;-5.7
 Pluck;rms_db;-30.4
@@ -125,6 +139,8 @@ Pluck;brightness_movement;0.084
 Pluck;level_movement;0.908
 Pluck;movement_rate_hz;1.22
 Pluck;pitch_hz;196.1
+Pluck;pitch_movement_cents;none
+Pluck;pitch_movement_hz;none
 Pluck;clipping;0
 Vowel;peak_dbfs;-20
 Vowel;rms_db;-30.1
@@ -141,6 +157,8 @@ Vowel;brightness_movement;0.229
 Vowel;level_movement;0.429
 Vowel;movement_rate_hz;1.96
 Vowel;pitch_hz;131.5
+Vowel;pitch_movement_cents;none
+Vowel;pitch_movement_hz;none
 Vowel;clipping;0
 Gated bell;peak_dbfs;-10.7
 Gated bell;rms_db;-21.8
@@ -157,4 +175,6 @@ Gated bell;brightness_movement;0.246
 Gated bell;level_movement;0.274
 Gated bell;movement_rate_hz;4
 Gated bell;pitch_hz;391.5
+Gated bell;pitch_movement_cents;none
+Gated bell;pitch_movement_hz;none
 Gated bell;clipping;0

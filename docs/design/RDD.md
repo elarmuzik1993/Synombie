@@ -137,6 +137,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | EAR-02 | Timing is measured on a second render with LFO routes muted | 5 ms attack with filter LFO reads under 20 ms |
 | EAR-03 | Analysis of one note takes under 1 s on the reference machine | Timed test |
 | EAR-04 | Analysis never touches the live audio path | No allocation or lock on the audio thread during analysis |
+| EAR-05 | Vibrato is measured: how far the pitch swings each way, in cents, and how often a second; 0 when it stands still, none when it cannot be told, as under wide detuned unison (2026-12-27) | 10 to 100 cents at 5 to 7 Hz within 3 cents and 5%, on a sine and a saw; detuned voices and level movement never read as vibrato |
 
 ### Sound design (SND)
 

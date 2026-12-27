@@ -78,6 +78,13 @@ def _pitch(mono: np.ndarray, power: np.ndarray, sr: int) -> float | None:
         return None
     lag = int(lags[np.argmax(ac[lags])])
 
+    # A tone repeats after two of its cycles as well as after one: when half the lag is as good, that is it.
+    while len(half := lags[np.abs(lags - lag / 2) <= max(1, 0.015 * lag)]):
+        best = int(half[np.argmax(ac[half])])
+        if ac[best] / (len(seg) - best) < 0.9 * ac[lag] / (len(seg) - lag):
+            break
+        lag = best
+
     # Nothing sounds far below a fundamental. Detuned voices cancel theirs for a moment, and a
     # resonant harmonic then wins this one instant: a strong partial below it is the pitch.
     # A sub-oscillator's may lie below the range: then it is an octave of it.
@@ -89,6 +96,70 @@ def _pitch(mono: np.ndarray, power: np.ndarray, sr: int) -> float | None:
         if len(near) and is_tone(best := int(near[np.argmax(ac[near])])):
             return refined(best)
     return refined(lag) if is_tone(lag) else None
+
+
+def _pitch_movement(mono: np.ndarray, n_gate: int, pitch: float, sr: int) -> tuple[float | None, float | None]:
+    """How far the pitch swings each way, in cents, and how often a second (EAR-05): the sine that fits it
+    best. (0, None) when it stands still; (None, None) when that cannot be told, as when detuned voices beat.
+
+    The fundamental is turned down to 0 Hz and averaged over about three of its cycles, which leaves the
+    other partials out: how fast it still turns is how far off the pitch is."""
+    held = mono[int(0.25 * sr) if n_gate > int(0.5 * sr) else 0: n_gate]
+    size, hop = int(sr * max(3 / pitch, 0.004)), int(0.0025 * sr)
+    starts = np.arange(0, len(held) - size, hop)
+    if len(starts) <= 100:
+        return None, None
+    win = np.hanning(size)
+    win /= win.sum()
+
+    centre = pitch  # read at one instant, so maybe at the end of a swing: the second pass has the mean
+    for _ in range(2):
+        turned = held * np.exp(-2j * np.pi * centre * np.arange(len(held)) / sr)
+        part = np.array([(turned[i:i + size] * win).sum() for i in starts])
+        step = part[1:] * np.conj(part[:-1])
+        weight = np.abs(step)
+        loud = np.where(weight > 1e-4 * weight.max())[0]  # 40 dB down is over
+        if not len(loud) or loud[-1] < 100:
+            return None, None
+        step, weight = step[:loud[-1] + 1], weight[:loud[-1] + 1]
+        hz = centre + np.angle(step) * sr / hop / (2 * np.pi)
+        centre = float((hz * weight).sum() / weight.sum())
+        if centre <= 0:
+            return None, None
+
+    level = np.sqrt(weight)
+    weight = np.minimum(weight, np.median(weight))  # a loud start does not outweigh the rest
+    weight /= weight.sum()
+    cents = 1200 * np.log2(np.maximum(hz / centre, 0.1))
+    cents -= (cents * weight).sum()
+
+    # The rate is the strongest between 0.2 and 20 Hz, then the depth is that sine's.
+    points, seconds = 16384, len(cents) * hop / sr
+    swing = np.abs(np.fft.rfft((np.hanning(len(cents)) * cents * weight)[:points], points))
+    rates = np.fft.rfftfreq(points, hop / sr)
+    band = (rates > 0.2) & (rates < 20)
+    rate = float(rates[band][np.argmax(swing[band])])
+    angle = 2 * np.pi * rate * np.arange(len(cents)) * hop / sr
+    s, c = np.sin(angle), np.cos(angle)
+    s, c = s - (s * weight).sum(), c - (c * weight).sum()
+    ss, cc, sc = (s * s * weight).sum(), (c * c * weight).sum(), (s * c * weight).sum()
+    ys, yc, yy = (cents * s * weight).sum(), (cents * c * weight).sum(), (cents ** 2 * weight).sum()
+    det = ss * cc - sc * sc
+    if det <= 1e-9:
+        return None, None
+    a, b = (ys * cc - yc * sc) / det, (yc * ss - ys * sc) / det
+    u = rate * size / sr  # what averaging over the window took off a swing this fast
+    depth = float(np.hypot(a, b) / (np.sinc(u) / (1 - u * u)))
+    if depth < 3:
+        return 0.0, None
+    # Detuned voices swing the pitch too. Many do it without a pattern, so one sine is a small share of
+    # it; two or three have one, but their level beats along with it.
+    share = (a * ys + b * yc) / max(yy, 1e-12)
+    fade = np.hanning(len(level))
+    fade /= fade.sum()
+    beat = [2 * abs((fade * (level - level.mean()) * np.exp(-1j * k * angle)).sum()) for k in (1, 2)]
+    beats = np.hypot(*beat) > 0.2 * level.mean()
+    return (depth, rate) if share >= 0.75 and not beats and rate * seconds >= 2 else (None, None)
 
 
 def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: np.ndarray | None = None) -> dict:
@@ -156,6 +227,7 @@ def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: 
     width = float(np.sqrt(np.mean(side[:n_gate] ** 2)) / max(np.sqrt(np.mean(mono[:n_gate] ** 2)), 1e-12))
     mid_power = _long_power(mono, n_gate, sr)
     pitch = _pitch(mono, mid_power, sr)
+    swing, swing_rate = _pitch_movement(mono, n_gate, pitch, sr) if pitch else (None, None)
 
     # --- balance: how much of the held note is lows and highs, both channels
     power = mid_power + _long_power(side, n_gate, sr)
@@ -180,6 +252,8 @@ def analyze(audio: np.ndarray, hold_s: float = 1.0, sr: int = SR, timing_audio: 
         "level_movement": round(depth_a, 3),
         "movement_rate_hz": round(rate, 2) if rate else None,
         "pitch_hz": round(pitch, 1) if pitch else None,
+        "pitch_movement_cents": None if swing is None else round(swing),
+        "pitch_movement_hz": round(swing_rate, 2) if swing_rate else None,
         "clipping": peak > 1.0,
     }
     feats["summary"] = summarize(feats)
@@ -199,8 +273,10 @@ def summarize(f: dict) -> str:
         depth = max(f["brightness_movement"], f["level_movement"])
         amt = "subtle" if depth < 0.1 else "moderate" if depth < 0.4 else "strong"
         parts.append(f"{amt} {what} movement at ~{f['movement_rate_hz']} Hz")
-    else:
+    elif not f["pitch_movement_hz"]:
         parts.append("static")
+    if f["pitch_movement_hz"]:
+        parts.append(f"pitch moving {f['pitch_movement_cents']} cents each way at ~{f['pitch_movement_hz']} Hz")
     if f["noisiness"] > 0.3:
         parts.append("noisy")
     parts.append(f"release ~{f['release_ms']} ms")
