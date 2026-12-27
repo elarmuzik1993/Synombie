@@ -35,7 +35,7 @@ agent::TurnOutcome outcomeWithoutChanges (agent::TurnEnd end)
 ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttpClient> client,
                         storage::PresetLibrary presets, std::shared_ptr<storage::UserSettings> userSettings,
                         std::shared_ptr<agent::ITurnLog> turnLog, std::shared_ptr<storage::IoWorker> ioWorker,
-                        std::shared_ptr<const storage::TasteMemory> tasteMemory)
+                        std::shared_ptr<const storage::TasteMemory> tasteMemory, std::shared_ptr<KeyRing> keyRing)
     : binding (patchBinding),
       http (std::move (client)),
       settings (std::move (userSettings)),
@@ -43,6 +43,7 @@ ChatWorker::ChatWorker (PatchBinding& patchBinding, std::unique_ptr<agent::IHttp
       disk (std::move (ioWorker)),
       library (presets),
       taste (std::move (tasteMemory)),
+      keys (std::move (keyRing)),
       runner (patchBinding, std::move (presets), ToolRunner::Edits::partOfTurn),
       session (*http, host, clock),
       instanceId (newId()),
@@ -111,6 +112,7 @@ bool ChatWorker::send (const juce::String& presetId, const juce::String& baseUrl
         {
             if (taste != nullptr)
                 lastTaste = agent::tasteFor (text, taste->sounds());
+            keys->unlock (to, cancelled);
             lastResult = session.run (to, text, cancelled, tools::SchemaLevel::full, {}, lastTaste.text);
             to.apiKey.assign (to.apiKey.size(), '\0'); // cleared once the turn is done
 

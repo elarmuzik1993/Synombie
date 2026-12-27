@@ -17,6 +17,15 @@ std::string trimSlash (std::string url)
     return url;
 }
 
+/** The text without the key, which a provider may quote in its error (NFR-06). */
+std::string without (const std::string& key, std::string text)
+{
+    if (! key.empty())
+        for (auto at = text.find (key); at != std::string::npos; at = text.find (key, at))
+            text.replace (at, key.size(), "***");
+    return text;
+}
+
 /** One plain sentence per failure (CHT-05): no network, bad key, rate limit, unknown model,
     timeout; anything else in the provider's own words. */
 std::string describe (const HttpRequest& sent, const HttpResponse& response, const Connection& connection,
@@ -33,7 +42,11 @@ std::string describe (const HttpRequest& sent, const HttpResponse& response, con
     if (response.status >= 200 && response.status < 300)
         return name + " sent a reply SYNOMBIE cannot read: " + providerError;
     if (response.status == 401 || response.status == 403)
-        return name + " refused the API key" + (keyVariable.empty() ? "" : " in " + keyVariable) + "." + detail;
+        return name + " refused the API key"
+            + (connection.keyWasSaved    ? " you saved"
+                   : keyVariable.empty() ? ""
+                                         : " in " + keyVariable)
+            + "." + detail;
     if (response.status == 429)
         return name + " is rate limiting: wait a moment and try again." + detail;
     if (response.status == 529)
@@ -43,12 +56,39 @@ std::string describe (const HttpRequest& sent, const HttpResponse& response, con
 
     return name + " returned an error (HTTP " + std::to_string (response.status) + ")." + detail;
 }
+
+/** Whether a key sent there stays between the user and that host: over TLS, or on this computer. */
+bool isSafeForKey (std::string url)
+{
+    for (auto& c : url)
+        if (c >= 'A' && c <= 'Z')
+            c = static_cast<char> (c - 'A' + 'a');
+    if (url.starts_with ("https://"))
+        return true;
+    constexpr std::string_view plain = "http://";
+    if (! url.starts_with (plain))
+        return false;
+    auto host = url.substr (plain.size());
+    host = host.substr (0, host.find_first_of ("/?#\\"));
+    if (host.find ('@') != std::string::npos)
+        return false; // http://localhost@elsewhere goes elsewhere
+    for (const std::string_view here : { "localhost", "127.0.0.1", "[::1]" })
+        if (host.starts_with (here) && (host.size() == here.size() || host[here.size()] == ':'))
+            return true;
+    return false;
+}
 } // namespace
 
 std::string whyNotReady (const Connection& connection)
 {
     if (connection.preset == nullptr)
         return "No provider is selected.";
+
+    if (! connection.keyProblem.empty())
+        return connection.keyProblem;
+
+    if (! connection.apiKey.empty() && ! isSafeForKey (connection.baseUrl))
+        return "Your API key was not sent: the address must start with https, or be on this computer.";
 
     if (! connection.preset->keyVariable.empty() && connection.apiKey.empty())
         return "Set " + std::string (connection.preset->keyVariable) + " to your API key and restart, to use "
@@ -95,7 +135,7 @@ providers::ChatReply exchange (IHttpClient& http, const Connection& connection,
         return reply;
 
     providers::ChatReply failed;
-    failed.error = describe (post, response, connection, reply.error);
+    failed.error = without (connection.apiKey, describe (post, response, connection, reply.error));
     failed.inputTokens = reply.inputTokens; // a refused or cut off reply is paid for too
     failed.outputTokens = reply.outputTokens;
     failed.saidNothing = reply.saidNothing && response.status >= 200 && response.status < 300 && ! response.timedOut;

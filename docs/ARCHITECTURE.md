@@ -46,9 +46,9 @@ comma-separated list of modules in backticks, or `-` for none.
 | `ears` | pure | `dsp` | Measurements of a rendered buffer (EAR-01, EAR-02): level, brightness, noisiness, attack, release, width, movement, pitch, the one-line summary | analysis worker | `analysis.py` |
 | `tools` | pure | `schema`, `patch` | The tool registry (MCP-01, PRV-04): the tools, their JSON contracts, errors with hints, basic-schema coercion, the system prompt; the contracts it needs from above (`IAnalyser`, `IWavetableBuilder`, `IPresetStore`) | message (handlers); workers marshal to it | `tools.py` |
 | `providers` | pure | - | Provider adapters (PRV-01 to PRV-05): `buildRequest` and `parseResponse` for OpenAI Chat Completions and Anthropic Messages, the text tool-call fallback. No network | chat worker | `providers.py` |
-| `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IToolHost`, `IClock`, `ITurnLog`) | chat worker | `agent.py` |
+| `agent` | pure | `tools`, `providers` | One chat turn (CHT-02, CHT-04): the loop, its budgets, cancel, session history trimming, the turn log record; the contracts it needs (`IHttpClient`, `IToolHost`, `IClock`, `ITurnLog`, `IKeyStore`) | chat worker | `agent.py` |
 | `net` | juce | `tools`, `agent` | Everything on a socket: the HTTPS client behind `IHttpClient` (`juce::URL`), the local MCP server (MCP-01 to MCP-06, NFR-07) and its process-wide instance list | chat worker, MCP worker | `mcp_server.py` |
-| `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, what is remembered of the user's taste (SND-05), the turn and session logs behind `ITurnLog`, API keys (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker | - |
+| `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, what is remembered of the user's taste (SND-05), the turn and session logs behind `ITurnLog`, API keys behind `IKeyStore` (NFR-06), the user settings file (chat on or off, CHT-06) | I/O worker; key worker | - |
 | `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `providers`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
 | `ui` | juce | `engine`, `schema`, `patch` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
 | `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor | - | - |
@@ -111,7 +111,7 @@ code goes. A module is created with its first class and test, never empty ahead 
 | A measurement | `ears`; its text in the summary there too | Accuracy case in `reference/tests/test_ears_accuracy.py` and the C++ port |
 | A wavescript function | `wavescript` grammar and the TDD's allowed list together | Sandbox test for its misuse |
 | Anything that waits on the network | `net`, behind a contract the caller owns | |
-| Anything that reads or writes a file or the keychain | `storage`, on the I/O worker | |
+| Anything that reads or writes a file or the keychain | `storage`, on the I/O worker; the keychain on the key worker | |
 | A worker thread | `engine` starts and owns it | AUDIO-THREAD.md §1 lists every thread; add it there first |
 | A panel or widget | `ui` | Reads state through `engine`; never computes it |
 | A new module | a row in the table above first | Steps below |
@@ -196,10 +196,11 @@ value never changes representation between modules.
    there; another module that needs it calls it. Above all: parameter ids and ranges only in
    `schema`, patch rules only in `patch`, the patch-to-sound mapping only in `render`.
 4. **No shared mutable state.** No mutable statics or globals (AUDIO-THREAD.md R62, R63: several
-   instances share one process). There are three exceptions, all off the audio path: `net`'s MCP
+   instances share one process). There are four exceptions, all off the audio path: `net`'s MCP
    server, a process-wide singleton by design (TDD, "Local MCP endpoint"), guarded and owned there;
-   `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06); and
-   `storage::IoWorker::shared()`, the one thread that writes to the disk. The last two are held through
+   `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06);
+   `storage::IoWorker::shared()`, the one thread that writes to the disk; and `engine::KeyRing::shared()`, which
+   reads API keys on a thread of its own (NFR-06). The last three are held through
    `juce::SharedResourcePointer`.
 5. **One thread per object.** Every class's header comment names the thread that may call it
    (the *Runs on* column). An object reached from another thread is reached by marshalling

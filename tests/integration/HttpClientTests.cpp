@@ -150,6 +150,17 @@ TEST_CASE ("an error reply keeps its status and body, which carries the provider
     CHECK (response.body == body);
 }
 
+TEST_CASE ("a redirect is not followed: the key would go along to wherever it points (NFR-06)", "[net]")
+{
+    OneShotServer elsewhere (httpReply (200, "OK", "{}"));
+    OneShotServer server ("HTTP/1.1 307 Temporary Redirect\r\nLocation: " + elsewhere.url()
+                          + "\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    JuceHttpClient client;
+
+    CHECK (client.post (requestTo (server.url())).status == 307);
+    CHECK (elsewhere.received().empty());
+}
+
 TEST_CASE ("nothing listening is status 0, not a timeout", "[net]")
 {
     int port = 0;

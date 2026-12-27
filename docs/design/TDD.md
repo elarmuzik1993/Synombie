@@ -183,6 +183,7 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 | Build worker | Wavescript sandbox, wavetable and band-limited copies | Publish to the audio thread itself; it hands results to the message thread |
 | Analysis worker | Offline renders for render\_and\_analyze | Share buffers with the audio thread |
 | I/O worker | Library and log writes |  |
+| Key worker | Reads API keys from the system's store | Hold up a cancelled turn: the user may leave the system's question open |
 
 **Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07). Host automation may set these from the audio thread, so parameter listeners only store values (R12).
 
@@ -247,7 +248,7 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 ## Security, keys and logging
 
-**API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
+**API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. Built: macOS; the others use the environment variable until then. A saved key wins over that variable, and one the system refuses is said, never replaced by it. macOS asks the user once per DAW before a key another program saved is read. A key is sent only over https or to this computer, and no redirect is followed. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
 
 **Network (NFR-08):** the chat calls only the base URL of the chosen preset, and nothing at all while it is switched off (CHT-06). No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
 

@@ -3,6 +3,7 @@
 #include "synombie/agent/ChatSession.h"
 #include "synombie/agent/ITurnLog.h"
 #include "synombie/engine/History.h"
+#include "synombie/engine/KeyRing.h"
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/engine/ResultSaver.h"
 #include "synombie/engine/ToolRunner.h"
@@ -84,7 +85,8 @@ public:
                 std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
                 std::shared_ptr<agent::ITurnLog> turnLog = nullptr, // without one, no turn is logged
                 std::shared_ptr<storage::IoWorker> ioWorker = std::make_shared<storage::IoWorker>(),
-                std::shared_ptr<const storage::TasteMemory> tasteMemory = nullptr); // without one, none is used
+                std::shared_ptr<const storage::TasteMemory> tasteMemory = nullptr, // without one, none is used
+                std::shared_ptr<KeyRing> keyRing = std::make_shared<KeyRing>());   // the environment's keys only
     ~ChatWorker() override;
 
     /** Whether the user has the chat on (CHT-06), one choice for every instance. While it is off,
@@ -252,6 +254,7 @@ private:
     const std::shared_ptr<storage::IoWorker> disk;
     const storage::PresetLibrary library;
     const std::shared_ptr<const storage::TasteMemory> taste; // read on the turn's thread, written on the disk's
+    const std::shared_ptr<KeyRing> keys;                     // asked on the turn's thread
     ToolRunner runner;
     Host host { runner };
     Clock clock;
