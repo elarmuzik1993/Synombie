@@ -8,11 +8,16 @@
 namespace synombie::storage
 {
 
-/** The system's store of secrets (NFR-06): the login keychain on macOS. Null where there is none yet:
-    Windows and Linux (docs/plans/2026-12-27-key-storage.md, step 3).
+/** The system's store of secrets (NFR-06), one file per system:
 
-    macOS lets the program that saved a key read it, and asks the user before any other may. The program is
-    the DAW, not the plugin. */
-std::unique_ptr<agent::IKeyStore> systemKeyStore (std::string service = "SYNOMBIE");
+    - macOS: the login keychain. The program that saved a key may read it, and macOS asks the user before any
+      other does. The program is the DAW, not the plugin.
+    - Windows: Credential Manager. Any program of the same user can read a key.
+    - Linux: the Secret Service, through `linuxLibrary`, loaded by the first call. Without the library or a keyring,
+      reads are `unavailable` and saves say what is missing.
+
+    Its calls come from one thread at a time. */
+std::unique_ptr<agent::IKeyStore> systemKeyStore (std::string service = "SYNOMBIE",
+                                                  std::string linuxLibrary = "libsecret-1.so.0");
 
 } // namespace synombie::storage

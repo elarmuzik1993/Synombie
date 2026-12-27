@@ -21,6 +21,7 @@ public:
     {
         std::string key; // empty with no problem: none is saved
         std::string problem;
+        bool unavailable = false; // there is no store to look in, so no saved key was passed over
     };
 
     /** Where the keys are kept and what the system may ask, in a sentence or two for the user. */

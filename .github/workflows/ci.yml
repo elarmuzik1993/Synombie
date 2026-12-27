@@ -94,6 +94,24 @@ jobs:
       - name: Unit, integration and offline-render tests
         run: ctest --preset release
 
+      # A made-up key in the runner's real store: the tests above only use a fake. On Linux also with
+      # no keyring at all, and the plugin must not need libsecret to load.
+      - name: Key store (Windows)
+        if: runner.os == 'Windows'
+        run: build/release/tests/synombie_engine_tests_artefacts/Release/synombie_engine_tests "[.keychain]"
+
+      - name: Key store (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q --no-install-recommends dbus gnome-keyring libsecret-1-0
+          tests=build/release/tests/synombie_engine_tests_artefacts/Release/synombie_engine_tests
+          libraries=$(find "$PLUGIN_VST3" -name '*.so' -exec ldd {} +)
+          if grep -q libsecret <<< "$libraries"; then echo "the plugin links libsecret"; exit 1; fi
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent "$tests" "[.nokeyring]"
+          dbus-run-session -- bash -c '
+            printf made-up | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            "$0" "[.keychain]"' "$tests"
+
       # ctest shows a passing test's output only in its log; these figures are worth comparing.
       - name: Timing figures
         if: success() || failure()

@@ -65,9 +65,9 @@ Each is its own PR with its tests.
 |---|---|---|
 | 1 | The Mac's store, the contract and the engine reading from it (built; the user skipped the trial in two DAWs) | A hidden test (`[.keychain]`) saves, reads and removes a made-up key under a test name in the real keychain; the question is tried in two DAWs with the user; the fake store covers: saved wins, missing, refused, cancel while the question is open; a key never goes over plain `http` to another computer |
 | 2 | The key row in the chat panel (built) | Save, Replace and Remove work with the fake; no component, tooltip or screen reader text holds a saved key; the panel fits at 60 to 150% |
-| 3 | Windows and Linux | The hidden test passes on Windows; on Linux the plugin opens without libsecret and says what is missing; CI is green (it runs by hand: platform code) |
+| 3 | Windows and Linux (built; CI saves, reads and removes a made-up key in both real stores) | The hidden test passes on Windows; on Linux the plugin opens without libsecret and says what is missing; CI is green (it runs by hand: platform code) |
 
-Until step 3, Windows and Linux keep the environment variable and show no field. NFR-06's own test comes with step 1:
+On Linux without libsecret or a keyring, the environment variable still works, and saving says what is missing. NFR-06's own test comes with step 1:
 after a turn with a made-up key, the project state, the presets and the logs are searched for it.
 
 ## Left out

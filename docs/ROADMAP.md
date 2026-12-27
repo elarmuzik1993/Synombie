@@ -123,8 +123,9 @@ result here as a dated line.
         chat names them, and Forget my taste in the Library menu starts afresh. Not yet tried with a real model
   - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
         `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
-  - [ ] Keys in the system keychain (NFR-06, `docs/plans/2026-12-27-key-storage.md`): `engine::KeyRing` and the
-        key row of `ui::ChatPanel` save, use, replace and remove a key in the Mac's keychain; Windows and Linux are to come
+  - [x] Keys in the system keychain (NFR-06, `docs/plans/2026-12-27-key-storage.md`): `engine::KeyRing` and the
+        key row of `ui::ChatPanel` save, use, replace and remove a key in the Mac's keychain, Windows
+        Credential Manager or the Linux keyring. Not yet tried in a DAW
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
         off cancels a running turn, puts the patch back and contacts no provider
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
@@ -150,8 +151,8 @@ result here as a dated line.
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
   chat turn, updates to a second version with an old project intact, and uninstalls it.
-  - [ ] Before anything is packed: M2's keys in the OS keychain (NFR-06), as testers cannot set environment variables
-        for a DAW, and M3's MCP token (NFR-07)
+  - [ ] Before anything is packed: M2's keys in the OS keychain (NFR-06; built), as testers cannot set environment
+        variables for a DAW, and M3's per-install MCP token (NFR-07; still to come)
   - [ ] Manufacturer and plugin code settled for good, and states saved by this version kept as fixtures that every
         later one must load (REL-06)
   - [ ] Mac builds for Apple silicon and Intel (NFR-09), with `lipo -archs` checking both in CI; the build's lowest macOS

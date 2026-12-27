@@ -248,7 +248,7 @@ The folder layout leaves room for the product phase: search by words and by soun
 
 ## Security, keys and logging
 
-**API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. Built: macOS; the others use the environment variable until then. A saved key wins over that variable, and one the system refuses is said, never replaced by it. macOS asks the user once per DAW before a key another program saved is read. A key is sent only over https or to this computer, and no redirect is followed. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
+**API keys (NFR-06):** stored in the macOS Keychain, Windows Credential Manager or the Linux Secret Service (libsecret) under the service name SYNOMBIE, one entry per provider preset. On Linux the library is loaded when first needed, never linked; without it or a keyring, the environment variable still works. A saved key wins over that variable, and one the system refuses is said, never replaced by it. macOS asks the user once per DAW before a key another program saved is read. A key is sent only over https or to this computer, and no redirect is followed. Presets, DAW projects and logs never contain them; the log writer masks anything that looks like a key.
 
 **Network (NFR-08):** the chat calls only the base URL of the chosen preset, and nothing at all while it is switched off (CHT-06). No telemetry or update check in the MVP. The MCP endpoint is local only (see Local MCP endpoint).
 

@@ -16,7 +16,7 @@ The same CMake project builds on all three platforms. The Apple M1 Mac is the ma
 
 **Testing tools on every machine:** [pluginval](https://github.com/Tracktion/pluginval) for plugin validation, and the DAWs from the host matrix in the test plan.
 
-**Linux packages:** run bash scripts/install-linux-deps.sh. In M0, SYNOMBIE adds libcurl4-openssl-dev (HTTPS for the chat, JUCE\_USE\_CURL=1) and libsecret-1-dev (key storage) to that script.
+**Linux packages:** run bash scripts/install-linux-deps.sh. In M0, SYNOMBIE adds libcurl4-openssl-dev (HTTPS for the chat, JUCE\_USE\_CURL=1) to that script. Key storage needs no package to build: libsecret is loaded when the plugin runs.
 
 ## Repository
 
@@ -153,7 +153,7 @@ By the end of day 1, an empty SYNOMBIE instrument builds on all three platforms 
 - [x] Run bash scripts/verify.sh on Linux: all checks passed (2026-12-15)
 - [ ] Run scripts/new-plugin.sh: name SYNOMBIE, prefix synombie, a new plugin code, the Monolit Beatz manufacturer code
 - [ ] Make it an instrument with a Standalone target: IS\_SYNTH, MIDI in, AU MusicDevice, auval aumu
-- [ ] Turn on JUCE\_USE\_CURL and add libcurl and libsecret to the Linux script
+- [ ] Turn on JUCE\_USE\_CURL and add libcurl to the Linux script
 - [ ] Add reference/ with the Python prototype and its 52 tests
 - [ ] Run verify.sh, then CI by hand once: green on Windows, Ubuntu and macOS
 - [ ] Load the empty synth in one DAW on the M1 Mac

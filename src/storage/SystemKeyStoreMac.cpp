@@ -2,17 +2,16 @@
 
 #include <juce_core/juce_core.h>
 
-#include <utility>
-
 #if JUCE_MAC
+
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
-#endif
+
+#include <utility>
 
 namespace synombie::storage
 {
 
-#if JUCE_MAC
 namespace
 {
 /** Releases what a Core Foundation call made. */
@@ -153,15 +152,11 @@ private:
 };
 } // namespace
 
-std::unique_ptr<agent::IKeyStore> systemKeyStore (std::string service)
+std::unique_ptr<agent::IKeyStore> systemKeyStore (std::string service, std::string)
 {
     return std::make_unique<MacKeychain> (std::move (service));
 }
-#else
-std::unique_ptr<agent::IKeyStore> systemKeyStore (std::string)
-{
-    return nullptr;
-}
-#endif
 
 } // namespace synombie::storage
+
+#endif

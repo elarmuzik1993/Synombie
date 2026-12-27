@@ -100,6 +100,16 @@ TEST_CASE ("the saved key wins over the environment variable, which is the secon
         CHECK (c.apiKey.empty());
         CHECK (c.keyProblem == "macOS said no.");
     }
+    SECTION ("no store on this computer: the environment variable, and without one what is missing")
+    {
+        keys.state->problem = "Install a keyring.";
+        keys.state->unavailable = true;
+        const auto c = unlocked (*keys.ring, "openrouter");
+        CHECK (c.apiKey == variableKey);
+        CHECK (c.keyProblem.empty());
+        CHECK (unlocked (*keys.ring, "claude").keyProblem == "Install a keyring.");
+        CHECK (keys.ring->status ("claude").key == engine::KeyRing::Status::Key::none);
+    }
     SECTION ("a provider without keys never opens the store")
     {
         CHECK (unlocked (*keys.ring, "ollama").apiKey.empty());
@@ -325,14 +335,33 @@ TEST_CASE ("no project, preset or log holds the key after a turn (NFR-06)", "[en
     CHECK (presets == 1);
 }
 
+#if JUCE_LINUX
+TEST_CASE ("without libsecret the plugin works, and says what to install", "[engine][keys]")
+{
+    const auto store = storage::systemKeyStore ("SYNOMBIE test", "no-such-library.so.0");
+    CHECK_FALSE (store->has ("a test"));
+    CHECK (store->read ("a test").unavailable);
+    CHECK_THAT (store->read ("a test").problem, ContainsSubstring ("install libsecret"));
+    CHECK_THAT (store->save ("a test", savedKey), ContainsSubstring ("install libsecret"));
+    CHECK_THAT (store->remove ("a test"), ContainsSubstring ("install libsecret"));
+}
+
+// Hidden: CI runs it with no session bus, where a desktop would have a keyring.
+TEST_CASE ("keychain: with libsecret but no keyring, a key is refused with a reason", "[.nokeyring]")
+{
+    const auto store = storage::systemKeyStore ("SYNOMBIE test");
+    CHECK_FALSE (store->has ("a test"));
+    CHECK (store->read ("a test").unavailable);
+    CHECK_THAT (store->read ("a test").problem, ContainsSubstring ("No keyring answers"));
+    CHECK_THAT (store->save ("a test", savedKey), ContainsSubstring ("did not save"));
+}
+#endif
+
 // Hidden: it writes to the real keychain of whoever runs it, under a name of its own, and cleans up.
 //   synombie_engine_tests "[.keychain]"
 TEST_CASE ("keychain: a made-up key is saved, read, replaced and removed", "[.keychain]")
 {
     const auto store = storage::systemKeyStore ("SYNOMBIE test");
-    if (store == nullptr)
-        SKIP ("this system has no key store yet");
-
     REQUIRE (store->remove ("a test").empty()); // also when there is none
     CHECK_FALSE (store->has ("a test"));
     CHECK (store->read ("a test").key.empty());
