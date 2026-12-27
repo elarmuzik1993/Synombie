@@ -86,6 +86,7 @@ TEST_CASE ("the guide keeps the steps, words and targets, and names what it leav
 
     // A technique asked for by name is sent, whether or not it suits the recipe.
     CHECK (namesIn (guideFor ("reese bass with dub echoes")["techniques"]).contains ("Dub echoes"));
+    CHECK (namesIn (guideFor ("a warm pad, accented gate")["techniques"]).contains ("Accented gate"));
 }
 
 TEST_CASE ("a description that names no kind of sound gets the whole guide", "[tools][guide]")
