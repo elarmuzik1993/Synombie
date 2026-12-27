@@ -13,10 +13,10 @@ _Updated 2026-12-27_
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. Windows PC, before ENG-13 is merged: build `release`, run `synombie_engine_tests "[performance]"` with other
-   programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
+1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
+   "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. A drawn LFO shape, approved (`docs/plans/2026-12-27-drawn-lfo.md`): build its step 1, the sound and the AI's
-   tool, once ENG-13 is merged.
+   tool.
 3. M1 Mac: the user tries the window, names in automation lanes and LFOs in a DAW, with a real model. Ask for "a
    dark reese bass, surprise me" a few times: does it layer movements, do the results differ? Rate and save some:
    does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?

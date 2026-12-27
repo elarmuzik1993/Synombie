@@ -65,7 +65,7 @@ Bars follow the host's time signature, 4/4 when it gives none.
    change to the generated knob page, made in step 1.
 4. **CPU.** The mod matrix grows from 5 to 8 sources, worked out for every voice every 32 samples.
    That should be small, but the Windows PC was at 6 to 9% of its 10% budget before the reverb.
-   Measure it there before step 4 is merged.
+   It is measured there after step 4 is merged (user, 2026-12-27): on the M1 the step cost 0.1%.
 
 ## What the AI learns
 
