@@ -183,7 +183,7 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 | Build worker | Wavescript sandbox, wavetable and band-limited copies | Publish to the audio thread itself; it hands results to the message thread |
 | Analysis worker | Offline renders for render\_and\_analyze | Share buffers with the audio thread |
 | I/O worker | Library and log writes |  |
-| Key worker | Reads API keys from the system's store | Hold up a cancelled turn: the user may leave the system's question open |
+| Key worker | Reads, saves and removes API keys in the system's store | Hold up a cancelled turn: the user may leave the system's question open |
 
 **Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07). Host automation may set these from the audio thread, so parameter listeners only store values (R12).
 

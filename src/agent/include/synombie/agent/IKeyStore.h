@@ -9,9 +9,9 @@ namespace synombie::agent
 /** Where the user's API keys are kept, one per provider preset id (NFR-06): the system's own store, never a
     plain file. `storage` implements it (storage::systemKeyStore()); tests use a fake.
 
-    Every call but has() may wait minutes for the user, whom the system can ask for leave, so none runs on the
-    message or audio thread. A problem is one plain sentence for the user, empty when it went well; it never
-    holds a key. */
+    A read may wait minutes for the user, whom the system can ask for leave, and any other call behind it, so
+    none but about() runs on the message or audio thread. A problem is one plain sentence for the user, empty when it
+   went well; it never holds a key. */
 class IKeyStore
 {
 public:
@@ -22,6 +22,9 @@ public:
         std::string key; // empty with no problem: none is saved
         std::string problem;
     };
+
+    /** Where the keys are kept and what the system may ask, in a sentence or two for the user. */
+    [[nodiscard]] virtual std::string about() const = 0;
 
     /** Whether a key is saved. Never asks the user, and never reads it. */
     virtual bool has (std::string_view presetId) = 0;

@@ -17,6 +17,8 @@ constexpr int padding = 6;
 constexpr int titleWidth = 46;
 constexpr int buttonWidth = 80;
 constexpr int ratingWidth = 58;
+constexpr int keyButtonWidth = 66;
+constexpr int hintHeight = 34; // two lines
 constexpr int statusHeight = 18;
 constexpr int diffHeight = 150;
 constexpr int smallRow = 22;
@@ -49,6 +51,28 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     connection.onClick = [this] { showConnection (! connection.getToggleState()); };
     model.onTextChange = [this] { showConnection (connection.getToggleState()); };
     status.setFont (juce::FontOptions (13.0f));
+
+    newKey.setTitle ("API key");
+    newKey.setPasswordCharacter (0x2022);
+    newKey.onReturnKey = [this] { saveKey(); };
+    keyHint.setFont (juce::FontOptions (13.0f));
+    keyHint.setJustificationType (juce::Justification::topLeft);
+    keyHint.setMinimumHorizontalScale (1.0f);
+    saveKeyButton.onClick = [this] { saveKey(); };
+    replaceKeyButton.setTooltip ("Paste another key. The saved one stays until you press Save.");
+    replaceKeyButton.onClick = [this]
+    {
+        replacingKey = true;
+        refreshKey();
+    };
+    keepKeyButton.setTooltip ("Keep the key that is saved");
+    keepKeyButton.onClick = [this]
+    {
+        replacingKey = false;
+        newKey.clear();
+        refreshKey();
+    };
+    removeKeyButton.onClick = [this] { askToRemoveKey(); };
 
     prompt.setTitle ("Message");
     prompt.setTextToShowWhenEmpty ("Describe a sound or a change", juce::Colours::grey);
@@ -105,6 +129,13 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         component.setComponentID (id);
         addAndMakeVisible (component);
     }
+    for (auto [component, id] : { Named { newKey, "newKey" }, Named { saveKeyButton, "saveKey" },
+                                  Named { keepKeyButton, "keepKey" }, Named { replaceKeyButton, "replaceKey" },
+                                  Named { removeKeyButton, "removeKey" }, Named { keyHint, "keyHint" } })
+    {
+        component.setComponentID (id);
+        addChildComponent (component);
+    }
     diff.setComponentID ("diff");
     cancelButton.setComponentID ("cancel");
     addChildComponent (diff);
@@ -141,8 +172,8 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         baseUrl.setText (last.baseUrl, false);
         model.setText (last.model, false);
     }
-    const auto& chosen = choices[static_cast<std::size_t> (index)];
-    showConnection (chosen.keyVariable.isNotEmpty() && ! chosen.keyIsSet);
+    opensForMissing = true;
+    refreshKey();
 
     refresh();
     startTimerHz (refreshHz);
@@ -161,22 +192,118 @@ void ChatPanel::choose (int index)
     const auto& c = choices[static_cast<std::size_t> (index)];
     baseUrl.setText (c.baseUrl, false);
     model.setText (c.model, false);
-    key.setText (c.keyVariable.isEmpty() ? juce::String ("No key needed")
-                     : c.keyIsSet        ? "Key from " + c.keyVariable
-                                         : "Set " + c.keyVariable + " and restart",
-                 juce::dontSendNotification);
+    newKey.clear(); // what was pasted was for another provider
+    replacingKey = false;
+    opensForMissing = false;
+    if (c.keyVariable.isNotEmpty())
+        chat.getKeys().check (c.id.toStdString());
+    refreshKey();
     showConnection (connection.getToggleState());
+}
+
+const engine::ProviderChoice* ChatPanel::chosen() const
+{
+    const auto index = provider.getSelectedItemIndex();
+    return index >= 0 && index < static_cast<int> (choices.size()) ? &choices[static_cast<std::size_t> (index)]
+                                                                   : nullptr;
+}
+
+void ChatPanel::refreshKey()
+{
+    using Status = engine::KeyRing::Status;
+    const auto* c = chosen();
+    if (c == nullptr)
+        return;
+
+    auto& keys = chat.getKeys();
+    const bool needsKey = c->keyVariable.isNotEmpty();
+    const auto now = needsKey ? keys.status (c->id.toStdString()) : Status {};
+    if (shownKey.doing == Status::Doing::saving && now.doing == Status::Doing::nothing && now.problem.empty())
+        replacingKey = false;
+    shownKey = now;
+
+    if (opensForMissing && (! needsKey || now.key != Status::Key::unknown))
+    {
+        opensForMissing = false;
+        if (needsKey && now.key == Status::Key::none && ! c->keyIsSet)
+            showConnection (true);
+    }
+
+    const bool open = connection.getToggleState();
+    const bool canSave = needsKey && keys.canSave();
+    const bool idle = now.doing == Status::Doing::nothing;
+    const bool isSaved = now.key == Status::Key::saved;
+    const bool asks = canSave && idle && (replacingKey || now.key == Status::Key::none);
+    key.setText (! needsKey                                 ? juce::String ("No key needed")
+                     : now.doing == Status::Doing::saving   ? juce::String ("Saving the key...")
+                     : now.doing == Status::Doing::removing ? juce::String ("Removing the key...")
+                     : isSaved                              ? juce::String ("Key saved")
+                     : now.key == Status::Key::unknown      ? juce::String ("Looking for a saved key...")
+                     : c->keyIsSet                          ? "Key from " + c->keyVariable
+                                                            : "Set " + c->keyVariable + " and restart",
+                 juce::dontSendNotification);
+    newKey.setTextToShowWhenEmpty (c->keyIsSet && ! isSaved ? "Paste one to use instead of " + c->keyVariable
+                                                            : juce::String ("Paste your API key"),
+                                   juce::Colours::grey);
+    keyHint.setText (now.problem.empty() ? keys.about() : now.problem, juce::dontSendNotification);
+    keyHint.setTooltip (keyHint.getText());
+
+    key.setVisible (open && ! asks);
+    newKey.setVisible (open && asks);
+    saveKeyButton.setVisible (open && asks);
+    keepKeyButton.setVisible (open && asks && isSaved);
+    replaceKeyButton.setVisible (open && canSave && idle && isSaved && ! replacingKey);
+    removeKeyButton.setVisible (replaceKeyButton.isVisible());
+    // While changes wait to be decided there is only room for what went wrong.
+    keyHint.setVisible (open && canSave && (! diff.isVisible() || ! now.problem.empty()));
+    resized();
+}
+
+void ChatPanel::saveKey()
+{
+    const auto* c = chosen();
+    if (c == nullptr)
+        return;
+    chat.getKeys().save (c->id.toStdString(), newKey.getText().toStdString());
+    newKey.clear();                                          // it is never shown again, nor kept here
+    shownKey.doing = engine::KeyRing::Status::Doing::saving; // it may be done already
+    refreshKey();
+}
+
+void ChatPanel::askToRemoveKey()
+{
+    const auto* c = chosen();
+    if (c == nullptr)
+        return;
+    removeWindow = std::make_unique<juce::AlertWindow> ("Remove the API key for " + c->name + "?",
+                                                        "Every DAW on this computer stops using it. It cannot be "
+                                                        "shown or brought back here.",
+                                                        juce::MessageBoxIconType::NoIcon, this);
+    removeWindow->addButton ("Remove", 1);
+    removeWindow->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    removeWindow->enterModalState (
+        true,
+        juce::ModalCallbackFunction::create (
+            [self = juce::Component::SafePointer<ChatPanel> (this), id = c->id.toStdString()] (int button)
+            {
+                if (self == nullptr || self->removeWindow == nullptr)
+                    return;
+                if (button == 1)
+                    self->chat.getKeys().remove (id);
+                self->removeWindow->setVisible (false);
+                self->refreshKey();
+            }));
 }
 
 void ChatPanel::showConnection (bool open)
 {
     connection.setToggleState (open, juce::dontSendNotification);
     connection.setButtonText (provider.getText() + ", " + model.getText());
-    for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model, &key })
+    for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model })
         setting->setVisible (open);
     for (auto& chip : chips)
         chip.setVisible (! open); // its room is taken
-    resized();
+    refreshKey();                 // its row, and the layout
 }
 
 void ChatPanel::suggest (const juce::String& words)
@@ -280,6 +407,10 @@ juce::String ChatPanel::transcriptText() const
 
 void ChatPanel::refresh()
 {
+    if (const auto* c = chosen(); c != nullptr && c->keyVariable.isNotEmpty()
+        && (opensForMissing || chat.getKeys().status (c->id.toStdString()) != shownKey))
+        refreshKey(); // another window may have saved one
+
     // Apart from the rest: a knob moved by hand leaves the card, and the conversation stays where it is.
     if (auto waiting = chat.waiting(); waiting != shownChanges)
     {
@@ -319,7 +450,7 @@ void ChatPanel::refresh()
                     juce::dontSendNotification);
 
     diff.setVisible (now.undecided);
-    resized(); // the buttons above the message come and go
+    refreshKey(); // the card takes the hint's room; the buttons above the message come and go
 }
 
 void ChatPanel::paint (juce::Graphics& g)
@@ -344,11 +475,28 @@ void ChatPanel::resized()
     area.removeFromTop (gap);
 
     if (connection.getToggleState())
-        for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model, &key })
+    {
+        for (auto* setting : std::initializer_list<juce::Component*> { &provider, &baseUrl, &model })
         {
             setting->setBounds (area.removeFromTop (row));
             area.removeFromTop (gap);
         }
+        auto keyRow = area.removeFromTop (row);
+        area.removeFromTop (gap);
+        for (auto* button : { &removeKeyButton, &replaceKeyButton, &keepKeyButton, &saveKeyButton })
+            if (button->isVisible())
+            {
+                button->setBounds (keyRow.removeFromRight (keyButtonWidth));
+                keyRow.removeFromRight (gap);
+            }
+        key.setBounds (keyRow);
+        newKey.setBounds (keyRow);
+        if (keyHint.isVisible())
+        {
+            keyHint.setBounds (area.removeFromTop (hintHeight));
+            area.removeFromTop (gap);
+        }
+    }
 
     auto bottom = area.removeFromBottom (row);
     const auto button = bottom.removeFromRight (buttonWidth);
@@ -384,7 +532,7 @@ void ChatPanel::resized()
 
     if (diff.isVisible())
     {
-        diff.setBounds (area.removeFromBottom (diffHeight));
+        diff.setBounds (area.removeFromBottom (juce::jmin (diffHeight, area.getHeight() - 2 * gap)));
         area.removeFromBottom (gap);
     }
     transcript.setBounds (area);

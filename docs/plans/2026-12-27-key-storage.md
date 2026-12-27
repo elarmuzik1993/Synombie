@@ -40,7 +40,7 @@ per DAW. Two ways:
 a key replace or remove it. The panel says so, and names Keychain Access.
 
 How often it really asks has to be tried in DAWs: Logic may run plugins in a process of Apple's, not its own. That
-trial comes before step 2, which words the panel's sentence by it.
+trial was skipped (user, 2026-12-27), so the panel says macOS "may ask", and nothing about how often.
 
 ## Where it lives
 
@@ -63,8 +63,8 @@ Each is its own PR with its tests.
 
 | Step | What | Done when |
 |---|---|---|
-| 1 | The Mac's store, the contract and the engine reading from it (built; the two DAWs are still to try) | A hidden test (`[.keychain]`) saves, reads and removes a made-up key under a test name in the real keychain; the question is tried in two DAWs with the user; the fake store covers: saved wins, missing, refused, cancel while the question is open; a key never goes over plain `http` to another computer |
-| 2 | The key row in the chat panel | Save, Replace and Remove work with the fake; no component, tooltip or screen reader text holds a saved key; the panel fits at 60 to 150% |
+| 1 | The Mac's store, the contract and the engine reading from it (built; the user skipped the trial in two DAWs) | A hidden test (`[.keychain]`) saves, reads and removes a made-up key under a test name in the real keychain; the question is tried in two DAWs with the user; the fake store covers: saved wins, missing, refused, cancel while the question is open; a key never goes over plain `http` to another computer |
+| 2 | The key row in the chat panel (built) | Save, Replace and Remove work with the fake; no component, tooltip or screen reader text holds a saved key; the panel fits at 60 to 150% |
 | 3 | Windows and Linux | The hidden test passes on Windows; on Linux the plugin opens without libsecret and says what is missing; CI is green (it runs by hand: platform code) |
 
 Until step 3, Windows and Linux keep the environment variable and show no field. NFR-06's own test comes with step 1:

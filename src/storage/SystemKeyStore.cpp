@@ -62,8 +62,8 @@ std::string sentenceFor (OSStatus status)
             return "macOS did not let this program use the saved API key. Try again, and choose Always Allow when it "
                    "asks.";
         case errSecInvalidOwnerEdit:
-            return "Another program saved this API key, so macOS lets only that one change it. Remove it there, or in "
-                   "the Keychain Access app, where it is called SYNOMBIE.";
+            return "macOS lets only the program that saved this key change it. Remove it there, or in Keychain "
+                   "Access.";
         default:
             break;
     }
@@ -78,6 +78,12 @@ public:
     explicit MacKeychain (std::string serviceName)
         : service (std::move (serviceName))
     {
+    }
+
+    [[nodiscard]] std::string about() const override
+    {
+        return "Kept in your Mac's keychain, for every DAW. macOS may ask for your login password: choose Always "
+               "Allow.";
     }
 
     bool has (std::string_view presetId) override

@@ -15,6 +15,7 @@ struct Connection
     std::string model;
     std::string apiKey {};     // never logged, kept only in the system's store (NFR-06)
     bool keyWasSaved = false;  // by the user, in that store; else it is the environment variable's
+    bool canSaveKey = false;   // whether this system has a store for one
     std::string keyProblem {}; // why a saved key could not be read, one plain sentence
 };
 

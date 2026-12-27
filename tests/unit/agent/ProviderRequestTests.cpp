@@ -158,6 +158,10 @@ TEST_CASE ("a preset that needs a key makes no call without one", "[agent]")
 
     CHECK_FALSE (result.ok);
     CHECK_THAT (result.error, ContainsSubstring ("OPENROUTER_API_KEY"));
+
+    auto canSave = request ("openrouter");
+    canSave.connection.canSaveKey = true;
+    CHECK_THAT (sendPrompt (http, canSave).error, ContainsSubstring ("press Save"));
     CHECK (http.requests().empty()); // NFR-08: nothing leaves the machine
 }
 

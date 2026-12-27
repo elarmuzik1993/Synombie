@@ -113,6 +113,53 @@ TEST_CASE ("without a store there is only the environment variable", "[engine][k
     CHECK (unlocked (ring, "openrouter").apiKey == variableKey);
 }
 
+TEST_CASE ("a key is saved, replaced and removed, and every holder of the ring sees it", "[engine][keys]")
+{
+    using Status = engine::KeyRing::Status;
+    Keys keys;
+    const auto settled = [&]
+    {
+        pumpUntil ([&] { return keys.ring->status ("openrouter").doing == Status::Doing::nothing; });
+        return keys.ring->status ("openrouter");
+    };
+    CHECK (keys.ring->status ("openrouter").key == Status::Key::unknown);
+    keys.ring->check ("openrouter");
+    pumpUntil ([&] { return keys.ring->status ("openrouter").key == Status::Key::none; });
+
+    keys.ring->save ("openrouter", "  " + savedKey + " \n"); // as it may be pasted
+    CHECK (settled() == Status { Status::Key::saved, Status::Doing::nothing, {} });
+    CHECK (unlocked (*keys.ring, "openrouter").apiKey == savedKey);
+    CHECK (keys.ring->status ("claude").key == Status::Key::unknown);
+
+    for (const auto* wrong : { "", "   ", "two words", "a\r\nHost: elsewhere", "k\xc3\xa9y" })
+    {
+        keys.ring->save ("openrouter", wrong);
+        CHECK_FALSE (settled().problem.empty());
+        CHECK (settled().key == Status::Key::saved);
+        CHECK (keys.state->keys["openrouter"] == savedKey);
+    }
+
+    keys.state->problem = "Not yours.";
+    keys.ring->save ("openrouter", variableKey);
+    CHECK (settled() == Status { Status::Key::saved, Status::Doing::nothing, "Not yours." });
+    keys.ring->remove ("openrouter");
+    CHECK (settled() == Status { Status::Key::saved, Status::Doing::nothing, "Not yours." });
+
+    keys.state->problem.clear();
+    keys.ring->remove ("openrouter");
+    CHECK (settled() == Status { Status::Key::none, Status::Doing::nothing, {} });
+    CHECK (unlocked (*keys.ring, "openrouter").apiKey == variableKey);
+
+    keys.state->keys["openrouter"] = savedKey; // by another program: the next turn finds it
+    CHECK (unlocked (*keys.ring, "openrouter").keyWasSaved);
+    CHECK (keys.ring->status ("openrouter").key == Status::Key::saved);
+
+    engine::KeyRing without;
+    CHECK_FALSE (without.canSave());
+    without.save ("openrouter", savedKey);
+    CHECK (without.status ("openrouter").key == Status::Key::none);
+}
+
 TEST_CASE ("a turn sends the saved key, and a refusal is the turn's one sentence", "[engine][chat][keys]")
 {
     Keys keys;

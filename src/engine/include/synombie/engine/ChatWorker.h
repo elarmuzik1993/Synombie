@@ -148,6 +148,9 @@ public:
         reaches a preset saved from it too. Does nothing for an entry that is gone. */
     void rate (std::uint64_t id, History::Rating rating, const juce::String& note = {});
 
+    /** The API keys its turns use, shared with other instances. */
+    KeyRing& getKeys() const noexcept { return *keys; }
+
     /** Whether prompts go with what is remembered of the user's taste (SND-05). */
     bool usesTaste() const noexcept { return taste != nullptr; }
 

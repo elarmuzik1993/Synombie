@@ -22,14 +22,14 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std
 
 SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSettings,
                                 std::shared_ptr<agent::ITurnLog> turnLog,
-                                std::shared_ptr<const storage::TasteMemory> taste)
+                                std::shared_ptr<const storage::TasteMemory> taste, std::shared_ptr<KeyRing> keys)
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       choices (std::move (userSettings)),
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
             storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
-            storage::IoWorker::shared(), std::move (taste), KeyRing::shared())
+            storage::IoWorker::shared(), std::move (taste), std::move (keys))
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));

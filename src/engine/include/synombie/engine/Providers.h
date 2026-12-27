@@ -15,7 +15,7 @@ struct ProviderChoice
 {
     juce::String id, name, baseUrl, model;
     juce::String keyVariable; // empty when the preset needs no key
-    bool keyIsSet = false;    // in that environment variable: a saved key (NFR-06) is not shown yet
+    bool keyIsSet = false;    // in that environment variable; KeyRing knows of a saved one
 };
 
 /** The API key in this environment variable, or empty. */

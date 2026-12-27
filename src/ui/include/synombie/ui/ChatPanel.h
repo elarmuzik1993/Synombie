@@ -17,9 +17,10 @@ namespace synombie::ui
 /** The chat (RDD CHT-01): pick a provider, describe a sound, read the reply, and accept, reject
     or undo what it changed. The conversation lives in engine::ChatWorker and a timer shows it as it is, so
     closing the editor during a turn, or before deciding, loses nothing. The provider, its address, the
-    model and the key fold into one button, which starts open when a key is missing. Children carry component ids
-    (connection, provider, baseUrl, model, key, newChat, transcript, diff, status, undo, like, dislike, note, darker,
-    wider, moreMovement, punchier, prompt, send, cancel) for tests and accessibility. Message thread. */
+    model and the key fold into one button, which starts open when a key is missing. A saved key is never shown.
+   Children carry component ids (connection, provider, baseUrl, model, key, newKey, saveKey, keepKey, replaceKey,
+   removeKey, keyHint, newChat, transcript, diff, status, undo, like, dislike, note, darker, wider, moreMovement,
+   punchier, prompt, send, cancel) for tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -52,6 +53,12 @@ private:
     void timerCallback() override { refresh(); }
     void choose (int index);
     void showConnection (bool open);
+    /** The preset chosen, or null. */
+    const engine::ProviderChoice* chosen() const;
+    /** Shows what is known of the chosen provider's key: a field for one, or that it is saved. */
+    void refreshKey();
+    void saveKey();
+    void askToRemoveKey();
     /** Writes an example into the message, after what is typed there. Sends nothing (UX-02). */
     void suggest (const juce::String& words);
     void send();
@@ -67,8 +74,14 @@ private:
 
     juce::TextButton connection; // names the provider and model; opens the four below
     juce::ComboBox provider;
-    juce::TextEditor baseUrl, model, prompt, transcript;
-    juce::Label key, status;
+    juce::TextEditor baseUrl, model, newKey, prompt, transcript;
+    juce::Label key, keyHint, status;
+    juce::TextButton saveKeyButton { "Save" }, keepKeyButton { "Keep" }, replaceKeyButton { "Replace" },
+        removeKeyButton { "Remove" };
+    engine::KeyRing::Status shownKey;
+    bool replacingKey = false;    // the field is open for a new one, though one is saved
+    bool opensForMissing = false; // the panel is new and does not know yet whether a key is missing
+    std::unique_ptr<juce::AlertWindow> removeWindow;
     juce::TextButton newChatButton { "New chat" }, sendButton { "Send" }, cancelButton { "Cancel" },
         undoButton { "Undo" }, likeButton { "Like" }, dislikeButton { "Dislike" }, noteButton { "Note..." };
     std::array<juce::TextButton, 4> chips; // examples of what to ask for; hidden while the provider is open
