@@ -30,6 +30,7 @@ bool isIdle (const PatchState& state, const schema::ParamSpec& spec)
     const auto sources = schema::modSources();
     if (std::find (sources.begin(), sources.end(), group) != sources.end())
         return ! routed ([group] (const ModRoute& r) { return r.source == group; })
+            || (group.starts_with ("lfo") && name != "depth" && isOff ("depth"))
             || (name == "rate_hz" && state.value (id ("sync")) > 0.0);
 
     if (group == "osc1" || group == "osc2")

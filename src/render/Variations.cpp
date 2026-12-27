@@ -60,11 +60,21 @@ bool isOn (const PatchState& state, std::string_view group)
 /** Whether moving this knob changes the sound at all, leaving aside its own value. */
 bool isHeard (const PatchState& state, const ParamSpec& spec);
 
+/** An LFO at depth 0 moves nothing until a route lifts it, which the wheel at rest does not. */
+bool lfoMoves (const PatchState& state, std::string_view lfo)
+{
+    const auto depth = std::string (lfo) + ".depth";
+    return state.value (depth) > 0.0
+        || std::any_of (state.mods.begin(), state.mods.end(), [&] (const patch::ModRoute& route)
+                        { return route.target == depth && route.source != "modwheel" && route.amount > 0.0; });
+}
+
 /** A mod wheel route is not heard until someone moves the wheel, so it is left out. */
 bool isHeard (const PatchState& state, const patch::ModRoute& route)
 {
     const auto* target = schema::find (route.target);
-    return target != nullptr && route.source != "modwheel" && std::abs (route.amount) > 0.0 && isHeard (state, *target);
+    return target != nullptr && route.source != "modwheel" && std::abs (route.amount) > 0.0
+        && (! route.source.starts_with ("lfo") || lfoMoves (state, route.source)) && isHeard (state, *target);
 }
 
 bool isHeard (const PatchState& state, const ParamSpec& spec)

@@ -51,7 +51,7 @@ private:
     };
     struct LfoIndices
     {
-        std::size_t shape, rate, sync, start, phase, fade;
+        std::size_t shape, rate, sync, start, phase, fade, depth;
     };
 
     std::array<EnvelopeIndices, 3> envelopes {};

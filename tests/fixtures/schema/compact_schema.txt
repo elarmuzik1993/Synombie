@@ -25,6 +25,7 @@ lfo1/lfo2/lfo3/lfo4.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4
 lfo1/lfo2/lfo3/lfo4.start [note|free|once] Restart with each note, run on with the song, or play one cycle per note and hold its end
 lfo1/lfo2/lfo3/lfo4.phase [0..1] Start point in the cycle
 lfo1/lfo2/lfo3/lfo4.fade_ms [1..10000 ms log] Fade-in per note; 1 = none
+lfo1/lfo2/lfo3/lfo4.depth [0..1] (mod) How far this LFO moves its targets; every source but an LFO can move it
 fx.drive [0..1] (mod) Distortion amount: warm up to 0.3, plainly dirty from 0.5
 fx.drive_mix [0..1] Distortion dry/wet
 fx.delay_ms [1..2000 ms log] Delay time

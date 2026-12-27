@@ -575,3 +575,103 @@ TEST_CASE ("a pitch that jumps does not click, and no route is no change (ENG-22
     // No step beyond the steepest of the sine an octave up.
     CHECK (largest < 0.5 * 2.0 * std::numbers::pi * 2.0 * VoicePool::noteToHertz (93) / sampleRate * 1.01);
 }
+
+TEST_CASE ("an LFO's depth scales what it moves, and the others can move the depth (ENG-23)",
+           "[dsp][modulation][depth]")
+{
+    const auto i = GENERATE (std::size_t { 0 }, std::size_t { 1 }, std::size_t { 2 }, std::size_t { 3 });
+    CAPTURE (i);
+    const auto lfo = static_cast<ModSource> (static_cast<std::size_t> (ModSource::lfo1) + i);
+    const auto depth = static_cast<ModTarget> (static_cast<std::size_t> (ModTarget::lfo1Depth) + i);
+    auto s = plain();
+    s.env2 = s.env3 = { 0.5, 1.0, 1.0, 1.0 };
+    s.lfos[i] = { LfoShape::square, 5.0 };
+    const auto still = renderNote (s, 24000);
+    const auto top = [] (const VoiceSettings& settings, float velocity = 1.0f) {
+        return peak (renderNote (settings, 24000, velocity), 2400, 24000)
+            / (0.3 + 0.7 * static_cast<double> (velocity));
+    };
+
+    s.routes.at (lfo, ModTarget::osc1Level) = 0.4;
+    CHECK_THAT (top (s), WithinAbs (0.9, 0.005));
+    s.lfos[i].depth = 0.5;
+    CHECK_THAT (top (s), WithinAbs (0.7, 0.005));
+    s.lfos[i].depth = 0.0;
+    CHECK (renderNote (s, 24000) == still); // bit for bit
+
+    for (const auto source : { ModSource::env2, ModSource::env3, ModSource::velocity })
+    {
+        CAPTURE (static_cast<int> (source));
+        auto moved = s;
+        moved.routes.at (source, depth) = 0.5;
+        CHECK_THAT (top (moved), WithinAbs (0.7, 0.005));
+        moved.routes.at (source, depth) = 3.0; // stops at the knob's ends
+        CHECK_THAT (top (moved), WithinAbs (0.9, 0.005));
+        moved.routes.at (source, depth) = -3.0;
+        CHECK (renderNote (moved, 24000) == still);
+    }
+    auto byVelocity = s;
+    byVelocity.routes.at (ModSource::velocity, depth) = 1.0;
+    CHECK_THAT (top (byVelocity, 0.5f), WithinAbs (0.7, 0.005));
+
+    s.routes.at (lfo, depth) = 1.0; // refused by the patch, and never read here
+    CHECK (renderNote (s, 24000) == still);
+}
+
+TEST_CASE ("the wheel brings in a vibrato without a step (ENG-23)", "[dsp][modulation][depth]")
+{
+    const auto blockSize = GENERATE (32, 100, 512);
+    CAPTURE (blockSize);
+    auto s = plain();
+    s.lfos[1] = { LfoShape::sine, 5.0 };
+    s.lfos[1].depth = 0.0;
+    s.routes.at (ModSource::lfo2, ModTarget::fineTune) = 100.0;
+    s.routes.at (ModSource::modWheel, ModTarget::lfo2Depth) = 1.0;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (93, 1.0f);
+    std::vector<float> out;
+    const auto play = [&] (int numSamples)
+    {
+        for (int done = 0; done < numSamples; done += blockSize)
+        {
+            const auto block = render (voices, s, std::min (blockSize, numSamples - done));
+            out.insert (out.end(), block.begin(), block.end());
+        }
+    };
+    play (24000);
+    voices.setModWheel (0.5f); // all at once, where the vibrato is furthest from 0
+    play (2400);
+    const auto pushed = out.size();
+    play (48000);
+
+    double before = 0.0, largestStep = 0.0;
+    for (const auto& p : pitchTrack (out, 93))
+    {
+        CAPTURE (p.seconds);
+        if (p.seconds > settled && p.seconds < 0.5)
+            CHECK (std::abs (p.cents) < 1.0);
+        if (p.seconds * sampleRate > static_cast<double> (pushed))
+            CHECK_THAT (p.cents, WithinAbs (50.0 * std::sin (2.0 * std::numbers::pi * 5.0 * p.seconds), 1.0));
+        if (p.seconds > settled)
+            largestStep = std::max (largestStep, std::abs (p.cents - before));
+        before = p.cents;
+    }
+    // 50 cents over the wheel's 20 ms glide is 1.4 a cycle, and the vibrato itself moves 0.9.
+    CHECK (largestStep < 3.0);
+}
+
+TEST_CASE ("turning the depth knob glides (ENG-23)", "[dsp][modulation][depth]")
+{
+    auto s = plain();
+    s.lfos[0] = { LfoShape::square, 0.01 };
+    s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (93, 1.0f);
+    CHECK_THAT (peak (render (voices, s, 4800), 2400, 4800), WithinAbs (0.9, 0.005));
+    s.lfos[0].depth = 0.0;
+    const auto out = render (voices, s, 4800);
+    CHECK_THAT (peak (out, 456, 504), WithinAbs (0.7, 0.02)); // halfway at 10 ms
+    CHECK_THAT (peak (out, 1000, 4800), WithinAbs (0.5, 0.005));
+}

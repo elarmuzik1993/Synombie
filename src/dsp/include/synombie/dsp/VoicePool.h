@@ -45,8 +45,8 @@ struct VoiceSettings
 
     Each voice has its own env2, env3, LFOs (from the start of their cycle at the note; a free one is shared and
     runs on, ENG-18, and one that plays once stays at its end, ENG-21) and velocity, which with the mod
-    wheel move its levels, positions, pitch (ENG-22), cutoff and resonance through the routes. The matrix is
-    worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
+    wheel move its levels, positions, pitch (ENG-22), cutoff, resonance and the LFOs' depths (ENG-23) through the
+   routes. The matrix is worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
     targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
 
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
@@ -131,7 +131,7 @@ private:
         float fade = 0.0f;     // 1, or falling to 0 once stolen
         Adsr amp, env2, env3;
         std::array<Lfo, numLfos> lfos;
-        std::array<double, numLfos> lfoDepths {};     // 0 to 1, rising through the fade-in
+        std::array<double, numLfos> lfoFades {};      // 0 to 1, rising through the fade-in
         std::array<LinearGlide, numLfos> lfoJumps {}; // what is left of the value before a jump
         std::array<WavetableOscillator, numOscillators> oscillators;
         VoiceFilter filter;
@@ -174,7 +174,7 @@ private:
             ModRoutes routes {};
             double wheel = 0.0, pitch = 0.0, fineTune = 0.0;
             std::array<Lfo, numLfos> freeLfos {};
-            std::array<double, numLfos> lfoPhases {}; // the knobs
+            std::array<double, numLfos> lfoPhases {}, lfoDepths {}; // the knobs
         };
         End from {}, to {};
         std::array<WavetableOscillator::Fade, numOscillators> shapes {};
@@ -206,6 +206,8 @@ private:
     {
         return start == LfoStart::once ? lfo.valueOnce (shape, offset, curve) : lfo.value (shape, offset, curve);
     }
+    /** An LFO's depth knob and what the other sources add to it, 0 to 1 (ENG-23). */
+    [[nodiscard]] static double lfoDepth (const Voice& v, const Chunk::End& at, std::size_t lfo) noexcept;
     /** Starts over what plays once in a note played again, and fades every jump of an LFO. */
     void startLfoJumps (Voice& v, const VoiceSettings& targets) const noexcept;
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
@@ -225,7 +227,7 @@ private:
     };
     std::array<ShapeFade, numOscillators> shapes {}; // R15, R25
     std::array<LinearGlide, numLfos> lfoOctaves {};  // log2 of the rates
-    std::array<LinearGlide, numLfos> lfoPhases {};
+    std::array<LinearGlide, numLfos> lfoPhases {}, lfoDepths {};
     std::array<Lfo, numLfos> freeLfos {};       // where the shared ones are now
     std::array<Lfo, numLfos> freeBefore {};     // and were at the end of the last chunk
     std::array<bool, numLfos> freePlaced {};    // placed further than largestDrift since then

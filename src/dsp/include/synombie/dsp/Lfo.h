@@ -90,6 +90,7 @@ struct LfoSettings
     LfoStart start = LfoStart::note;
     double phase = 0.0;       // added to where it is in its cycle, 0 to 1
     double fadeSeconds = 0.0; // from nothing to its full depth, from the note's start; 0 is at once
+    double depth = 1.0;       // how far it moves its targets, 0 to 1 (ENG-23)
 };
 
 /** Where an LFO is in its cycle, one note's own or the one every note shares, and the prototype's

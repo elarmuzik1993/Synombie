@@ -14,8 +14,9 @@ namespace
 {
 // dsp::ModTarget's order.
 constexpr std::array<std::string_view, dsp::numModTargets> voiceTargets {
-    "osc1.wt_pos",      "osc1.level", "osc2.wt_pos",    "osc2.level",      "filter.cutoff_hz",
-    "filter.resonance", "fx.drive",   "voice.pitch_st", "voice.tune_cents"
+    "osc1.wt_pos",      "osc1.level", "osc2.wt_pos",    "osc2.level",       "filter.cutoff_hz",
+    "filter.resonance", "fx.drive",   "voice.pitch_st", "voice.tune_cents", "lfo1.depth",
+    "lfo2.depth",       "lfo3.depth", "lfo4.depth"
 };
 } // namespace
 

@@ -32,18 +32,22 @@ enum class ModTarget
     resonance,
     drive,
     pitch,
-    fineTune
+    fineTune,
+    lfo1Depth, // the depths take every source but the LFOs (ENG-23)
+    lfo2Depth,
+    lfo3Depth,
+    lfo4Depth
 };
 
 inline constexpr std::size_t numModSources = 8;
-inline constexpr std::size_t numModTargets = 9;
+inline constexpr std::size_t numModTargets = 13;
 
 /** The mod matrix a voice plays: one
     amount for every source and target pair, 0 where there is no route. Its size is fixed, so its
     cost does not depend on what the AI wrote (R07), and every amount can glide on its own (R26).
 
     An amount is what a source at 1 adds to the target: octaves for the cutoff, semitones for
-    the pitch, cents for the fine tune, 0 to 1 units for the rest. */
+    the pitch, cents for the fine tune, 0 to 1 units for the rest. An LFO's amount to a depth is never read. */
 struct ModRoutes
 {
     std::array<std::array<double, numModTargets>, numModSources> amounts {};

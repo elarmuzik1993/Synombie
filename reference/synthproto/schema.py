@@ -113,6 +113,8 @@ def _lfo(n: int) -> list[Param]:
               desc="Restart with each note, run on with the song, or play one cycle per note and hold its end"),
         Param(f"{p}.phase", "float", 0.0, 0, 1, desc="Start point in the cycle"),
         Param(f"{p}.fade_ms", "float", 1, 1, 10000, "ms", "log", desc="Fade-in per note; 1 = none"),
+        Param(f"{p}.depth", "float", 1.0, 0, 1, desc="How far this LFO moves its targets; every source but an LFO can move it",
+              modulatable=True),
     ]
 
 

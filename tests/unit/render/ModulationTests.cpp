@@ -50,6 +50,8 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     p.addModulation ("lfo1", "fx.drive", 0.9);
     p.addModulation ("env3", "voice.pitch_st", 0.25);
     p.addModulation ("lfo2", "voice.tune_cents", 0.15);
+    p.addModulation ("modwheel", "lfo2.depth", 0.8);
+    p.addModulation ("env2", "lfo4.depth", -0.6);
 
     const auto routes = render::voiceRoutes (p.state());
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc1Position), WithinRel (0.2, 1e-12));
@@ -60,6 +62,8 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::drive), WithinRel (0.9, 1e-12));
     CHECK_THAT (routes.at (ModSource::env3, ModTarget::pitch), WithinRel (12.0, 1e-12));    // semitones
     CHECK_THAT (routes.at (ModSource::lfo2, ModTarget::fineTune), WithinRel (30.0, 1e-12)); // cents
+    CHECK_THAT (routes.at (ModSource::modWheel, ModTarget::lfo2Depth), WithinRel (0.8, 1e-12));
+    CHECK_THAT (routes.at (ModSource::env2, ModTarget::lfo4Depth), WithinRel (-0.6, 1e-12));
 
     // Octaves on the cutoff land where the prototype's norm_array() does.
     const auto octaves = routes.at (ModSource::env2, ModTarget::cutoff);
@@ -70,7 +74,7 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     for (const auto& source : routes.amounts)
         for (const auto amount : source)
             set += std::abs (amount) > 0.0 ? 1 : 0;
-    CHECK (set == 9);
+    CHECK (set == 11);
 }
 
 TEST_CASE ("the voices get the patch's drawn shapes, a triangle where there is none", "[render][lfo]")

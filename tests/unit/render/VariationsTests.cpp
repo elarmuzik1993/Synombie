@@ -148,6 +148,18 @@ TEST_CASE ("only what is heard moves", "[render][variations]")
                             { { "modwheel", "fx.drive", 0.3 }, { "lfo1", "filter.cutoff_hz", 0.3 } }));
     CHECK (pluck == std::set<std::string> { "osc1.level", "env1.attack_ms", "env1.decay_ms", "env1.release_ms" });
 
+    // An LFO without depth is not heard, nor is what moves it, unless something but the wheel lifts it.
+    const auto shallow = [] (const char* source)
+    {
+        return movedIn (patchWith ({ { "lfo1.depth", 0 }, { "env2.sustain", 0.5 } },
+                                   { { "lfo1", "voice.tune_cents", 0.2 }, { source, "lfo1.depth", 0.5 } }));
+    };
+    CHECK_FALSE (shallow ("modwheel").contains ("lfo1.rate_hz"));
+    CHECK_FALSE (shallow ("modwheel").contains ("lfo1->voice.tune_cents"));
+    CHECK (shallow ("env2").contains ("lfo1.rate_hz"));
+    CHECK (shallow ("env2").contains ("env2.sustain"));
+    CHECK (shallow ("env2").contains ("env2->lfo1.depth"));
+
     // Everything on: every knob with a nudge moves, and every route.
     // An LFO moves by its rate, or by its length once it is synced.
     auto all = movedIn (richPatch());
