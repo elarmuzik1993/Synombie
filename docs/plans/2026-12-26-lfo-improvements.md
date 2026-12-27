@@ -108,6 +108,6 @@ same as before, bit for bit. The user listens to steps 1 to 3.
 - LFO rate or depth as a mod target, and one LFO moving another: useful, but a bigger change to the
   matrix.
 - LFO to pitch (vibrato): pitch is no mod target today. It is the gap players will notice next, so it
-  is worth its own small plan.
+  has [its own plan](2026-12-27-vibrato.md).
 - Drag-and-drop routing and moving knobs belong to the redesign. For moving knobs the engine will
   have to publish the newest note's modulation, lock-free, about 30 times a second.
