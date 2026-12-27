@@ -123,6 +123,8 @@ result here as a dated line.
         chat names them, and Forget my taste in the Library menu starts afresh. Not yet tried with a real model
   - [x] The turn log (EVL-01): every chat turn is one JSON line in the library's `Logs` folder, written by
         `storage::TurnLog` on the I/O worker once the user has decided it; anything like a key is masked
+  - [ ] Keys in the system keychain (NFR-06, `docs/plans/2026-12-27-key-storage.md`): `engine::KeyRing` reads a
+        saved key from the Mac's keychain, tested with a made-up key; the key row in the panel, Windows and Linux are to come
   - [x] The chat's on/off switch (CHT-06): remembered in `storage::UserSettings` and shared by every instance;
         off cancels a running turn, puts the patch back and contacts no provider
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel

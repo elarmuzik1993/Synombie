@@ -13,7 +13,9 @@ struct Connection
     const providers::Preset* preset = nullptr;
     std::string baseUrl;
     std::string model;
-    std::string apiKey; // never logged, never stored (NFR-06)
+    std::string apiKey {};     // never logged, kept only in the system's store (NFR-06)
+    bool keyWasSaved = false;  // by the user, in that store; else it is the environment variable's
+    std::string keyProblem {}; // why a saved key could not be read, one plain sentence
 };
 
 } // namespace synombie::agent

@@ -84,7 +84,9 @@ TurnResult ChatSession::run (const Connection& connection, const std::string& pr
                              const std::string& background)
 {
     TurnResult result;
-    result.note = prompt.empty() ? "Type a prompt first." : whyNotReady (connection);
+    result.note = prompt.empty() ? "Type a prompt first."
+        : cancelled.load()       ? std::string() // before its key was read, perhaps: the loop ends it
+                                 : whyNotReady (connection);
     if (! result.note.empty())
         return result;
 

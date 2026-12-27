@@ -29,7 +29,7 @@ SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSetti
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
             storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
-            storage::IoWorker::shared(), std::move (taste))
+            storage::IoWorker::shared(), std::move (taste), KeyRing::shared())
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));

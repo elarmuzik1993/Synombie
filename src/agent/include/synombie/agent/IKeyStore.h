@@ -1,0 +1,38 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace synombie::agent
+{
+
+/** Where the user's API keys are kept, one per provider preset id (NFR-06): the system's own store, never a
+    plain file. `storage` implements it (storage::systemKeyStore()); tests use a fake.
+
+    Every call but has() may wait minutes for the user, whom the system can ask for leave, so none runs on the
+    message or audio thread. A problem is one plain sentence for the user, empty when it went well; it never
+    holds a key. */
+class IKeyStore
+{
+public:
+    virtual ~IKeyStore() = default;
+
+    struct Read
+    {
+        std::string key; // empty with no problem: none is saved
+        std::string problem;
+    };
+
+    /** Whether a key is saved. Never asks the user, and never reads it. */
+    virtual bool has (std::string_view presetId) = 0;
+
+    virtual Read read (std::string_view presetId) = 0;
+
+    /** Replaces the one before. */
+    virtual std::string save (std::string_view presetId, std::string_view key) = 0;
+
+    /** No problem when there was none. */
+    virtual std::string remove (std::string_view presetId) = 0;
+};
+
+} // namespace synombie::agent

@@ -36,8 +36,11 @@ per DAW. Two ways:
    the question comes and what to choose.
 2. **Let every program read it.** No question, but then any program the user runs can take the key, as on Windows.
 
-How often it really asks has to be tried in DAWs: Logic may run plugins in a process of Apple's, not its own. Step 1
-starts with that test, before anything is built on the answer.
+**Changing it from another DAW is refused** (tried with two programs, 2026-12-27): macOS lets only the program that saved
+a key replace or remove it. The panel says so, and names Keychain Access.
+
+How often it really asks has to be tried in DAWs: Logic may run plugins in a process of Apple's, not its own. That
+trial comes before step 2, which words the panel's sentence by it.
 
 ## Where it lives
 
@@ -45,7 +48,7 @@ starts with that test, before anything is built on the answer.
 |---|---|
 | `agent` | The contract `IKeyStore`: whether there is a key, read, save, remove, each with a reason when it fails |
 | `storage` | One class per system behind it, under the service name SYNOMBIE |
-| `engine` | Reads the key at the start of a turn, on the turn's thread; saves and removes on the I/O worker |
+| `engine` | `KeyRing`: reads, saves and removes on a thread of its own, so a question left open holds up neither a cancelled turn nor the disk. Closing the last instance does wait for the answer |
 | `ui` | The key row of the chat panel |
 | `tests/fakes` | `FakeKeyStore`: no test in `verify.sh` touches the real keychain |
 
@@ -60,7 +63,7 @@ Each is its own PR with its tests.
 
 | Step | What | Done when |
 |---|---|---|
-| 1 | The Mac's store, the contract and the engine reading from it | A hidden test (`[.keychain]`) saves, reads and removes a made-up key under a test name in the real keychain; the question is tried in two DAWs with the user; the fake store covers: saved wins, missing, refused, cancel while the question is open; a key never goes over plain `http` to another computer |
+| 1 | The Mac's store, the contract and the engine reading from it (built; the two DAWs are still to try) | A hidden test (`[.keychain]`) saves, reads and removes a made-up key under a test name in the real keychain; the question is tried in two DAWs with the user; the fake store covers: saved wins, missing, refused, cancel while the question is open; a key never goes over plain `http` to another computer |
 | 2 | The key row in the chat panel | Save, Replace and Remove work with the fake; no component, tooltip or screen reader text holds a saved key; the panel fits at 60 to 150% |
 | 3 | Windows and Linux | The hidden test passes on Windows; on Linux the plugin opens without libsecret and says what is missing; CI is green (it runs by hand: platform code) |
 

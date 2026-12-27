@@ -161,6 +161,50 @@ TEST_CASE ("a preset that needs a key makes no call without one", "[agent]")
     CHECK (http.requests().empty()); // NFR-08: nothing leaves the machine
 }
 
+TEST_CASE ("a key goes over https or to this computer, nowhere else (NFR-06)", "[agent]")
+{
+    const auto sent = [] (std::string url, std::string key = "made-up")
+    {
+        test::FakeHttpClient http ({ 200, okReply });
+        auto r = request (key.empty() ? "ollama" : "openrouter", key);
+        r.connection.baseUrl = std::move (url);
+        const auto reply = sendPrompt (http, r);
+        CHECK (reply.ok == ! http.requests().empty());
+        if (! reply.ok)
+            CHECK_THAT (reply.error, ContainsSubstring ("was not sent") && ContainsSubstring ("https"));
+        return reply.ok;
+    };
+
+    for (const auto* url : { "https://example.com/v1", "HTTPS://example.com", "http://localhost:8080/v1",
+                             "http://LOCALHOST", "http://127.0.0.1:1234", "http://[::1]:1234/v1" })
+    {
+        INFO (url);
+        CHECK (sent (url));
+    }
+    for (const auto* url :
+         { "http://example.com/v1", "http://localhost.example.com", "http://127.0.0.1.example.com",
+           "http://localhost@example.com", "http://localhost:80@example.com/", "http://example.com/localhost",
+           "http://example.com#@localhost", "http://[::1].example.com", "ftp://localhost", "example.com", "" })
+    {
+        INFO (url);
+        CHECK_FALSE (sent (url));
+    }
+    CHECK (sent ("http://192.168.1.5:11434/v1", "")); // Ollama on another computer: there is no key to lose
+}
+
+TEST_CASE ("a key that was not read is the turn's one sentence, and an error never quotes it", "[agent]")
+{
+    test::FakeHttpClient http ({ 401, R"({"error":{"message":"Bad key made-up, made-up!"}})" });
+    auto r = request ("openrouter", "made-up");
+    r.connection.keyWasSaved = true;
+    CHECK (sendPrompt (http, r).error == "OpenRouter refused the API key you saved. (Bad key ***, ***!)");
+
+    r.connection.apiKey.clear();
+    r.connection.keyProblem = "The keychain is locked.";
+    CHECK (sendPrompt (http, r).error == "The keychain is locked.");
+    CHECK (http.requests().size() == 1);
+}
+
 TEST_CASE ("each failure is one plain sentence (CHT-05)", "[agent]")
 {
     auto failWith = [] (agent::HttpResponse response, std::string_view preset = "openrouter")

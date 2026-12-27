@@ -19,6 +19,7 @@ matrix, and offline renders for the AI's ears._
 | Build worker | One per instance | `set_wavetable` sandbox and table rendering, preset wavetables (WT-03) | Hands its result to the message thread, which publishes it (R22) |
 | Analysis worker | One per instance | `render_and_analyze`, eval renders | Nothing. It has its own engine (R60) |
 | I/O worker | One per process | Library, with the 4 s preview and measurements of a saved sound (R60), turn log, session log | Nothing |
+| Key worker | One per process | API keys from the system's store, which may wait for the user (`engine::KeyRing`, NFR-06) | Nothing. The chat worker waits for it, and stops waiting when cancelled |
 
 "The audio thread" means everything `processBlock` reaches, including voice start and stop and
 the pick-up of structures. A function that may run there is `noexcept`; the ways in,

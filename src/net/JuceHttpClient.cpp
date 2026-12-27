@@ -16,6 +16,7 @@ agent::HttpResponse JuceHttpClient::post (const agent::HttpRequest& request)
             .withPOSTData (juce::String::fromUTF8 (request.body.data(), static_cast<int> (request.body.size())));
     juce::WebInputStream stream (url, true);
     stream.withExtraHeaders (headers).withConnectionTimeout (request.timeoutMs).withCustomRequestCommand ("POST");
+    stream.withNumRedirectsToFollow (0); // the headers, and the key in them, would go along to any host (NFR-06)
 
     {
         const std::scoped_lock lock (mutex);
