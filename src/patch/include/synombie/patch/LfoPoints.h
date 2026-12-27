@@ -27,6 +27,9 @@ struct CheckedLfoPoints
     clamped with a warning; anything else is refused with what to send. */
 CheckedLfoPoints checkLfoPoints (std::string_view lfo, const nlohmann::json& points);
 
+/** Levels held for equal parts of the cycle, as points: two for each. */
+std::vector<LfoPoint> heldSteps (std::span<const double> levels);
+
 /** The points as presets, diffs and tools show them: [[x, y, bend], ...]. */
 nlohmann::json toJson (std::span<const LfoPoint> points);
 

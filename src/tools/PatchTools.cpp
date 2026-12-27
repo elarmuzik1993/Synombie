@@ -4,6 +4,7 @@
 #include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/Schema.h"
 
+#include <algorithm>
 #include <set>
 #include <string>
 #include <utility>
@@ -139,13 +140,10 @@ ToolResult drawLfo (patch::Patch& patch, const json& args)
     if (const auto steps = args.find ("steps"); steps != args.end())
     {
         constexpr auto most = schema::maxLfoPoints / 2;
-        if (! steps->is_array() || steps->size() < 2 || steps->size() > most)
-            return { true, "steps must be a list of 2 to " + std::to_string (most) + " levels." };
-        points = json::array();
-        const auto count = static_cast<double> (steps->size());
-        for (std::size_t i = 0; i < steps->size(); ++i)
-            for (const auto end : { i, i + 1 })
-                points.push_back (json::array ({ static_cast<double> (end) / count, (*steps)[i] }));
+        if (! steps->is_array() || steps->size() < 2 || steps->size() > most
+            || ! std::all_of (steps->begin(), steps->end(), [] (const json& s) { return s.is_number(); }))
+            return { true, "steps must be a list of 2 to " + std::to_string (most) + " numbers, the levels." };
+        points = patch::toJson (patch::heldSteps (steps->get<std::vector<double>>()));
     }
 
     const auto name = lfo->get<std::string>();

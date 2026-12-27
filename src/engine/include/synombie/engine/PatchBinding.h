@@ -10,6 +10,8 @@
 #include <nlohmann/json.hpp>
 
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -60,6 +62,11 @@ public:
         tools and the editor, which never edits a patch itself. */
     patch::EditResult addModulation (std::string_view source, std::string_view target, const nlohmann::json& amount);
     patch::EditResult removeModulation (std::string_view source, std::string_view target);
+
+    /** Draws an LFO's shape, as Patch's own does, and with `shape` then sets lfo*.shape to that value, all in
+        one edit: for the editor's drawing panel, whose undo may lead back to another shape. */
+    patch::EditResult setLfoPoints (std::string_view lfo, std::span<const patch::LfoPoint> points,
+                                    std::optional<double> shape = {});
 
     /** Takes in every host parameter that moved since it was last seen. */
     void pullFromHost();

@@ -4,6 +4,7 @@
 #include "synombie/ui/ChatPanel.h"
 #include "synombie/ui/HistoryButton.h"
 #include "synombie/ui/KnobPage.h"
+#include "synombie/ui/LfoDrawingPanel.h"
 #include "synombie/ui/LibraryButton.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/ModulationPanel.h"
@@ -17,7 +18,8 @@ namespace synombie::ui
     beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
     chatSwitch) hides the chat, whose room the routes take; History (LIB-02, component id history),
     Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Connect opens the MCP panel
-    over the knobs; a click elsewhere closes it.
+    over the knobs; a click elsewhere closes it. An LFO's Edit shape opens the drawing panel over the knobs
+    above the LFOs, whose own stay in reach; it follows the LFO tabs and stays until it is closed.
 
     Everything lies on one component of a fixed size, which is scaled to the window: dragging the
     corner scales the whole editor, and the size is a user setting. Message thread. */
@@ -51,6 +53,7 @@ public:
     ChatPanel& getChatPanel() noexcept { return chatPanel; }
     ModulationPanel& getModulationPanel() noexcept { return modulation; }
     McpPanel& getMcpPanel() noexcept { return mcpPanel; }
+    LfoDrawingPanel& getLfoDrawingPanel() noexcept { return drawing; }
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -73,6 +76,7 @@ private:
     KnobPage knobs;
     ModulationPanel modulation;
     ChatPanel chatPanel;
+    LfoDrawingPanel drawing;
     McpPanel mcpPanel;
     juce::TooltipWindow tooltips { &content };
     double rememberedScale = 1.0;

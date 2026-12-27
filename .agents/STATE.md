@@ -15,8 +15,8 @@ _Updated 2026-12-27_
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
-2. The drawn LFO shape (`docs/plans/2026-12-27-drawn-lfo.md`): step 3, the drawing panel. Until
-   it is there only the AI can draw (`draw_lfo`); a `drawn` LFO nobody drew is a triangle.
+2. The drawn LFO shape (`docs/plans/2026-12-27-drawn-lfo.md`): step 4, two techniques for the
+   sound guide that use it. The user listens, and tries the drawing panel with a real mouse in a DAW.
 3. M1 Mac: the user tries the window, names in automation lanes and LFOs in a DAW, with a real model. Ask for "a
    dark reese bass, surprise me" a few times: does it layer movements, do the results differ? Rate and save some:
    does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?
@@ -40,6 +40,6 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
   from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there: split it.
 - macOS `asan` has no leak check: `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
-- A route edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
+- A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
 - `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20, ENG-21, SND-01 to 05, `PLAN.md`'s
   ticks, the TDD's agent loop, preset keys and taste sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.

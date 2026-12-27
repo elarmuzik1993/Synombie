@@ -57,7 +57,7 @@ Groups in the MVP: osc1, osc2, env1 to env3, lfo1 to lfo4, filter, fx, voice, ma
 
 **Random LFO shapes (ENG-19):** a level is a hash of a seed and the number of its cycle, so nothing is stored and any place can be worked out again. Each note since the last reset has a seed of its own; a free LFO has one fixed seed, and its cycle's number comes from the song position.
 
-**Drawn LFO shapes (ENG-20):** the patch keeps `[x, y, bend]` points for each LFO that was drawn, beside its routes, and presets keep them under `lfos`. They are checked in `patch::checkLfoPoints` and stay when the LFO is set to another shape. Halfway to the next point a line has done 0.5 + 0.45 × bend of the way.
+**Drawn LFO shapes (ENG-20):** the patch keeps `[x, y, bend]` points for each LFO that was drawn, beside its routes, and presets keep them under `lfos`. They are checked in `patch::checkLfoPoints` and stay when the LFO is set to another shape. Halfway to the next point a line has done 0.5 + 0.45 × bend of the way. By hand they are drawn in `ui::LfoDrawingPanel`, opened from the LFO's tab: it edits the patch's own list, sends a drag at most 15 times a second, and has an undo of its own that a change made elsewhere empties.
 
 **Playing once (ENG-21):** past the end of its first cycle an LFO set to `once` reads its shape at 1, the end, not at the next cycle's 0. Playing a sounding note again starts it over, with the 5 ms fade; an LFO on `note` keeps its place then, as its voice keeps its phases.
 
