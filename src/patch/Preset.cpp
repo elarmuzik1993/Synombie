@@ -1,6 +1,7 @@
 #include "synombie/patch/Preset.h"
 
 #include "synombie/patch/Coerce.h"
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/schema/Schema.h"
 
@@ -35,13 +36,15 @@ std::string toPresetJson (const PatchState& state)
     for (const auto& [osc, script] : state.wavetableScripts)
         wavetables[osc] = script;
 
-    const nlohmann::json preset = { { "format", std::string (presetFormat) },
-                                    { "version", presetVersion },
-                                    { "meta", state.meta },
-                                    { "values", values },
-                                    { "mods", mods },
-                                    { "wavetables", wavetables } };
-    return preset.dump (1); // nlohmann's objects keep keys sorted, as sort_keys=True does
+    nlohmann::json preset = { { "format", std::string (presetFormat) },
+                              { "version", presetVersion },
+                              { "meta", state.meta },
+                              { "values", values },
+                              { "mods", mods },
+                              { "wavetables", wavetables } };
+    for (const auto& [lfo, points] : state.lfoPoints)
+        preset["lfos"][lfo] = toJson (points); // left out when nothing is drawn
+    return preset.dump (1);                    // nlohmann's objects keep keys sorted, as sort_keys=True does
 }
 
 LoadedPreset fromPresetJson (std::string_view text)
@@ -110,6 +113,19 @@ LoadedPreset fromPresetJson (std::string_view text)
         if (! script.is_string())
             return refuse ("Preset wavetable scripts must be strings");
         result.state.wavetableScripts[osc] = script.get<std::string>();
+    }
+
+    const auto lfos = raw.value ("lfos", nlohmann::json::object());
+    if (! lfos.is_object())
+        return refuse ("Preset lfos must be an object");
+    for (const auto& [lfo, points] : lfos.items())
+    {
+        auto checked = checkLfoPoints (lfo, points);
+        if (! checked.ok())
+            return refuse (lfo + ": " + checked.error);
+        for (auto& w : checked.warnings)
+            result.warnings.push_back (lfo + ": " + w);
+        result.state.lfoPoints[lfo] = std::move (checked.points);
     }
 
     return result;

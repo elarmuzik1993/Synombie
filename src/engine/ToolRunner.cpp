@@ -333,6 +333,8 @@ tools::ToolResult ToolRunner::run (const std::string& name, const json& args)
         return editWith (tools::addModulation);
     if (name == "remove_modulation")
         return editWith (tools::removeModulation);
+    if (name == "draw_lfo")
+        return editWith (tools::drawLfo);
 
     if (name == "get_patch")
         return onMessageThread (

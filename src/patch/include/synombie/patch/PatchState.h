@@ -31,18 +31,34 @@ struct ModRoute
     }
 };
 
+/** One point of a drawn LFO shape (ENG-20): x from 0 to 1 over the cycle, y -1 to 1, and how the line
+    to the next point bends, -1 to 1 with 0 straight. */
+struct LfoPoint
+{
+    double x = 0.0;
+    double y = 0.0;
+    double bend = 0.0;
+
+    bool operator== (const LfoPoint& other) const // spelled out as ModRoute's is
+    {
+        constexpr std::equal_to<double> same;
+        return same (x, other.x) && same (y, other.y) && same (bend, other.bend);
+    }
+};
+
 /** Everything that makes a sound (TDD "Patch"): a value type, copied whole for undo and for
     hand-over. Message thread. */
 struct PatchState
 {
-    /** The schema's defaults, no routes, no scripts, meta {"name": "Init", "tags": []}. */
+    /** The schema's defaults, no routes, scripts or drawn shapes, meta {"name": "Init", "tags": []}. */
     PatchState();
 
     /** One value per parameter, in schema::parameters() order, in ParamSpec's representation:
         an int a whole number, a bool 0 or 1, an enum its option index. */
     std::vector<double> values;
     std::vector<ModRoute> mods;
-    std::map<std::string, std::string, std::less<>> wavetableScripts; // "osc1" -> script
+    std::map<std::string, std::string, std::less<>> wavetableScripts;    // "osc1" -> script
+    std::map<std::string, std::vector<LfoPoint>, std::less<>> lfoPoints; // "lfo1" -> its drawn shape, checked
     nlohmann::json meta;
 
     /** The value of this parameter, NaN for an unknown id. */

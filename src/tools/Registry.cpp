@@ -115,6 +115,30 @@ json routeSchema (bool withAmount)
     return { { "type", "object" }, { "properties", std::move (properties) }, { "required", std::move (required) } };
 }
 
+json drawLfoSchema()
+{
+    auto lfos = json::array();
+    for (const auto source : schema::modSources())
+        if (source.substr (0, 3) == "lfo")
+            lfos.push_back (std::string (source));
+    const json numbers { { "type", "array" }, { "items", { { "type", "number" } } } };
+    auto steps = numbers;
+    steps["description"] = "For a rhythm: 2 to 16 levels, -1..1, each held for an equal part of the cycle";
+    const json points {
+        { "type", "array" },
+        { "items", numbers },
+        { "description",
+          "Or, for a curve: 2 to 32 [x, y, bend]. x runs from 0 to 1 over the cycle, y is -1..1; bend, -1..1, curves "
+          "the line to the next point (0 straight, above 0 fast then slow). Two points at one x make a jump" }
+    };
+    return { { "type", "object" },
+             { "properties",
+               { { "lfo", { { "type", "string" }, { "enum", std::move (lfos) } } },
+                 { "steps", std::move (steps) },
+                 { "points", points } } },
+             { "required", json::array ({ "lfo" }) } };
+}
+
 /** Every tool, once. Immutable after its first use. */
 const std::vector<Tool>& allTools()
 {
@@ -122,7 +146,9 @@ const std::vector<Tool>& allTools()
     {
         return {
             { "get_patch",
-              "Read the current patch: non-default parameter values, modulation routes and wavetable scripts.",
+              "Read the current patch: non-default parameter values, modulation routes, wavetable scripts and drawn "
+              "LFO "
+              "shapes.",
               json::parse (noArguments) },
             { "set_params",
               "Set one or more parameters atomically. Use exact ids from the schema. Out-of-range numbers "
@@ -132,6 +158,10 @@ const std::vector<Tool>& allTools()
               "Route a modulation source to a modulatable parameter (or update the amount of an existing route).",
               routeSchema (true) },
             { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
+            { "draw_lfo",
+              "Draw an LFO's shape, one cycle long, and switch the LFO to it (shape drawn): a rhythm or gesture of its "
+              "own. Set its speed with rate_hz or sync, and route it to be heard.",
+              drawLfoSchema() },
             { "get_sound_guide",
               "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "
               "what words like warm, fat or squelchy mean on the knobs, and creative techniques for one move beyond "

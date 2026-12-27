@@ -95,7 +95,8 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
 
 TEST_CASE ("cpu: the heaviest patch finishes every block inside its deadline (R35)", "[audio][performance][timing]")
 {
-    // 16-voice unison on both oscillators, every route the matrix holds, every effect, and eight new
+    // 16-voice unison on both oscillators, every route the matrix holds, every effect, LFOs drawn with
+    // as many points as fit, and eight new
     // notes that steal every voice, so the eight stolen ones fade out beside them (R33).
     SynthProcessor p;
     const std::vector<synombie::patch::ParamEdit> heaviest {
@@ -112,6 +113,12 @@ TEST_CASE ("cpu: the heaviest patch finishes every block inside its deadline (R3
             if (target.modulatable && routes < synombie::schema::maxModRoutes)
                 routes += binding.addModulation (source, target.id, 0.05).ok() ? 1 : 0;
     REQUIRE (routes == synombie::schema::maxModRoutes);
+    auto zigzag = nlohmann::json::array();
+    for (std::size_t i = 0; i < synombie::schema::maxLfoPoints; ++i)
+        zigzag.push_back (nlohmann::json::array (
+            { static_cast<double> (i) / (synombie::schema::maxLfoPoints - 1), i % 2 == 0 ? -1.0 : 1.0, 0.5 }));
+    for (const auto* lfo : { "lfo1", "lfo2", "lfo3", "lfo4" })
+        REQUIRE (binding.edit ([&] (synombie::patch::Patch& model) { return model.setLfoPoints (lfo, zigzag); }).ok());
 
     constexpr int block = 128, blocks = 1500; // 4 s
     RenderSettings settings;

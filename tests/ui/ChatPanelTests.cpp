@@ -481,9 +481,13 @@ TEST_CASE ("the card names what changed as the knobs do", "[ui][names]")
     using Kind = patch::Change::Kind;
     ui::DiffCard card;
     const std::vector<patch::Change> changes {
-        { Kind::param, "filter.type", "lp24", "bp12" },    { Kind::param, "osc2.enabled", false, true },
-        { Kind::param, "osc1.unison_voices", 1, 5 },       { Kind::mod, "lfo1->osc1.wt_pos", nullptr, 0.3 },
-        { Kind::mod, "modwheel->fx.drive", 0.5, nullptr }, { Kind::wavetable, "osc1", nullptr, "a script" },
+        { Kind::param, "filter.type", "lp24", "bp12" },
+        { Kind::param, "osc2.enabled", false, true },
+        { Kind::param, "osc1.unison_voices", 1, 5 },
+        { Kind::mod, "lfo1->osc1.wt_pos", nullptr, 0.3 },
+        { Kind::mod, "modwheel->fx.drive", 0.5, nullptr },
+        { Kind::wavetable, "osc1", nullptr, "a script" },
+        { Kind::lfo, "lfo2", nullptr, nlohmann::json::array ({ 1 }) },
     };
     card.show (changes);
     CHECK (child<juce::TextEditor> (card, "changes").getText()
@@ -492,5 +496,6 @@ TEST_CASE ("the card names what changed as the knobs do", "[ui][names]")
                                       "Osc 1 Unison: 1 \xe2\x86\x92 5\n"
                                       "LFO 1 \xe2\x86\x92 Osc 1 Position: none \xe2\x86\x92 0.30\n"
                                       "Mod wheel \xe2\x86\x92 Drive: 0.50 \xe2\x86\x92 none\n"
-                                      "Osc 1 wavetable script set"));
+                                      "Osc 1 wavetable script set\n"
+                                      "LFO 2 shape drawn"));
 }

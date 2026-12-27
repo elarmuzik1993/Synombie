@@ -57,6 +57,8 @@ Groups in the MVP: osc1, osc2, env1 to env3, lfo1 to lfo4, filter, fx, voice, ma
 
 **Random LFO shapes (ENG-19):** a level is a hash of a seed and the number of its cycle, so nothing is stored and any place can be worked out again. Each note since the last reset has a seed of its own; a free LFO has one fixed seed, and its cycle's number comes from the song position.
 
+**Drawn LFO shapes (ENG-20):** the patch keeps `[x, y, bend]` points for each LFO that was drawn, beside its routes, and presets keep them under `lfos`. They are checked in `patch::checkLfoPoints` and stay when the LFO is set to another shape. Halfway to the next point a line has done 0.5 + 0.45 × bend of the way.
+
 **Names.** People see names, never ids: "Osc 1 Position" for `osc1.wt_pos`, "Low-pass 24 dB" for `lp24` (`schema/DisplayNames.h`). The knob page, mod routes, diff card and host parameter names use them. The LLM, MCP, presets, logs and saved state keep the ids, and typed text may be either.
 
 **LLM schema.** A compact text form of the table, one line per parameter, or one for groups that are alike (`osc1/osc2.level`, `lfo1/lfo2/lfo3/lfo4.sync`), about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
@@ -80,7 +82,7 @@ On load, unknown keys are skipped and listed in a warning; a missing version is 
 
 The patch model lives on the message thread and is the only writer of patch state. Tools, the UI and preset loading all call it.
 
-**State:** parameter values, a list of mod routes (source, target, amount; at most one route per source and target pair), wavetable expressions per oscillator, and meta (name, tags).
+**State:** parameter values, a list of mod routes (source, target, amount; at most one route per source and target pair), wavetable expressions per oscillator, drawn LFO shapes, and meta (name, tags).
 
 **Edits.** apply\_batch(changes) validates every change first, then applies all or none (PAT-02). Validation rules (PAT-01):
 
@@ -91,9 +93,9 @@ The patch model lives on the message thread and is the only writer of patch stat
 
 **Transactions.** begin(label) opens a transaction; every apply inside it records the old value of each field it touches. commit() makes the transaction one undo step (PAT-03); reject() restores the recorded old values (PAT-05). A manual knob move during an open AI transaction is its own undo step and removes that field from the transaction's restore set, so Reject never overwrites it (PAT-06).
 
-**Diff.** diff(transaction) lists each change as id, old → new with unit, plus added and removed mod routes and changed wavetables (PAT-04). The UI shows it as the diff card; the agent sends a short version back to the model at the end of the turn.
+**Diff.** diff(transaction) lists each change as id, old → new with unit, plus added and removed mod routes, drawn LFO shapes and changed wavetables (PAT-04). The UI shows it as the diff card; the agent sends a short version back to the model at the end of the turn.
 
-**Undo.** A linear stack of 100 steps. Loading a preset or a History entry is also one undo step. Undo keeps the knobs the user has moved since, as Reject does (PAT-06). The chat panel offers Undo while the newest step is an accepted turn of this chat; an agent's edit, or a route edited by hand since, hides it, so it never takes back more than the turn.
+**Undo.** A linear stack of 100 steps. Loading a preset or a History entry is also one undo step. Undo keeps the knobs the user has moved since, as Reject does (PAT-06). The chat panel offers Undo while the newest step is an accepted turn of this chat; an agent's edit, or a route or drawn shape edited by hand since, hides it, so it never takes back more than the turn.
 
 ## Tool layer
 
@@ -101,10 +103,11 @@ One registry, two front doors: the built-in chat and MCP. The table below is the
 
 | Tool | Arguments | Returns | Changes the patch |
 | --- | --- | --- | --- |
-| get\_patch | none | Name, non-default values, mod routes, wavetable expressions | No |
+| get\_patch | none | Name, non-default values, mod routes, wavetable expressions, drawn LFO shapes | No |
 | set\_params | changes: list of {id, value} | Applied values, clamps, errors with suggestions | Yes, as one batch |
 | add\_modulation | source, target, amount (−1 to 1) | The route as stored | Yes |
 | remove\_modulation | source, target | Confirmation or error | Yes |
+| draw\_lfo | lfo, and steps (2 to 16 levels, each held for an equal part of the cycle) or points (2 to 32 of [x, y, bend]) | The points as stored, clamps, or what is wrong with the list; the LFO now plays the drawing | Yes |
 | set\_wavetable | osc (osc1 or osc2), expression | Render status, peak, or the sandbox error | Yes |
 | render\_and\_analyze | note (MIDI 12 to 108, default 48), velocity (default 0.8), hold\_s (0.1 to 4, default 1.0) | Measurements and one-line summary | No |
 | make\_variations | count (2 to 8, default 4), strength (above 0, up to 1, default 0.5), seed (default random), and render\_and\_analyze's note, velocity and hold\_s | The seed, the original's measurements, and per variation what changed and its measurements | No |

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
 #include <string_view>
 
 namespace synombie::render
@@ -44,6 +45,24 @@ dsp::ModRoutes voiceRoutes (const patch::PatchState& state)
         const auto travel =
             spec.scale == schema::Scale::log ? std::log2 (spec.maximum / spec.minimum) : spec.maximum - spec.minimum;
         out.amounts[route.source][static_cast<std::size_t> (target - voiceTargets.begin())] += route.amount * travel;
+    }
+    return out;
+}
+
+dsp::VoiceModulation voiceModulation (const patch::PatchState& state)
+{
+    static_assert (dsp::LfoCurve::maxPoints == schema::maxLfoPoints);
+    dsp::VoiceModulation out;
+    out.routes = voiceRoutes (state);
+    for (std::size_t i = 0; i < out.curves.size(); ++i)
+    {
+        const auto drawn = state.lfoPoints.find ("lfo" + std::to_string (i + 1));
+        if (drawn == state.lfoPoints.end())
+            continue;
+        auto& curve = out.curves[i];
+        curve.count = std::min (drawn->second.size(), curve.points.size());
+        for (std::size_t p = 0; p < curve.count; ++p)
+            curve.points[p] = { drawn->second[p].x, drawn->second[p].y, drawn->second[p].bend };
     }
     return out;
 }

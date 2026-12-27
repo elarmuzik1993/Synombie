@@ -33,6 +33,7 @@ struct VoiceSettings
     Adsr::Params env3 { 5.0, 400.0, 0.0, 300.0 };
     std::array<LfoSettings, numLfos> lfos {};
     ModRoutes routes {};
+    LfoCurves curves {};             // the drawn shapes
     double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
 };
 
@@ -49,7 +50,7 @@ struct VoiceSettings
     Real-time safe (AUDIO-THREAD.md): a fixed pool of 2 * maxVoices slots, so a steal fades the
     stolen voice out over 5 ms on its own slot while the new note starts on a spare one (R33).
     Continuous settings glide to their targets over 20 ms, per sample, whatever the block size
-    (R13), and a new table or unison count fades in over 5 ms (R15, R25); one that arrives during a
+    (R13), and a new table, unison count or drawn LFO shape fades in over 5 ms (R15, R25); one that arrives during a
     fade waits for its end. A voice whose output turns non-finite is silenced (R36). Unison start phases come from
     a generator seeded in prepare() and reset() (R37). */
 class VoicePool
@@ -175,7 +176,7 @@ private:
         std::array<WavetableOscillator::Fade, numOscillators> shapes {};
         FilterControl::Plan filter {};
         std::array<double, numLfos> lfoCycles {};
-        std::array<bool, numLfos> lfoJumped {}; // a free one was placed elsewhere, or `free` was switched
+        std::array<bool, numLfos> lfoJumped {}; // placed elsewhere, `free` switched, or drawn anew
         Adsr::Coefficients amp {}, env2 {}, env3 {};
         bool routed = false; // some amount is not 0
         int numSamples = 0;
@@ -217,6 +218,8 @@ private:
     std::array<Lfo, numLfos> freeBefore {};  // and were at the end of the last chunk
     std::array<bool, numLfos> freePlaced {}; // placed further than largestDrift since then
     std::array<bool, numLfos> wasFree {};    // the last chunk's settings
+    LfoCurves curves {};                     // the drawn shapes the last chunk played
+    std::array<bool, numLfos> redrawn {};    // and which of them the next one changes
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};
     double wheelTarget = 0.0;

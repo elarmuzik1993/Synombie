@@ -147,6 +147,9 @@ TEST_CASE ("plugin state is the patch as preset JSON", "[engine][state]") // HST
     setParams (source, { { "master.volume_db", -18 }, { "filter.cutoff_hz", 900 } });
     source.getPatchBinding().edit ([] (patch::Patch& model)
                                    { return model.addModulation ("lfo1", "filter.cutoff_hz", 0.3); });
+    source.getPatchBinding().edit (
+        [] (patch::Patch& model)
+        { return model.setLfoPoints ("lfo1", nlohmann::json::parse ("[[0, 0.1, -0.3], [0.7, 1], [1, 0.3]]")); });
     moveKnob (source, "fx.drive", 0.25f); // not yet pulled: saving takes it in
 
     const auto saved = stateOf (source);
@@ -160,6 +163,8 @@ TEST_CASE ("plugin state is the patch as preset JSON", "[engine][state]") // HST
     CHECK_THAT (hostValue (restored, "master.volume_db"), WithinAbs (-18.0, 1e-4));
     CHECK_THAT (hostValue (restored, "filter.cutoff_hz"), WithinAbs (900.0, 0.01));
     CHECK (restored.getPatchBinding().patch().state().mods == source.getPatchBinding().patch().state().mods);
+    REQUIRE (restored.getPatchBinding().patch().state().lfoPoints.size() == 1);
+    CHECK (restored.getPatchBinding().patch().state().lfoPoints == source.getPatchBinding().patch().state().lfoPoints);
     CHECK_FALSE (restored.getPatchBinding().edit ([] (patch::Patch& model) { return model.undo(); }).has_value());
 
     SECTION ("a refused preset changes nothing")

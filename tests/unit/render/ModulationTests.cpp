@@ -68,6 +68,19 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     CHECK (set == 7);
 }
 
+TEST_CASE ("the voices get the patch's drawn shapes, a triangle where there is none", "[render][lfo]")
+{
+    patch::Patch p;
+    p.addModulation ("lfo3", "fx.drive", 0.5);
+    REQUIRE (p.setLfoPoints ("lfo3", nlohmann::json::parse ("[[0, 1, 0.25], [0.5, -1], [1, 0.5]]")).ok());
+    const auto modulation = render::voiceModulation (p.state());
+    CHECK (modulation.routes.amounts == render::voiceRoutes (p.state()).amounts);
+    CHECK (modulation.curves[0] == dsp::undrawn);
+    dsp::LfoCurve drawn;
+    drawn.points = { { { 0.0, 1.0, 0.25 }, { 0.5, -1.0, 0.0 }, { 1.0, 0.5, 0.0 } } };
+    CHECK (modulation.curves[2] == drawn);
+}
+
 TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
 {
     const auto sources = schema::modSources();

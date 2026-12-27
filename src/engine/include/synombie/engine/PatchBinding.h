@@ -18,13 +18,13 @@
 namespace synombie::engine
 {
 
-/** The mod routes on their way from the patch model to the audio thread (R20, R21). */
-using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
+/** The mod routes and drawn LFO shapes on their way from the patch model to the audio thread (R20, R21). */
+using ModulationHandOver = LockFreeHandOver<dsp::VoiceModulation>;
 
 /** One instance's patch model (TDD "Patch model") and its host parameters, kept in step. Message
     thread only, or holding its lock (HostCallLock); the audio thread still reads the parameters'
-    atomics and never sees this. What is not a parameter, the mod routes, goes out through the
-    hand-over, after the knobs of the same edit (R16); when it is full the newest routes wait for
+    atomics and never sees this. What is not a parameter, the mod routes and drawn LFO shapes, goes out through the
+    hand-over, after the knobs of the same edit (R16); when it is full the newest wait for
     the next timer tick (R27).
 
     The patch model is the only writer of patch state. Tool calls, presets and undo edit it
@@ -35,7 +35,8 @@ using RoutesHandOver = LockFreeHandOver<dsp::ModRoutes>;
 class PatchBinding final : private juce::Timer
 {
 public:
-    PatchBinding (juce::AudioProcessorValueTreeState& parameters, RoutesHandOver& routes, const SongTempo& tempo);
+    PatchBinding (juce::AudioProcessorValueTreeState& parameters, ModulationHandOver& modulation,
+                  const SongTempo& tempo);
     ~PatchBinding() override;
 
     const patch::Patch& patch() const noexcept { return model; }
@@ -51,7 +52,7 @@ public:
         pullFromHost();
         auto result = std::forward<Change> (change) (model);
         pushToHost (true);
-        publishRoutes();
+        publishModulation();
         return result;
     }
 
@@ -74,16 +75,18 @@ private:
     void timerCallback() override;
     void pushToHost (bool asGesture);
     void takeHostValues(); // pullFromHost(), also for the constructor, which some hosts run on another thread
-    void publishRoutes();
+    void publishModulation();
     double hostValue (std::size_t index) const;
 
     std::vector<juce::RangedAudioParameter*> parameters; // in schema order, owned by the processor
     std::vector<double> seenOnHost;                      // each parameter's value when last pulled or pushed
     std::vector<double> pushed;                          // the patch value the host was last given or followed
     patch::Patch model;
-    RoutesHandOver& handOver;
+    ModulationHandOver& handOver;
     const SongTempo& tempo;
-    std::vector<patch::ModRoute> published; // the routes the audio thread was last given
+    // What the audio thread was last given.
+    std::vector<patch::ModRoute> publishedRoutes;
+    decltype (patch::PatchState::lfoPoints) publishedShapes;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchBinding)
 };

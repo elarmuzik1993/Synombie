@@ -136,6 +136,51 @@ TEST_CASE ("a chat turn and its Reject change a sounding note without a click (R
     CHECK (difference (2 * second - 9600, 2 * second) < 1.0e-4f);
 }
 
+TEST_CASE ("drawing an LFO's shape while a note sounds does not click or allocate (ENG-20)",
+           "[audio][realtime][mid-note]")
+{
+    const std::vector<const char*> drawings { "[[0, -1], [0.5, 1], [1, -1]]", "[[0, 1, 0.8], [1, -1]]",
+                                              "[[0, -1], [0.25, -1], [0.25, 1], [0.5, 1], [0.5, 0], [1, 0]]",
+                                              "[[0, 0.2], [1, 0.2]]" };
+    const auto draw = [] (engine::SynthProcessor& p, const char* points)
+    {
+        REQUIRE (p.getPatchBinding()
+                     .edit ([&] (patch::Patch& model)
+                            { return model.setLfoPoints ("lfo1", nlohmann::json::parse (points)); })
+                     .ok());
+    };
+    const auto prepare = [&] (engine::SynthProcessor& p)
+    {
+        set (
+            p,
+            { { "filter.cutoff_hz", 900 }, { "env1.sustain", 1 }, { "lfo1.rate_hz", 7 }, { "master.volume_db", -12 } });
+        REQUIRE (p.getPatchBinding().addModulation ("lfo1", "osc1.level", 0.3).ok());
+        REQUIRE (p.getPatchBinding().addModulation ("lfo1", "filter.cutoff_hz", 0.1).ok());
+    };
+
+    float limit = 0.0f;
+    for (const auto* points : drawings)
+    {
+        engine::SynthProcessor p;
+        prepare (p);
+        draw (p, points);
+        limit = std::max (limit, largestStep (play (p, 2 * second).output, 0, 2 * second));
+    }
+
+    engine::SynthProcessor p;
+    prepare (p);
+    draw (p, drawings[0]);
+    const auto result = play (p, 2 * second,
+                              [&, block = 0] (int) mutable
+                              {
+                                  if (++block % 11 == 0) // every 29 ms, at every place in the cycle
+                                      draw (p, drawings[static_cast<std::size_t> (block / 11) % drawings.size()]);
+                              });
+    CHECK (result.allocationsInProcessBlock == 0);
+    CHECK (allFinite (result.output));
+    CHECK (largestStep (result.output, 0, 2 * second) <= limit * 1.1f);
+}
+
 TEST_CASE ("no stepped parameter clicks, whatever it changes to mid-note (R95)", "[audio][realtime][mid-note]")
 {
     // Every whole-number, on/off and choice row of the schema, so a new one is tested when it is added.

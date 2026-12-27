@@ -224,6 +224,7 @@ private:
         std::string loaded;              // a load's: the sound, as ChatSession::loaded() takes it
         std::vector<patch::ModRoute> mods;
         decltype (patch::PatchState::wavetableScripts) scripts;
+        decltype (patch::PatchState::lfoPoints) shapes;
     };
 
     /** Remembers the undo step made since `before`, if there is one, so that undo() can take it back. */

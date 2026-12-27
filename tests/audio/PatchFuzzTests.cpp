@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <random>
@@ -32,8 +33,8 @@ double unit (std::mt19937& random)
     return static_cast<double> (random()) / 4294967295.0;
 }
 
-/** Every knob somewhere in its range, a third of them at an end, and as many routes as the matrix
-    holds, half of them at full amount. Adds the routes it made to `seen`. */
+/** Every knob somewhere in its range, a third of them at an end, a drawn shape on one LFO, and as many routes as the
+   matrix holds, half of them at full amount. Adds the routes it made to `seen`. */
 void scramble (engine::SynthProcessor& p, std::mt19937& random, std::set<std::pair<std::string, std::string>>& seen)
 {
     for (const auto& spec : schema::parameters())
@@ -45,6 +46,16 @@ void scramble (engine::SynthProcessor& p, std::mt19937& random, std::set<std::pa
     }
 
     auto& binding = p.getPatchBinding();
+    std::vector<double> places { 0.0, 1.0 };
+    for (auto more = random() % (schema::maxLfoPoints - 1); more > 0; --more)
+        places.push_back (static_cast<double> (random() % 9) / 8.0); // some of them jumps
+    std::sort (places.begin(), places.end());
+    auto points = nlohmann::json::array();
+    for (const auto x : places)
+        points.push_back (nlohmann::json::array ({ x, 2.0 * unit (random) - 1.0, 2.0 * unit (random) - 1.0 }));
+    const auto lfo = "lfo" + std::to_string (1 + random() % 4);
+    REQUIRE (binding.edit ([&] (patch::Patch& model) { return model.setLfoPoints (lfo, points); }).ok());
+
     const auto old = binding.patch().state().mods;
     for (const auto& route : old)
         REQUIRE (binding.removeModulation (route.source, route.target).ok());

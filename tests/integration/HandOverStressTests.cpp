@@ -4,6 +4,7 @@
 #include "support/AllocationTracker.h"
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/Schema.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -15,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <string>
 #include <thread>
 
 using namespace synombie;
@@ -157,14 +159,24 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
             if (! binding.removeModulation (source, target).ok())
                 (void) binding.addModulation (source, target, static_cast<double> (random() % 201) / 100.0 - 1.0);
             ++swaps;
+
+            // And a drawn LFO shape, which travels with the routes (ENG-20).
+            auto points = nlohmann::json::array();
+            const auto last = 1 + random() % (schema::maxLfoPoints - 1);
+            for (std::size_t point = 0; point <= last; ++point)
+                points.push_back (nlohmann::json::array ({ static_cast<double> (point) / static_cast<double> (last),
+                                                           static_cast<double> (random() % 201) / 100.0 - 1.0,
+                                                           static_cast<double> (random() % 201) / 100.0 - 1.0 }));
+            const auto lfo = "lfo" + std::to_string (1 + random() % 4);
+            binding.edit ([&] (patch::Patch& model) { return model.setLfoPoints (lfo, points); });
         }
         std::this_thread::sleep_for (std::chrono::microseconds (random() % 2000));
     }
     REQUIRE (player.stopThread (5000));
 
-    std::printf (
-        "stress: %d knob moves and %d route changes in 10 s; slowest block %.0f%% of its deadline, %d missed\n", knobs,
-        swaps, 100.0 * player.slowest, player.missed);
+    std::printf ("stress: %d knob moves and %d route and shape changes in 10 s; slowest block %.0f%% of its deadline, "
+                 "%d missed\n",
+                 knobs, swaps, 100.0 * player.slowest, player.missed);
     CHECK (knobs > 1000);
     CHECK (swaps > 1000);
     CHECK (player.heapCalls == 0);
@@ -196,11 +208,22 @@ TEST_CASE ("stress: knobs and routes change for 10 s while the engine plays (R92
         fresh.getParameters()[i]->setValueNotifyingHost (p.getParameters()[i]->getValue());
     const auto routes = binding.patch().state().mods;
     REQUIRE_FALSE (routes.empty());
+    const auto shapes = binding.patch().state().lfoPoints;
+    REQUIRE (shapes.size() == 4);
     fresh.getPatchBinding().edit (
         [&] (patch::Patch& model)
         {
             for (const auto& route : routes)
                 REQUIRE (model.addModulation (route.source, route.target, route.amount).ok());
+            for (const auto& [lfo, points] : shapes)
+            {
+                const auto id = lfo + ".shape";
+                const auto index = *patch::indexOf (id);
+                const auto shape = patch::toJsonValue (parameters[index], model.state().values[index]);
+                REQUIRE (model.setLfoPoints (lfo, patch::toJson (points)).ok());
+                const std::vector<patch::ParamEdit> asItWas { { id, shape } }; // drawing switches to `drawn`
+                REQUIRE (model.setParams (asItWas).ok());
+            }
             return 0;
         });
 

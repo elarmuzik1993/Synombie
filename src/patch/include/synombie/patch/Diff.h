@@ -18,6 +18,7 @@ struct Change
     {
         param,    // id is the parameter id; from and to as toJsonValue() shows them
         mod,      // id is "source->target"; from and to are amounts, null where there is no route
+        lfo,      // a drawn shape: id is the LFO; from and to as toJson() shows the points, null where there are none
         wavetable // id is the oscillator; from and to are scripts, null where there is none
     };
 
@@ -30,7 +31,7 @@ struct Change
 };
 
 /** What changed from `before` to `after`: parameters in schema order, then routes by source and
-    target, then scripts by oscillator. Empty when the two are equal. */
+    target, then drawn shapes by LFO, then scripts by oscillator. Empty when the two are equal. */
 std::vector<Change> diff (const PatchState& before, const PatchState& after);
 
 /** The line the chat panel shows for a turn (PAT-04): "filter.cutoff_hz 8000 → 2100 Hz;

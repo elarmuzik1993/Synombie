@@ -559,6 +559,14 @@ TEST_CASE ("undo takes back the chat's own turn and nothing made since", "[engin
         REQUIRE (binding.removeModulation ("lfo1", "fx.drive").ok());
         CHECK (f.chat->canUndo());
     }
+    SECTION ("a shape drawn by hand is not lost")
+    {
+        binding.edit ([] (patch::Patch& model)
+                      { return model.setLfoPoints ("lfo1", nlohmann::json::parse ("[[0, 1], [1, 0]]")); });
+        CHECK_FALSE (f.chat->canUndo());
+        f.chat->undo();
+        CHECK (f.patch().state().lfoPoints.size() == 1);
+    }
     SECTION ("a loaded project has no turns to undo, whatever is edited in it")
     {
         REQUIRE (binding.loadPresetJson (patch::toPresetJson (patch::PatchState())).ok());

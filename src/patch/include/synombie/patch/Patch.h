@@ -92,6 +92,9 @@ public:
     /** Sets an oscillator's wavetable script and switches its wavetable to custom. */
     EditResult setWavetableScript (std::string_view osc, std::string script);
 
+    /** Draws an LFO's shape (ENG-20) and switches the LFO to it; the list is checkLfoPoints()'s. */
+    EditResult setLfoPoints (std::string_view lfo, const nlohmann::json& points);
+
     /** Puts a whole patch, a loaded preset, in place of this one: inside a transaction it is one
         undo step like any other edit (LIB-08). */
     void replace (PatchState state) { current = std::move (state); }

@@ -41,6 +41,7 @@ def _get_patch(s: Session, a: dict) -> dict:
         "non_default_values": {k: v for k, v in st.values.items() if d[k] != v},
         "modulation": [{"source": r.source, "target": r.target, "amount": r.amount} for r in st.mods],
         "wavetable_scripts": st.wt_scripts,
+        **({"lfo_points": st.lfo_points} if st.lfo_points else {}),
         "note": "Parameters not listed are at their defaults (see schema in system prompt).",
     }
 
@@ -57,6 +58,18 @@ def _add_mod(s: Session, a: dict) -> dict:
 
 def _remove_mod(s: Session, a: dict) -> dict:
     return s.patch.remove_modulation(a.get("source"), a.get("target"))
+
+
+def _draw_lfo(s: Session, a: dict) -> dict:
+    points, steps = a.get("points"), a.get("steps")
+    if (points is None) == (steps is None):
+        raise PatchError("Give either points or steps")
+    if steps is not None:
+        if not isinstance(steps, list) or not 2 <= len(steps) <= schema.MAX_LFO_POINTS // 2:
+            raise PatchError(f"steps must be a list of 2 to {schema.MAX_LFO_POINTS // 2} levels")
+        n = len(steps)
+        points = [[x / n, y] for i, y in enumerate(steps) for x in (i, i + 1)]
+    return s.patch.set_lfo_points(a.get("lfo"), points)
 
 
 def _set_wt(s: Session, a: dict) -> dict:
@@ -115,6 +128,16 @@ TOOLS: list[Tool] = [
              "source": {"type": "string", "enum": list(schema.MOD_SOURCES)},
              "target": {"type": "string", "enum": list(schema.MODULATABLE)}},
           "required": ["source", "target"]}, _remove_mod),
+    Tool("draw_lfo",
+         "Draw an LFO's shape, one cycle long, and switch the LFO to it (shape drawn). Give steps for a rhythm: 2 to "
+         "16 levels, each held for an equal part of the cycle. Or give points: 2 to 32 [x, y, bend], x from 0 to 1 "
+         "over the cycle, y -1..1, bend -1..1 curving the line to the next point (0 straight, above 0 fast then "
+         "slow); two points at one x make a jump. Set its speed with rate_hz or sync, and route it to be heard.",
+         {"type": "object", "properties": {
+             "lfo": {"type": "string", "enum": ["lfo1", "lfo2", "lfo3", "lfo4"]},
+             "steps": {"type": "array", "items": {"type": "number"}},
+             "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}},
+          "required": ["lfo"]}, _draw_lfo),
     Tool("set_wavetable",
          "Generate a custom wavetable from ONE expression in x (phase 0..1) and t (table position 0..1). "
          "Functions: sin cos tanh abs sign exp sqrt clip min max saw square tri noise fold; constants pi tau e. "

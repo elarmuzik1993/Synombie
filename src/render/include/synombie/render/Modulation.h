@@ -29,6 +29,10 @@ std::vector<Route> resolveRoutes (const patch::PatchState& state);
     the cutoff). */
 dsp::ModRoutes voiceRoutes (const patch::PatchState& state);
 
+/** The routes and the drawn LFO shapes (ENG-20), an undrawn one a triangle: what the voices are given
+    beside the knobs. */
+dsp::VoiceModulation voiceModulation (const patch::PatchState& state);
+
 /** A modulated value, as the prototype's norm_array(): the base value's knob position plus the
     summed route offsets, clamped to 0..1, back to a value. So an amount of 0.25 on a log
     cutoff moves it a quarter of the knob's travel. */
