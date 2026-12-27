@@ -107,5 +107,8 @@ TEST_CASE ("random patches with every route stay finite and allocate nothing (R9
                 broken += std::isfinite (result.output.getSample (channel, i)) ? 0 : 1;
         CHECK (broken == 0);
     }
-    CHECK (seen.size() == 35); // every source to every target came up
+    std::size_t targets = 0;
+    for (const auto& spec : schema::parameters())
+        targets += spec.modulatable ? 1 : 0;
+    CHECK (seen.size() == schema::modSources().size() * targets); // every source to every target came up
 }

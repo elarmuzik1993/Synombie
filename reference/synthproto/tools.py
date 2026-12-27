@@ -157,7 +157,7 @@ def system_prompt(session: Session) -> str:
         "You are the sound-design assistant inside a wavetable synth plugin. You change the sound ONLY by calling "
         "tools. Work in small steps: make the edits, then call render_and_analyze and check the measurements match "
         "what the user asked for; adjust if not. Finish with one or two sentences describing what you changed.\n\n"
-        "PARAMETERS (id [range/options] description):\n" + schema.compact_schema() +
+        "PARAMETERS (id [range/options] description; osc1/osc2.level is osc1.level and osc2.level):\n" + schema.compact_schema() +
         "\n\nREFERENCE PATCH (uses every module; copy its structure):\n" + REFERENCE_PATCH +
         "\n\nCURRENT PATCH:\n" + json.dumps(_get_patch(session, {}), separators=(",", ":"))
     )

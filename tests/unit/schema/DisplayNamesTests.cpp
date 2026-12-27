@@ -43,6 +43,9 @@ TEST_CASE ("names read as intended", "[schema][names]")
 {
     CHECK (fullName (*find ("osc1.wt_pos")) == "Osc 1 Position");
     CHECK (fullName (*find ("env1.attack_ms")) == "Amp env Attack");
+    CHECK (fullName (*find ("env2.attack_ms")) == "Mod env 1 Attack");
+    CHECK (fullName (*find ("env3.attack_ms")) == "Mod env 2 Attack");
+    CHECK (fullName (*find ("lfo4.phase")) == "LFO 4 Phase");
     CHECK (fullName (*find ("fx.delay_ms")) == "Delay time");
     CHECK (fullName (*find ("fx.reverb_decay_ms")) == "Reverb decay");
     CHECK (fullName (*find ("voice.bend_range_st")) == "Voice Bend range");

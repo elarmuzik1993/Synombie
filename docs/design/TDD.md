@@ -49,7 +49,7 @@ The schema is a single C++ table compiled into the plugin. Everything else is ge
 | nudge, rhythmic | 0.2, false | The furthest a variation moves it, in knob travel (0: never); rhythmic ones move by simple ratios (SND-03). Not in the LLM schema |
 | desc | Cutoff frequency | One short phrase; goes into the LLM schema |
 
-Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod sources: env2, lfo1, lfo2, velocity, modwheel.
+Groups in the MVP: osc1, osc2, env1 to env3, lfo1 to lfo4, filter, fx, voice, master. Mod sources: env2, env3, lfo1 to lfo4, velocity, modwheel; at most 32 routes (ENG-13).
 
 **Song tempo (ENG-17):** the audio thread reads the host's tempo and time signature once per block and keeps the last ones told, 120 BPM in 4/4 before any. A synced LFO's rate comes from them and `lfo*.sync` in the patch-to-sound mapping; bars follow the time signature, note lengths do not. Offline renders (the ears, variations, previews) take the song's tempo too.
 
@@ -59,7 +59,7 @@ Groups in the MVP: osc1, osc2, env1, env2, lfo1, lfo2, filter, fx, master. Mod s
 
 **Names.** People see names, never ids: "Osc 1 Position" for `osc1.wt_pos`, "Low-pass 24 dB" for `lp24` (`schema/DisplayNames.h`). The knob page, mod routes, diff card and host parameter names use them. The LLM, MCP, presets, logs and saved state keep the ids, and typed text may be either.
 
-**LLM schema.** A compact text form of the table, one line per parameter, about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
+**LLM schema.** A compact text form of the table, one line per parameter, or one for groups that are alike (`osc1/osc2.level`, `lfo1/lfo2/lfo3/lfo4.sync`), about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).
 
 **Preset file** (SCH-04, SCH-05). Sparse JSON with only non-default values:
 

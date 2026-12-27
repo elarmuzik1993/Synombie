@@ -128,6 +128,11 @@ TEST_CASE ("the LFOs share a box with a tab each, and so do the envelopes", "[ui
     CHECK (page.findControl ("env1.attack_ms")->isVisible());
     CHECK_FALSE (page.findControl ("env2.attack_ms")->isVisible());
     CHECK (page.findControl ("osc2.level")->isVisible()); // the oscillators keep a box each
+    for (const auto* id : { "lfo3.shape", "lfo4.shape" })
+    {
+        CHECK_FALSE (page.findControl (id)->isVisible());
+        CHECK (page.findControl (id)->getBounds() == first->getBounds());
+    }
 
     auto* tab = dynamic_cast<juce::TextButton*> (page.findChildWithID ("tab.lfo2"));
     REQUIRE (tab != nullptr);

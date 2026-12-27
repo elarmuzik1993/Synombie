@@ -24,6 +24,7 @@ void VoicePool::reset() noexcept
     {
         v.amp.reset();
         v.env2.reset();
+        v.env3.reset();
         v.filter.reset();
         v.note = -1;
         v.sustained = false;
@@ -105,6 +106,7 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
     {
         chosen->amp.reset();
         chosen->env2.reset();
+        chosen->env3.reset();
         chosen->filter.reset();
         for (std::size_t i = 0; i < numLfos; ++i)
             chosen->lfos[i].start (lfoSeed (nextAge + 1, i));
@@ -125,6 +127,7 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
     chosen->velocityGain = 0.3f + 0.7f * std::min (velocity, 1.0f);
     chosen->amp.noteOn();
     chosen->env2.noteOn();
+    chosen->env3.noteOn();
     chosen->age = nextAge++;
 }
 
@@ -135,10 +138,7 @@ void VoicePool::noteOff (int midiNote) noexcept
         {
             v.sustained = pedalDown;
             if (! pedalDown)
-            {
-                v.amp.noteOff();
-                v.env2.noteOff();
-            }
+                v.release();
         }
 }
 
@@ -148,8 +148,7 @@ void VoicePool::allNotesOff() noexcept
     for (auto& v : voices)
     {
         v.sustained = false;
-        v.amp.noteOff();
-        v.env2.noteOff();
+        v.release();
     }
 }
 
@@ -172,8 +171,7 @@ void VoicePool::setSustainPedal (bool down) noexcept
         if (v.sustained)
         {
             v.sustained = false;
-            v.amp.noteOff();
-            v.env2.noteOff();
+            v.release();
         }
 }
 
@@ -373,7 +371,8 @@ VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings&
         const auto& running = settings.free ? at.freeLfos[i] : v.lfos[i];
         return v.lfoDepths[i] * (running.value (settings.shape, at.lfoPhases[i]) + v.lfoJumps[i].value);
     };
-    const std::array<double, numModSources> sources { v.env2.value(), lfo (0), lfo (1), v.velocity, at.wheel };
+    const std::array<double, numModSources> sources { v.env2.value(), v.env3.value(), lfo (0),    lfo (1),
+                                                      lfo (2),        lfo (3),        v.velocity, at.wheel };
     ModOffsets offsets {};
     for (std::size_t s = 0; s < numModSources; ++s)
         for (std::size_t t = 0; t < numModTargets; ++t)
@@ -390,6 +389,7 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
     filterControl.aim (targets.filter);
     current.amp = Adsr::coefficients (targets.amp, sampleRate);
     current.env2 = Adsr::coefficients (targets.env2, sampleRate);
+    current.env3 = Adsr::coefficients (targets.env3, sampleRate);
 
     for (int start = 0; start < numSamples; start += maxChunk)
     {
@@ -460,6 +460,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
         startLfoJumps (v, targets);
     const auto from = v.fresh && current.routed ? offsetsOf (v, targets, current.from) : v.offsets;
     v.env2.advance (current.env2, numSamples);
+    v.env3.advance (current.env3, numSamples);
     for (std::size_t i = 0; i < v.lfos.size(); ++i)
     {
         v.lfos[i].advance (current.lfoCycles[i]);

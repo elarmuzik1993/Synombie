@@ -17,11 +17,13 @@ struct Named
 };
 
 constexpr std::array groups {
-    Named { "osc1", "Osc 1" }, Named { "osc2", "Osc 2" }, Named { "env1", "Amp env" }, Named { "env2", "Mod env" },
-    Named { "lfo1", "LFO 1" }, Named { "lfo2", "LFO 2" }, Named { "fx", "Effects" },
+    Named { "osc1", "Osc 1" },     Named { "osc2", "Osc 2" },     Named { "env1", "Amp env" },
+    Named { "env2", "Mod env 1" }, Named { "env3", "Mod env 2" }, Named { "lfo1", "LFO 1" },
+    Named { "lfo2", "LFO 2" },     Named { "lfo3", "LFO 3" },     Named { "lfo4", "LFO 4" },
+    Named { "fx", "Effects" },
 };
 
-// By the part of the id after the dot, so both oscillators and both LFOs share a line.
+// By the part of the id after the dot, so the oscillators share a line, and so do the LFOs.
 constexpr std::array names {
     Named { "enabled", "On" },           Named { "wt_pos", "Position" },      Named { "fine", "Fine tune" },
     Named { "unison_voices", "Unison" }, Named { "unison_detune", "Detune" }, Named { "stereo_spread", "Spread" },

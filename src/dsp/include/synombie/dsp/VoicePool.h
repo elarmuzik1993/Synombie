@@ -30,6 +30,7 @@ struct VoiceSettings
     FilterSettings filter {};
     Adsr::Params amp {}; // env1, fixed to amplitude (ENG-03)
     Adsr::Params env2 { 5.0, 400.0, 0.0, 300.0 };
+    Adsr::Params env3 { 5.0, 400.0, 0.0, 300.0 };
     std::array<LfoSettings, numLfos> lfos {};
     ModRoutes routes {};
     double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
@@ -39,7 +40,7 @@ struct VoiceSettings
     oscillators through the filter and the amp envelope, scaled by velocity as the prototype does
     (0.3 + 0.7 velocity).
 
-    Each voice has its own env2, LFOs (from the start of their cycle at the note; a free one is shared and
+    Each voice has its own env2, env3, LFOs (from the start of their cycle at the note; a free one is shared and
     runs on, ENG-18) and velocity, which with the mod
     wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
     worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
@@ -124,7 +125,7 @@ private:
         float velocityGain = 0.0f;
         double velocity = 0.0; // the mod source, 0 to 1
         float fade = 0.0f;     // 1, or falling to 0 once stolen
-        Adsr amp, env2;
+        Adsr amp, env2, env3;
         std::array<Lfo, numLfos> lfos;
         std::array<double, numLfos> lfoDepths {};     // 0 to 1, rising through the fade-in
         std::array<LinearGlide, numLfos> lfoJumps {}; // what is left of the value before a jump
@@ -139,6 +140,12 @@ private:
         bool ownFilter = false; // `gains` is where its own filter plan ended
 
         [[nodiscard]] bool isActive() const noexcept { return amp.isActive(); }
+        void release() noexcept
+        {
+            amp.noteOff();
+            env2.noteOff();
+            env3.noteOff();
+        }
     };
 
     enum GlideIndex
@@ -169,7 +176,7 @@ private:
         FilterControl::Plan filter {};
         std::array<double, numLfos> lfoCycles {};
         std::array<bool, numLfos> lfoJumped {}; // a free one was placed elsewhere, or `free` was switched
-        Adsr::Coefficients amp {}, env2 {};
+        Adsr::Coefficients amp {}, env2 {}, env3 {};
         bool routed = false; // some amount is not 0
         int numSamples = 0;
     };

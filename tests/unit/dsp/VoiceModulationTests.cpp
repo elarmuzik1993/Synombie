@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 using namespace synombie::dsp;
@@ -104,6 +105,51 @@ TEST_CASE ("env2 opens a target and closes it again", "[dsp][modulation]")
     CHECK_THAT (peak (out, 2376, 2424), WithinAbs (0.5, 0.02));    // half the attack
     CHECK_THAT (peak (out, 4776, 4824), WithinAbs (1.0, 0.02));    // its top
     CHECK_THAT (peak (out, 40000, 48000), WithinAbs (0.25, 0.01)); // the sustain
+}
+
+TEST_CASE ("each LFO and mod envelope moves each target on its own (ENG-13)", "[dsp][modulation]")
+{
+    using Setting = std::pair<ModSource, int>; // the LFO's index, or -1 for an envelope
+    const auto [source, lfo] =
+        GENERATE (Setting { ModSource::env2, -1 }, Setting { ModSource::env3, -1 }, Setting { ModSource::lfo1, 0 },
+                  Setting { ModSource::lfo2, 1 }, Setting { ModSource::lfo3, 2 }, Setting { ModSource::lfo4, 3 });
+    CAPTURE (static_cast<int> (source));
+
+    // Only this source is anything but still: the others' knobs must not matter.
+    auto s = plain (0.5);
+    s.env2 = s.env3 = { 0.5, 1.0, 0.0, 1.0 };
+    for (auto& other : s.lfos)
+        other = { LfoShape::sine, 0.01 };
+    const auto still = s;
+    if (lfo >= 0)
+        s.lfos[static_cast<std::size_t> (lfo)] = { LfoShape::square, 5.0 };
+    else
+        (source == ModSource::env2 ? s.env2 : s.env3) = { 0.5, 1.0, 1.0, 1.0 };
+
+    s.routes.at (source, ModTarget::osc1Level) = 0.4;
+    CHECK_THAT (peak (renderNote (s, 48000), 2400, 48000), WithinAbs (0.9, 0.02));
+
+    auto unmoved = still;
+    unmoved.routes.at (source, ModTarget::osc1Level) = 0.4;
+    CHECK_THAT (peak (renderNote (unmoved, 9600), 2400, 9600), WithinAbs (0.5, 0.05));
+
+    // The filter and both oscillators: the sound is not the one without the route.
+    for (const auto target : { ModTarget::osc2Level, ModTarget::cutoff, ModTarget::resonance })
+    {
+        CAPTURE (static_cast<int> (target));
+        auto bare = s;
+        bare.routes = {};
+        bare.filter = { true, FilterMode::lp24, 1500.0, 0.3 };
+        bare.oscillators[1] = bare.oscillators[0];
+        bare.oscillators[1].settings.semitones = -12;
+        auto routed = bare;
+        routed.routes.at (source, target) = target == ModTarget::cutoff ? -2.0 : 0.4;
+        const auto a = renderNote (bare, 9600), b = renderNote (routed, 9600);
+        double difference = 0.0;
+        for (std::size_t i = 0; i < a.size(); ++i)
+            difference = std::max (difference, static_cast<double> (std::abs (a[i] - b[i])));
+        CHECK (difference > 0.01);
+    }
 }
 
 TEST_CASE ("an LFO moves a target at its rate, within 1% (ENG-04)", "[dsp][modulation]")

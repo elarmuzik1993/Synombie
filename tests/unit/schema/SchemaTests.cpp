@@ -142,6 +142,15 @@ TEST_CASE ("defaults match the prototype", "[schema][prototype]")
     CHECK (rows == parameters().size());
 }
 
+TEST_CASE ("the LLM schema writes groups that are alike once", "[schema]")
+{
+    const auto text = compactSchema();
+    CHECK (text.find ("lfo1/lfo2/lfo3/lfo4.shape [sine|") != std::string::npos);
+    CHECK (text.find ("env2/env3.attack_ms [") != std::string::npos);
+    CHECK (text.find ("env1.attack_ms [") != std::string::npos); // the amp's says something else
+    CHECK (text.find ("\nlfo2.") == std::string::npos);
+}
+
 TEST_CASE ("the compact LLM schema matches the prototype's", "[schema][prototype]")
 {
     CHECK (compactSchema() + "\n" == readFixture ("compact_schema.txt"));

@@ -89,8 +89,8 @@ float peakOf (const render::StereoBuffer& audio)
 
 TEST_CASE ("every creative technique applies on its own and over every recipe, and is heard", "[mcp][engine][guide]")
 {
-    // SND-02: techniques are moves to combine, each naming only valid knobs and routes. They use
-    // lfo2, never lfo1, so a recipe's lfo1 movement survives the move.
+    // SND-02: techniques are moves to combine, each naming only valid knobs and routes. They leave
+    // lfo1 and env2 alone, so a recipe's own movement survives the move.
     const auto guide = json::parse (tools::soundGuide());
     std::set<std::string> names;
 
@@ -107,11 +107,11 @@ TEST_CASE ("every creative technique applies on its own and over every recipe, a
         CHECK_FALSE (technique["when"].get<std::string>().empty());
         CHECK (technique["knobs"].size() + technique["routes"].size() > 0);
         for (const auto& [id, value] : technique["knobs"].items())
-            CHECK (id.rfind ("lfo1.", 0) != 0);
+            CHECK ((id.rfind ("lfo1.", 0) != 0 && id.rfind ("env2.", 0) != 0));
         bool onlyModWheel = ! technique["routes"].empty();
         for (const auto& route : technique["routes"])
         {
-            CHECK (route[0] != "lfo1");
+            CHECK ((route[0] != "lfo1" && route[0] != "env2"));
             onlyModWheel = onlyModWheel && route[0] == "modwheel";
         }
 
@@ -194,6 +194,53 @@ TEST_CASE ("every technique the guide picks for a recipe is heard over it", "[mc
             CHECK (difference > 0.01f);
         }
     }
+}
+
+TEST_CASE ("two techniques from different sources stack over a recipe (ENG-13)", "[mcp][engine][guide]")
+{
+    // What the guide allows for a surprise: another source, another target. Each is still heard on top of the
+    // other, and the note does not clip.
+    const auto whole = json::parse (tools::soundGuide());
+    const auto conflict = [] (const json& a, const json& b)
+    {
+        for (const auto& [id, value] : a["knobs"].items())
+            if (b["knobs"].contains (id))
+                return true;
+        for (const auto& mine : a["routes"])
+            for (const auto& other : b["routes"])
+                if (mine[0] == other[0] || mine[1] == other[1])
+                    return true;
+        return false;
+    };
+    int stacked = 0;
+    for (const auto& recipe : whole["recipes"])
+    {
+        const auto techniques = json::parse (tools::getSoundGuide ({ { "sound", recipe["name"] } }).text)["techniques"];
+        for (size_t i = 0; i < techniques.size(); ++i)
+            for (size_t j = i + 1; j < techniques.size(); ++j)
+            {
+                const auto &first = techniques[i], &second = techniques[j];
+                if (first["routes"].empty() || second["routes"].empty() || conflict (first, second)
+                    || first["name"] == "Mod wheel lift" || second["name"] == "Mod wheel lift")
+                    continue;
+                INFO (recipe["name"] << ": " << first["name"] << " + " << second["name"]);
+                engine::SynthProcessor p;
+                engine::McpTools tools (p.getPatchBinding());
+                const int midiNote = recipe["check"]["note"];
+                applyThroughTools (tools, recipe);
+                applyThroughTools (tools, first);
+                const auto before = renderAt (p, midiNote);
+                applyThroughTools (tools, second);
+                const auto after = renderAt (p, midiNote);
+                CHECK (peakOf (after) < 1.0f);
+                float difference = 0.0f;
+                for (size_t s = 0; s < after.left.size(); ++s)
+                    difference = std::max (difference, std::abs (after.left[s] - before.left[s]));
+                CHECK (difference > 0.02f * peakOf (before)); // some turn the volume down
+                ++stacked;
+            }
+    }
+    CHECK (stacked >= 10); // most recipes have a pair, or the sources are not spread well
 }
 
 TEST_CASE ("every recipe in the sound guide applies cleanly and is heard", "[mcp][engine][guide]")

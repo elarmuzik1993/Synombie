@@ -55,7 +55,7 @@ Bars follow the host's time signature, 4/4 when it gives none.
 
 1. **The AI's instructions are nearly full.** They are 3,287 characters and are cut at 4,096. The four
    new rows add about 700 for two LFOs, which just fits; LFO 3 and 4 and envelope 3 do not. Step 4
-   therefore writes alike groups once (`lfo1..lfo4.sync`), which leaves more room than there is now.
+   therefore writes alike groups once (`lfo1/lfo2/lfo3/lfo4.sync`), which leaves more room than there is now.
 2. **Menus are hard to extend later.** Hosts store an automated menu as a place between first and
    last option, so a new option moves every automation of it. Presets store names and are safe. The
    lists above should be complete before the first public build. If the drawn shape comes after
@@ -74,6 +74,10 @@ the wobble, gate and pumping recipes move to it. New techniques: a slow random f
 movement that fades in, and the same LFO free on a pad and per note on a bass. Variations move `sync`
 to a neighbouring length, and leave `rate_hz` alone while it is not used.
 
+With more sources than one technique needs, the guide spreads its techniques over them: rhythms on `lfo2`,
+slow movement on `lfo3`, random on `lfo4`, swells on `env3`, and `lfo1` and `env2` for the recipe. So two can
+play at once, on different targets, when movement or a surprise is asked for.
+
 ## Steps
 
 Each is its own PR, with its tests, and can be played before the next one starts.
@@ -83,7 +87,7 @@ Each is its own PR, with its tests, and can be played before the next one starts
 | 1 (built) | Tempo sync (ENG-17), and the tabbed LFO and envelope panel | Every length is within 1% at 60, 120 and 174 BPM, any block size; a tempo change does not click |
 | 2 (built) | Start, phase and fade (ENG-18); the song position reaches `dsp` | Free voices agree, note ones do not; a free LFO is on the grid after a loop; the first value matches `phase`; the fade reaches full depth on time |
 | 3 (built) | Random shapes (ENG-19) | Two renders are identical; levels stay within -1 to 1 and spread evenly; no step in the smooth one |
-| 4 | LFO 3 and 4, envelope 3, 32 routes, shorter instructions | Each source moves each target; instructions under 4,096; CPU within budget on both machines |
+| 4 (built) | LFO 3 and 4, envelope 3, 32 routes, shorter instructions | Each source moves each target; instructions under 4,096; CPU within budget on both machines |
 | 5 | Drawn shape | Its own plan |
 
 Every step also passes the checks there are: no allocation on the audio thread, no click when a menu

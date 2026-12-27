@@ -54,7 +54,7 @@ private:
         std::size_t shape, rate, sync, start, phase, fade;
     };
 
-    std::array<EnvelopeIndices, 2> envelopes {};
+    std::array<EnvelopeIndices, 3> envelopes {};
     std::array<LfoIndices, dsp::numLfos> lfos {};
     [[nodiscard]] const SyncLength& syncOf (std::span<const double> values, std::size_t lfo) const noexcept;
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;

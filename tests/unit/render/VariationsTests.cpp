@@ -34,21 +34,30 @@ patch::PatchState patchWith (const std::vector<patch::ParamEdit>& edits,
 /** A sound that uses every block, so that everything may move. */
 patch::PatchState richPatch (const char* sync = "off")
 {
-    return patchWith (
-        { { "lfo1.sync", sync },
-          { "lfo2.sync", sync },
-          { "lfo1.fade_ms", 200 },
-          { "lfo2.fade_ms", 200 },
-          { "osc1.unison_voices", 5 },
-          { "osc2.enabled", true },
-          { "osc2.wavetable", "pwm" },
-          { "osc2.unison_voices", 3 },
-          { "env2.sustain", 0.3 },
-          { "lfo1.rate_hz", 4.67 },
-          { "fx.drive", 0.2 },
-          { "fx.delay_mix", 0.2 },
-          { "fx.reverb_mix", 0.2 } },
-        { { "lfo1", "filter.cutoff_hz", 0.2 }, { "env2", "osc1.wt_pos", -0.3 }, { "lfo2", "osc2.wt_pos", 0.3 } });
+    return patchWith ({ { "lfo1.sync", sync },
+                        { "lfo2.sync", sync },
+                        { "lfo3.sync", sync },
+                        { "lfo4.sync", sync },
+                        { "lfo1.fade_ms", 200 },
+                        { "lfo2.fade_ms", 200 },
+                        { "lfo3.fade_ms", 200 },
+                        { "lfo4.fade_ms", 200 },
+                        { "osc1.unison_voices", 5 },
+                        { "osc2.enabled", true },
+                        { "osc2.wavetable", "pwm" },
+                        { "osc2.unison_voices", 3 },
+                        { "env2.sustain", 0.3 },
+                        { "env3.sustain", 0.3 },
+                        { "lfo1.rate_hz", 4.67 },
+                        { "fx.drive", 0.2 },
+                        { "fx.delay_mix", 0.2 },
+                        { "fx.reverb_mix", 0.2 } },
+                      { { "lfo1", "filter.cutoff_hz", 0.2 },
+                        { "env2", "osc1.wt_pos", -0.3 },
+                        { "lfo2", "osc2.wt_pos", 0.3 },
+                        { "env3", "osc2.level", 0.2 },
+                        { "lfo3", "osc1.level", 0.2 },
+                        { "lfo4", "filter.resonance", 0.1 } });
 }
 
 /** Every id that moved in many variations of this patch. */

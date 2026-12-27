@@ -359,8 +359,8 @@ TEST_CASE ("the route tools add, update and remove modulation, as the prototype'
     }
     SECTION ("a bad route is refused with what would work, and nothing changes")
     {
-        CHECK_THAT (add (R"({"source":"lfo3","target":"filter.cutoff_hz","amount":0.1})").text,
-                    ContainsSubstring ("lfo2"));
+        CHECK_THAT (add (R"({"source":"lfo5","target":"filter.cutoff_hz","amount":0.1})").text,
+                    ContainsSubstring ("lfo4"));
         CHECK_THAT (add (R"({"source":"lfo1","target":"filter.type","amount":0.1})").text,
                     ContainsSubstring ("not modulatable"));
         CHECK (add (R"({"source":"lfo1","target":"osc1.level"})").isError); // no amount

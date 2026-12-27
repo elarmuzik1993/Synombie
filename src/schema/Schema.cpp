@@ -19,7 +19,8 @@ constexpr std::array<std::string_view, 2> lfoStarts { "note", "free" };
 constexpr std::array<std::string_view, 18> syncLengths { "off",  "8bar",  "4bar", "2bar", "1bar", "1/2",
                                                          "1/4",  "1/8",   "1/16", "1/32", "1/2d", "1/4d",
                                                          "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t" };
-constexpr std::array<std::string_view, 5> sources { "env2", "lfo1", "lfo2", "velocity", "modwheel" };
+constexpr std::array<std::string_view, 8> sources { "env2", "env3", "lfo1",     "lfo2",
+                                                    "lfo3", "lfo4", "velocity", "modwheel" };
 
 constexpr ParamSpec floating (std::string_view id, double def, double lo, double hi, std::string_view unit, Scale scale,
                               std::string_view desc, bool mod = false)
@@ -111,6 +112,11 @@ constexpr std::array table {
     varied (0.4, floating ("env2.sustain", 0.0, 0, 1, {}, lin, "Mod envelope (use as modulation source) sustain level")),
     varied (0.14, floating ("env2.release_ms", 300, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) release time")),
 
+    varied (0.14, floating ("env3.attack_ms", 5, 0.5, 10000, "ms", lg, "Mod envelope (use as modulation source) attack time")),
+    varied (0.14, floating ("env3.decay_ms", 400, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) decay time")),
+    varied (0.4, floating ("env3.sustain", 0.0, 0, 1, {}, lin, "Mod envelope (use as modulation source) sustain level")),
+    varied (0.14, floating ("env3.release_ms", 300, 1, 20000, "ms", lg, "Mod envelope (use as modulation source) release time")),
+
     choice   ("lfo1.shape", 0, lfoShapes, "LFO waveform"),
     rhythmic (0.17, floating ("lfo1.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
     rhythmic (0.17, choice ("lfo1.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
@@ -123,6 +129,18 @@ constexpr std::array table {
     choice   ("lfo2.start", 0, lfoStarts, "Restart with each note, or run on with the song"),
     floating ("lfo2.phase", 0.0, 0, 1, {}, lin, "Start point in the cycle"),
     offAtMinimum (varied (0.14, floating ("lfo2.fade_ms", 1, 1, 10000, "ms", lg, "Fade-in per note; 1 = none"))),
+    choice   ("lfo3.shape", 0, lfoShapes, "LFO waveform"),
+    rhythmic (0.17, floating ("lfo3.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
+    rhythmic (0.17, choice ("lfo3.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
+    choice   ("lfo3.start", 0, lfoStarts, "Restart with each note, or run on with the song"),
+    floating ("lfo3.phase", 0.0, 0, 1, {}, lin, "Start point in the cycle"),
+    offAtMinimum (varied (0.14, floating ("lfo3.fade_ms", 1, 1, 10000, "ms", lg, "Fade-in per note; 1 = none"))),
+    choice   ("lfo4.shape", 0, lfoShapes, "LFO waveform"),
+    rhythmic (0.17, floating ("lfo4.rate_hz", 1.0, 0.01, 40, "Hz", lg, "LFO rate")),
+    rhythmic (0.17, choice ("lfo4.sync", 0, syncLengths, "One cycle in the song's tempo (d dotted, t triplet); off = rate_hz")),
+    choice   ("lfo4.start", 0, lfoStarts, "Restart with each note, or run on with the song"),
+    floating ("lfo4.phase", 0.0, 0, 1, {}, lin, "Start point in the cycle"),
+    offAtMinimum (varied (0.14, floating ("lfo4.fade_ms", 1, 1, 10000, "ms", lg, "Fade-in per note; 1 = none"))),
 
     varied (0.3, floating ("fx.drive", 0.0, 0, 1, {}, lin, "Distortion amount: warm up to 0.3, plainly dirty from 0.5", true)),
     floating ("fx.drive_mix", 1.0, 0, 1, {}, lin, "Distortion dry/wet"),
@@ -173,12 +191,19 @@ std::span<const std::string_view> modSources() noexcept
 
 std::string compactSchema()
 {
-    std::string out;
+    struct Group
+    {
+        std::string names;              // "lfo1", or "lfo1/lfo2" for those that are alike
+        std::vector<std::string> lines; // without the name
+    };
+    std::vector<Group> groups;
+    std::string_view last;
 
     for (const auto& p : table)
     {
-        out += p.id;
-        out += " [";
+        if (p.group() != last)
+            groups.push_back ({ std::string (last = p.group()), {} });
+        std::string out = "." + std::string (p.name()) + " [";
 
         switch (p.kind)
         {
@@ -208,6 +233,17 @@ std::string compactSchema()
             out += " (mod)";
         (out += ' ') += p.description;
         out += '\n';
+        groups.back().lines.push_back (std::move (out));
+    }
+
+    std::string out;
+    for (std::size_t i = 0; i < groups.size(); ++i)
+    {
+        auto names = groups[i].names;
+        for (; i + 1 < groups.size() && groups[i + 1].lines == groups[i].lines; ++i)
+            names += "/" + groups[i + 1].names;
+        for (const auto& line : groups[i].lines)
+            (out += names) += line;
     }
 
     out += "Mod sources: ";

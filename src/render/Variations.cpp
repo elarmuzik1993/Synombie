@@ -92,7 +92,8 @@ bool isHeard (const PatchState& state, const ParamSpec& spec)
         return state.value ("env1.sustain") < 1.0;
     if (name == "rate_hz" && state.value (std::string (group) + ".sync") > 0.5)
         return false; // the song's tempo sets it
-    if (group == "env2" || group == "lfo1" || group == "lfo2")
+    const auto sources = schema::modSources();
+    if (std::find (sources.begin(), sources.end(), group) != sources.end())
         return std::any_of (state.mods.begin(), state.mods.end(),
                             [&] (const auto& route) { return route.source == group && isHeard (state, route); });
     if (name == "delay_ms" || name == "delay_feedback")

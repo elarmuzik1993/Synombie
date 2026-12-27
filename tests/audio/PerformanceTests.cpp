@@ -56,7 +56,8 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
         using Route = std::array<const char*, 2>;
         for (const auto& [source, target] :
              { Route { "env2", "filter.cutoff_hz" }, Route { "lfo1", "osc1.wt_pos" }, Route { "lfo2", "osc1.level" },
-               Route { "velocity", "filter.resonance" }, Route { "env2", "fx.drive" } })
+               Route { "velocity", "filter.resonance" }, Route { "env2", "fx.drive" }, Route { "env3", "osc1.level" },
+               Route { "lfo3", "filter.cutoff_hz" }, Route { "lfo4", "filter.resonance" } })
             REQUIRE (
                 p.getPatchBinding()
                     .edit ([&] (synombie::patch::Patch& model) { return model.addModulation (source, target, 0.2); })
@@ -85,7 +86,7 @@ TEST_CASE ("cpu: every voice sounding stays within the CPU budget", "[audio][per
 
     const auto cpu = best / seconds;
     std::printf ("cpu: %d voices, 7-voice unison%s, 128 frames at 48 kHz: %.3f%% of one core (budget %.0f%%)%s\n",
-                 VoicePool::maxVoices, modulated ? ", 5 mod routes, drive, delay, reverb" : "", 100.0 * cpu,
+                 VoicePool::maxVoices, modulated ? ", 8 mod routes, drive, delay, reverb" : "", 100.0 * cpu,
                  100.0 * cpuBudget, enforceBudget ? "" : ", not enforced in this build");
 
     if constexpr (enforceBudget)

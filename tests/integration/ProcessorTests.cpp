@@ -176,7 +176,7 @@ TEST_CASE ("host parameters are grouped by the id's group, in table order", "[en
     SynthProcessor p;
     const auto groups = p.getParameterTree().getSubgroups (false);
 
-    REQUIRE (groups.size() == 10);
+    REQUIRE (groups.size() == 13);
     CHECK (groups.getFirst()->getID() == "osc1");
     CHECK (groups.getLast()->getID() == "master");
     CHECK (p.getParameterTree().getParameters (true).getFirst()->getName (64) == "Osc 1 On");

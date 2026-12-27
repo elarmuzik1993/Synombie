@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <set>
+#include <sstream>
 #include <string>
 
 using namespace synombie;
@@ -70,7 +71,22 @@ TEST_CASE ("the instructions name every parameter, and with the tools fit a smal
     const auto text = tools::instructions();
     CHECK (text.size() <= 4096); // where Claude Code cuts
     for (const auto& spec : schema::parameters())
-        CHECK_THAT (text, ContainsSubstring (std::string (spec.id)));
+    {
+        // Groups that are alike share a line, "lfo1/lfo2.shape": the group and the name are both on it.
+        INFO (std::string (spec.id));
+        std::istringstream lines (text);
+        bool named = false;
+        for (std::string line; std::getline (lines, line);)
+        {
+            const auto id = line.substr (0, line.find (' '));
+            const auto dot = id.find ('.');
+            named = named
+                || (dot != std::string::npos && id.substr (dot + 1) == spec.name()
+                    && ("/" + id.substr (0, dot) + "/").find ("/" + std::string (spec.group()) + "/")
+                        != std::string::npos);
+        }
+        CHECK (named);
+    }
 
     auto size = text.size();
     for (const auto& tool : tools::toolsFor (tools::Client::chat))

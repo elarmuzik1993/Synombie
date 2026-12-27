@@ -1,21 +1,12 @@
-osc1.enabled [true|false] Oscillator on/off
-osc1.wavetable [basic_shapes|sine|saw|square|pwm|formant|custom] Wavetable. basic_shapes morphs sine>triangle>saw>square across position
-osc1.wt_pos [0..1] (mod) Wavetable position (frame)
-osc1.level [0..1] (mod) Output level
-osc1.semitones [-36..36 st] Coarse tune
-osc1.fine [-100..100 cents] Fine tune
-osc1.unison_voices [1..16] Unison voice count
-osc1.unison_detune [0..100 cents] Max detune of outer unison voices
-osc1.stereo_spread [0..1] Pan spread of unison voices
-osc2.enabled [true|false] Oscillator on/off
-osc2.wavetable [basic_shapes|sine|saw|square|pwm|formant|custom] Wavetable. basic_shapes morphs sine>triangle>saw>square across position
-osc2.wt_pos [0..1] (mod) Wavetable position (frame)
-osc2.level [0..1] (mod) Output level
-osc2.semitones [-36..36 st] Coarse tune
-osc2.fine [-100..100 cents] Fine tune
-osc2.unison_voices [1..16] Unison voice count
-osc2.unison_detune [0..100 cents] Max detune of outer unison voices
-osc2.stereo_spread [0..1] Pan spread of unison voices
+osc1/osc2.enabled [true|false] Oscillator on/off
+osc1/osc2.wavetable [basic_shapes|sine|saw|square|pwm|formant|custom] Wavetable. basic_shapes morphs sine>triangle>saw>square across position
+osc1/osc2.wt_pos [0..1] (mod) Wavetable position (frame)
+osc1/osc2.level [0..1] (mod) Output level
+osc1/osc2.semitones [-36..36 st] Coarse tune
+osc1/osc2.fine [-100..100 cents] Fine tune
+osc1/osc2.unison_voices [1..16] Unison voice count
+osc1/osc2.unison_detune [0..100 cents] Max detune of outer unison voices
+osc1/osc2.stereo_spread [0..1] Pan spread of unison voices
 filter.enabled [true|false] Filter on/off
 filter.type [lp12|lp24|hp12|bp12] Filter mode
 filter.cutoff_hz [20..20000 Hz log] (mod) Cutoff frequency
@@ -24,22 +15,16 @@ env1.attack_ms [0.5..10000 ms log] Amp envelope attack time
 env1.decay_ms [1..20000 ms log] Amp envelope decay time
 env1.sustain [0..1] Amp envelope sustain level
 env1.release_ms [1..20000 ms log] Amp envelope release time
-env2.attack_ms [0.5..10000 ms log] Mod envelope (use as modulation source) attack time
-env2.decay_ms [1..20000 ms log] Mod envelope (use as modulation source) decay time
-env2.sustain [0..1] Mod envelope (use as modulation source) sustain level
-env2.release_ms [1..20000 ms log] Mod envelope (use as modulation source) release time
-lfo1.shape [sine|triangle|saw|square|random_step|random_smooth] LFO waveform
-lfo1.rate_hz [0.01..40 Hz log] LFO rate
-lfo1.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4d|1/8d|1/16d|1/2t|1/4t|1/8t|1/16t] One cycle in the song's tempo (d dotted, t triplet); off = rate_hz
-lfo1.start [note|free] Restart with each note, or run on with the song
-lfo1.phase [0..1] Start point in the cycle
-lfo1.fade_ms [1..10000 ms log] Fade-in per note; 1 = none
-lfo2.shape [sine|triangle|saw|square|random_step|random_smooth] LFO waveform
-lfo2.rate_hz [0.01..40 Hz log] LFO rate
-lfo2.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4d|1/8d|1/16d|1/2t|1/4t|1/8t|1/16t] One cycle in the song's tempo (d dotted, t triplet); off = rate_hz
-lfo2.start [note|free] Restart with each note, or run on with the song
-lfo2.phase [0..1] Start point in the cycle
-lfo2.fade_ms [1..10000 ms log] Fade-in per note; 1 = none
+env2/env3.attack_ms [0.5..10000 ms log] Mod envelope (use as modulation source) attack time
+env2/env3.decay_ms [1..20000 ms log] Mod envelope (use as modulation source) decay time
+env2/env3.sustain [0..1] Mod envelope (use as modulation source) sustain level
+env2/env3.release_ms [1..20000 ms log] Mod envelope (use as modulation source) release time
+lfo1/lfo2/lfo3/lfo4.shape [sine|triangle|saw|square|random_step|random_smooth] LFO waveform
+lfo1/lfo2/lfo3/lfo4.rate_hz [0.01..40 Hz log] LFO rate
+lfo1/lfo2/lfo3/lfo4.sync [off|8bar|4bar|2bar|1bar|1/2|1/4|1/8|1/16|1/32|1/2d|1/4d|1/8d|1/16d|1/2t|1/4t|1/8t|1/16t] One cycle in the song's tempo (d dotted, t triplet); off = rate_hz
+lfo1/lfo2/lfo3/lfo4.start [note|free] Restart with each note, or run on with the song
+lfo1/lfo2/lfo3/lfo4.phase [0..1] Start point in the cycle
+lfo1/lfo2/lfo3/lfo4.fade_ms [1..10000 ms log] Fade-in per note; 1 = none
 fx.drive [0..1] (mod) Distortion amount: warm up to 0.3, plainly dirty from 0.5
 fx.drive_mix [0..1] Distortion dry/wet
 fx.delay_ms [1..2000 ms log] Delay time
@@ -51,4 +36,4 @@ fx.reverb_damping [0..1] Reverb highs die faster
 fx.reverb_mix [0..1] Reverb dry/wet (0 = off)
 voice.bend_range_st [0..24 st] Pitch bend range, up and down
 master.volume_db [-60..6 dB] Master volume
-Mod sources: env2, lfo1, lfo2, velocity, modwheel. Amount -1..1 in normalised target units.
+Mod sources: env2, env3, lfo1, lfo2, lfo3, lfo4, velocity, modwheel. Amount -1..1 in normalised target units.

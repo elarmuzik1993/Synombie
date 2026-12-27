@@ -211,9 +211,10 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         return v[f"{name}.rate_hz"] if length == "off" else sync_hz(length, bpm, beats_per_bar)
 
     src = {
-        "env2": adsr(n, n_gate, v["env2.attack_ms"], v["env2.decay_ms"], v["env2.sustain"], v["env2.release_ms"], sr),
-        "lfo1": lfo(v["lfo1.shape"], rate("lfo1"), n, sr, v["lfo1.phase"], v["lfo1.fade_ms"], seed=16),
-        "lfo2": lfo(v["lfo2.shape"], rate("lfo2"), n, sr, v["lfo2.phase"], v["lfo2.fade_ms"], seed=17),
+        **{e: adsr(n, n_gate, v[f"{e}.attack_ms"], v[f"{e}.decay_ms"], v[f"{e}.sustain"], v[f"{e}.release_ms"], sr)
+           for e in ("env2", "env3")},
+        **{f"lfo{i + 1}": lfo(v[f"lfo{i + 1}.shape"], rate(f"lfo{i + 1}"), n, sr, v[f"lfo{i + 1}.phase"],
+                              v[f"lfo{i + 1}.fade_ms"], seed=16 + i) for i in range(4)},
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

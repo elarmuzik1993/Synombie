@@ -69,6 +69,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | ENG-17 | LFOs in time with the song: `lfo*.sync` sets how long one cycle lasts, from 8 bars to 1/32 with dotted and triplet lengths; off uses `rate_hz` (asked for by the user, 2026-12-26) | Every length within 1% at 60, 120 and 174 BPM, at any block size; a tempo change adds no click; without a tempo from the host, 120 or the last one told |
 | ENG-18 | How an LFO starts: `lfo*.start` restarts it with each note or lets it run on with the song, the same for every note; `lfo*.phase` is its start point and `lfo*.fade_ms` its fade-in per note | Free voices agree and the others do not; a free synced LFO is on the song's grid after a loop or jump, without a click; the first value matches `phase`; the fade reaches full depth on time; at the defaults every render is unchanged |
 | ENG-19 | Random LFO shapes: `random_step` holds a new level each cycle, `random_smooth` glides from each to the next | Two renders are identical; levels stay within -1 to 1 and spread evenly; the smooth one has no step; each note has its own levels, and a free one the same levels at the same place of the song |
+| ENG-13 | More mod sources: `lfo3`, `lfo4` and `env3`, the same as the ones before them, and 32 routes in place of 16 | Each source moves each kind of target; patches that do not use them render bit for bit as before; the LLM instructions stay under 4,096 characters; CPU within NFR-03 |
 
 ### Parameter schema and presets (SCH)
 
@@ -210,7 +211,6 @@ These are recorded now so the MVP design leaves room for them, but they are only
 | LIB-07 | Export and share preset packs, including through MONOLITHUB | P2 |
 | ENG-09 | Larger engine; past about 150 parameters the LLM gets a group index and a describe\_params(group) tool | P2 |
 | ENG-12 | Noise generator per voice: on/off, level and colour, mixed before the filter; its level is a mod target | P2 |
-| ENG-13 | More mod sources: four LFOs in all (lfo3, lfo4) and a third envelope | P2 |
 | ENG-14 | A third wavetable oscillator like the first two, within the CPU budget (NFR-03) | P2 |
 | REL-01 | Signed and notarised macOS installer, signed Windows installer | P3 |
 | REL-02 | Licence activation, crash reporting and update check | P3 |

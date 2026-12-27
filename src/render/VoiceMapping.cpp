@@ -66,10 +66,12 @@ VoiceMapping::VoiceMapping()
     filterType = indexFor ("filter.type");
     cutoff = indexFor ("filter.cutoff_hz");
     resonance = indexFor ("filter.resonance");
-    envelopes[0] = { indexFor ("env1.attack_ms"), indexFor ("env1.decay_ms"), indexFor ("env1.sustain"),
-                     indexFor ("env1.release_ms") };
-    envelopes[1] = { indexFor ("env2.attack_ms"), indexFor ("env2.decay_ms"), indexFor ("env2.sustain"),
-                     indexFor ("env2.release_ms") };
+    for (std::size_t i = 0; i < envelopes.size(); ++i)
+    {
+        const auto prefix = "env" + std::to_string (i + 1) + ".";
+        auto id = [&] (std::string_view name) { return indexFor (prefix + std::string (name)); };
+        envelopes[i] = { id ("attack_ms"), id ("decay_ms"), id ("sustain"), id ("release_ms") };
+    }
     for (std::size_t i = 0; i < lfos.size(); ++i)
     {
         const auto prefix = "lfo" + std::to_string (i + 1) + ".";
@@ -149,6 +151,7 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
     { return { at (values, e.attack), at (values, e.decay), at (values, e.sustain), at (values, e.release) }; };
     s.amp = envelope (envelopes[0]);
     s.env2 = envelope (envelopes[1]);
+    s.env3 = envelope (envelopes[2]);
 
     // lfo*.shape's options in schema order.
     static constexpr std::array<dsp::LfoShape, 6> shapes { dsp::LfoShape::sine,       dsp::LfoShape::triangle,
