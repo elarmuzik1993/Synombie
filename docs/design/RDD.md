@@ -26,7 +26,7 @@ The MVP is a working plugin for one tester on his own machines; it is for judgin
 
 | Area | MVP (M0 to M4) | Product (P1 to P3, only after go) |
 | --- | --- | --- |
-| Synth engine | 2 wavetable oscillators with unison, 1 filter, 2 envelopes, 2 LFOs, mod matrix, drive, delay, reverb; about 45 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
+| Synth engine | 2 wavetable oscillators with unison, 1 filter, 3 envelopes, 4 LFOs, mod matrix, drive, delay, reverb; about 70 parameters | Vital-class engine: noise, more oscillators, filters, FX and mod sources |
 | Editor | Plain knob page generated from the schema | Vital-style editor with drag-and-drop modulation and live views |
 | Chat | Built-in chat, one answer per turn, diff card with Accept, Reject and Undo; one switch turns it off | Chat-first start screen, example chips, A/B/C variations, plain-language replies |
 | AI access | Bring your own key (OpenRouter, Claude, Gemini) or a local model (Ollama, LM Studio) | Sign-in to your own backend; keys and local models under Advanced |

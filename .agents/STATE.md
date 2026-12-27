@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-26_
+_Updated 2026-12-27_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
@@ -8,20 +8,21 @@ _Updated 2026-12-26_
   and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
-- Chat turns are logged (EVL-01); MCP edits are in no log or History, which is in memory only. Installed VST3: M1 Mac has all of this, tempo sync too; Windows PC older (unverified).
+- Chat turns are logged (EVL-01); MCP edits are in no log or History, which is in memory only. Installed
+  VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
-1. The user tries the usability pass (`docs/plans/2026-12-26-usability-pass.md`, all four steps built)
-   and the four LFOs in a DAW. Measure CPU on the Windows PC (item 6). Then a drawn LFO shape, with a plan of
-   its own (`docs/plans/2026-12-26-lfo-improvements.md`, step 5).
-2. M1 Mac: the user tries it in a DAW with a real model: rate and save a few basses and
-   pads, then ask for similar ones. Do the examples (`agent::tasteFor`) help, or make every sound alike?
-3. Read its turn log: surprises still varied with the shorter sound guide? Turn cost against NFR-05?
+1. Windows PC, before ENG-13 is merged: build `release`, run `synombie_engine_tests "[performance]"` with other
+   programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
+2. A drawn LFO shape: the user answers the three decisions at the end of its draft plan
+   (`docs/plans/2026-12-27-drawn-lfo.md`), then build its step 1.
+3. M1 Mac: the user tries the window, names in automation lanes and LFOs in a DAW, with a real model. Ask for "a
+   dark reese bass, surprise me" a few times: does it layer movements, do the results differ? Rate and save some:
+   does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?
 4. Ask the user, by ear: the other recipes and techniques. Good so far: the Reese, the pad with reverb, "a bit
    brighter", two surprises, experimental, pedal and bend (2026-12-26, patches made by hand from the guide).
 5. With keys set, run `synombie_engine_tests "[.live][hosted]"`; record replies over the hand-written fixtures.
-6. Windows PC: build, install, measure CPU with the reverb. Host matrix (HST-02) on both machines.
 
 ## Decisions
 - Codes Mbds and Synb change only before the first public build (hosts save them).
@@ -34,11 +35,11 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 - Run one `verify.sh` at a time (the CPU tests measure time); `git add` new files first.
 - JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up.
-- GCC refuses `==` on floats and Clang on macOS does not: in tests use `Catch::Approx`. Envelope times step per block.
+- Apple's Clang accepts `==` on floats (tests: `Catch::Approx`) and missing standard includes; GCC and MSVC do not.
 - Windows PC: builds, `verify.sh` and pushes run inside `vcvars64`; its `python3` is the Store stub: `python -m pytest`
   from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there: split it.
 - macOS `asan` has no leak check: `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
-- CPU (NFR-03, budget 10%): about 3% on the M1; 6 to 9% on the Windows PC before the reverb.
+- CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
 - `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, SND-01 to 05, `PLAN.md`'s
   ticks, the TDD's agent loop, preset keys and taste sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
