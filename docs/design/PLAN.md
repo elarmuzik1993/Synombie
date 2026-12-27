@@ -40,6 +40,7 @@ Gate: reference test passes on 10 presets, real-time suite and sanitizers are cl
 - [x] Random LFO shapes, held or gliding (ENG-19), the third step
 - [x] Four LFOs, a second mod envelope and 32 routes (ENG-13), the fourth step
 - [x] A drawn LFO shape (ENG-20), the fifth step, by its [own plan](../plans/2026-12-27-drawn-lfo.md): the sound, `draw_lfo`, playing once (ENG-21), the drawing panel and two techniques in the sound guide
+- [x] Pitch as a mod target (ENG-22), the first step of the [vibrato plan](../plans/2026-12-27-vibrato.md)
 - [x] Real-time handoff with allocation tripwire; sanitizers in CI (NFR-01, NFR-02)
 - [x] Sparse JSON presets, reading prototype files (SCH-04, SCH-05)
 - [x] Reference test against the Python prototype (ENG-08)

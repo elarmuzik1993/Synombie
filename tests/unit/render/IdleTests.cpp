@@ -92,9 +92,9 @@ TEST_CASE ("what wakes a knob: its switch, its voices, its mix, its route", "[re
         INFO (id);
         CHECK (idle (init, id));
     }
-    for (const auto* id :
-         { "osc1.level", "osc1.unison_voices", "osc2.enabled", "filter.enabled", "filter.cutoff_hz", "env1.attack_ms",
-           "fx.drive", "fx.delay_mix", "fx.reverb_mix", "voice.bend_range_st", "master.volume_db" })
+    for (const auto* id : { "osc1.level", "osc1.unison_voices", "osc2.enabled", "filter.enabled", "filter.cutoff_hz",
+                            "env1.attack_ms", "fx.drive", "fx.delay_mix", "fx.reverb_mix", "voice.bend_range_st",
+                            "voice.pitch_st", "voice.tune_cents", "master.volume_db" })
     {
         INFO (id);
         CHECK_FALSE (idle (init, id));

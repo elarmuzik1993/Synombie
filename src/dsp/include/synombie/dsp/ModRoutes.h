@@ -30,18 +30,20 @@ enum class ModTarget
     osc2Level,
     cutoff,
     resonance,
-    drive
+    drive,
+    pitch,
+    fineTune
 };
 
 inline constexpr std::size_t numModSources = 8;
-inline constexpr std::size_t numModTargets = 7;
+inline constexpr std::size_t numModTargets = 9;
 
 /** The mod matrix a voice plays: one
     amount for every source and target pair, 0 where there is no route. Its size is fixed, so its
     cost does not depend on what the AI wrote (R07), and every amount can glide on its own (R26).
 
-    An amount is what a source at 1 adds to the target: octaves for the cutoff, 0 to 1 units for
-    the rest. */
+    An amount is what a source at 1 adds to the target: octaves for the cutoff, semitones for
+    the pitch, cents for the fine tune, 0 to 1 units for the rest. */
 struct ModRoutes
 {
     std::array<std::array<double, numModTargets>, numModSources> amounts {};

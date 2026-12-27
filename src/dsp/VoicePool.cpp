@@ -219,6 +219,8 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
         for (std::size_t t = 0; t < numModTargets; ++t)
             send (amounts[s][t], targets.routes.amounts[s][t]);
     send (wheel, wheelTarget);
+    send (pitch, targets.pitchSemitones);
+    send (fineTune, targets.tuneCents);
 
     // Long bends take longer than a knob, so no sample steps further than maxBendStep.
     const auto semitones = bendTarget * std::max (targets.bendRangeSemitones, 0.0);
@@ -250,6 +252,8 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
         for (std::size_t t = 0; t < numModTargets; ++t)
             out.routes.amounts[s][t] = amounts[s][t].value;
     out.wheel = wheel.value;
+    out.pitch = pitch.value;
+    out.fineTune = fineTune.value;
     out.freeLfos = freeLfos;
     for (std::size_t i = 0; i < numLfos; ++i)
         out.lfoPhases[i] = lfoPhases[i].value;
@@ -297,6 +301,8 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
             g.advance (n);
     wheel.advance (n);
     bend.advance (n);
+    pitch.advance (n);
+    fineTune.advance (n);
     readGlides (current.to, targets);
     filterControl.plan (current.filter, n);
 
@@ -424,6 +430,14 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
     }
 }
 
+double VoicePool::pitchCents (const Chunk::End& at, const ModOffsets& offsets) noexcept
+{
+    const auto semitones = at.pitch + offsets[static_cast<std::size_t> (ModTarget::pitch)];
+    const auto cents = at.fineTune + offsets[static_cast<std::size_t> (ModTarget::fineTune)];
+    return 100.0 * std::clamp (semitones, -maxPitchSemitones, maxPitchSemitones)
+        + std::clamp (cents, -maxTuneCents, maxTuneCents);
+}
+
 void VoicePool::renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left,
                                    float* right) noexcept
 {
@@ -435,6 +449,7 @@ void VoicePool::renderOscillators (Voice& v, const ModOffsets& from, const ModOf
         const auto modulated = [&] (const Chunk::End& end, const ModOffsets& offsets)
         {
             auto s = end.oscillators[o];
+            s.fineCents += pitchCents (end, offsets);
             s.position = std::clamp (s.position + offsets[static_cast<std::size_t> (positions[o])], 0.0, 1.0);
             s.level = std::clamp (s.level + offsets[static_cast<std::size_t> (levels[o])], 0.0, 1.0) * end.on[o];
             return s;

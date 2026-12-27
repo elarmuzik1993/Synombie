@@ -140,6 +140,8 @@ PARAMS: list[Param] = [
     Param("fx.reverb_damping", "float", 0.3, 0, 1, desc="Reverb highs die faster"),
     Param("fx.reverb_mix", "float", 0.0, 0, 1, desc="Reverb dry/wet (0 = off)"),
     Param("voice.bend_range_st", "int", 2, 0, 24, "st", desc="Pitch bend range, up and down"),
+    Param("voice.pitch_st", "float", 0.0, -24, 24, "st", desc="Pitch of both oscillators, for drops and jumps", modulatable=True),
+    Param("voice.tune_cents", "float", 0.0, -100, 100, "cents", desc="Fine pitch of both oscillators, for vibrato", modulatable=True),
     Param("master.volume_db", "float", -6.0, -60, 6, "dB", desc="Master volume"),
 ]
 

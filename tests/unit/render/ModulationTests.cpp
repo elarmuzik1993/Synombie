@@ -1,6 +1,7 @@
 // Route resolution and the modulation maths against the prototype's modded() / norm_array()
 // (reference/synthproto/engine.py).
 #include "synombie/dsp/Filter.h"
+#include "synombie/dsp/VoicePool.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/render/Modulation.h"
 #include "synombie/schema/Schema.h"
@@ -47,6 +48,8 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     p.addModulation ("modwheel", "osc1.level", 0.5);
     p.addModulation ("lfo1", "osc2.wt_pos", -1.0);
     p.addModulation ("lfo1", "fx.drive", 0.9);
+    p.addModulation ("env3", "voice.pitch_st", 0.25);
+    p.addModulation ("lfo2", "voice.tune_cents", 0.15);
 
     const auto routes = render::voiceRoutes (p.state());
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc1Position), WithinRel (0.2, 1e-12));
@@ -55,6 +58,8 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     CHECK_THAT (routes.at (ModSource::modWheel, ModTarget::osc1Level), WithinRel (0.5, 1e-12));
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::osc2Position), WithinRel (-1.0, 1e-12));
     CHECK_THAT (routes.at (ModSource::lfo1, ModTarget::drive), WithinRel (0.9, 1e-12));
+    CHECK_THAT (routes.at (ModSource::env3, ModTarget::pitch), WithinRel (12.0, 1e-12));    // semitones
+    CHECK_THAT (routes.at (ModSource::lfo2, ModTarget::fineTune), WithinRel (30.0, 1e-12)); // cents
 
     // Octaves on the cutoff land where the prototype's norm_array() does.
     const auto octaves = routes.at (ModSource::env2, ModTarget::cutoff);
@@ -65,7 +70,7 @@ TEST_CASE ("the voices' routes carry each amount in its target's units", "[rende
     for (const auto& source : routes.amounts)
         for (const auto amount : source)
             set += std::abs (amount) > 0.0 ? 1 : 0;
-    CHECK (set == 7);
+    CHECK (set == 9);
 }
 
 TEST_CASE ("the voices get the patch's drawn shapes, a triangle where there is none", "[render][lfo]")
@@ -94,7 +99,7 @@ TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::velocity)] == "velocity");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::modWheel)] == "modwheel");
 
-    // Every modulatable parameter is a target, and dsp clamps the cutoff where the knob ends.
+    // Every modulatable parameter is a target, and dsp clamps the cutoff and the pitch where the knobs end.
     std::size_t modulatable = 0;
     for (const auto& spec : schema::parameters())
         modulatable += spec.modulatable ? 1 : 0;
@@ -102,6 +107,12 @@ TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
     const auto& cutoff = *schema::find ("filter.cutoff_hz");
     CHECK_THAT (cutoff.minimum, WithinRel (dsp::minCutoffHz, 1e-12));
     CHECK_THAT (cutoff.maximum, WithinRel (dsp::maxCutoffHz, 1e-12));
+    const auto& pitch = *schema::find ("voice.pitch_st");
+    CHECK_THAT (pitch.maximum, WithinRel (dsp::VoicePool::maxPitchSemitones, 1e-12));
+    CHECK_THAT (pitch.minimum, WithinRel (-dsp::VoicePool::maxPitchSemitones, 1e-12));
+    const auto& fineTune = *schema::find ("voice.tune_cents");
+    CHECK_THAT (fineTune.maximum, WithinRel (dsp::VoicePool::maxTuneCents, 1e-12));
+    CHECK_THAT (fineTune.minimum, WithinRel (-dsp::VoicePool::maxTuneCents, 1e-12));
 }
 
 TEST_CASE ("modulation moves the knob position, log or linear", "[render]")

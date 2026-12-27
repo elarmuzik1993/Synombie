@@ -10,7 +10,7 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int cellWidth = 76;
+constexpr int cellWidth = 72; // five rows at the window's own width
 constexpr int labelHeight = 18;
 constexpr int widgetHeight = 70;
 constexpr int cellHeight = labelHeight + widgetHeight;

@@ -450,3 +450,128 @@ TEST_CASE ("a random LFO moved by whole cycles fades to its new level", "[dsp][m
         still = now;
     }
 }
+
+namespace
+{
+struct PitchPoint
+{
+    double seconds, cents; // the middle of one cycle, and its pitch against the note's
+};
+
+/** The pitch of every cycle of a sine, from its interpolated rising zero crossings. */
+std::vector<PitchPoint> pitchTrack (const std::vector<float>& x, int note)
+{
+    std::vector<PitchPoint> track;
+    double before = -1.0;
+    for (std::size_t i = 1; i < x.size(); ++i)
+    {
+        if (! (x[i - 1] < 0.0f && x[i] >= 0.0f))
+            continue;
+        const auto at = static_cast<double> (i) - static_cast<double> (x[i]) / static_cast<double> (x[i] - x[i - 1]);
+        if (before >= 0.0)
+            track.push_back ({ 0.5 * (before + at) / sampleRate,
+                               1200.0 * std::log2 (sampleRate / (at - before) / VoicePool::noteToHertz (note)) });
+        before = at;
+    }
+    return track;
+}
+
+constexpr double settled = 0.002; // past the attack, whose slope moves the crossings
+
+/** The largest distance from `expected`, a function of the time in seconds, from `from` seconds on. */
+template<typename Expected>
+double worstCents (const std::vector<PitchPoint>& track, double from, Expected&& expected)
+{
+    REQUIRE (track.size() > 100);
+    double worst = 0.0;
+    for (const auto& p : track)
+        if (p.seconds >= from)
+            worst = std::max (worst, std::abs (p.cents - expected (p.seconds)));
+    return worst;
+}
+} // namespace
+
+TEST_CASE ("the pitch knobs move either oscillator alike, on top of its own tuning (ENG-22)",
+           "[dsp][modulation][pitch]")
+{
+    const auto o = GENERATE (std::size_t { 0 }, std::size_t { 1 });
+    CAPTURE (o);
+    auto s = plain();
+    std::swap (s.oscillators[0], s.oscillators[o]);
+    s.oscillators[o].settings.semitones = 2;
+    s.pitchSemitones = -5.0;
+    s.tuneCents = 30.0;
+    CHECK (worstCents (pitchTrack (renderNote (s, 24000), 93), settled, [] (double) { return -270.0; }) < 1.0);
+}
+
+TEST_CASE ("an LFO on the fine tune is a vibrato of its depth and rate (ENG-22)", "[dsp][modulation][pitch]")
+{
+    const auto blockSize = GENERATE (32, 100, 512);
+    CAPTURE (blockSize);
+    auto s = plain();
+    s.lfos[1] = { LfoShape::sine, 5.0 };
+    s.routes.at (ModSource::lfo2, ModTarget::fineTune) = 50.0;
+    VoicePool voices;
+    voices.prepare (sampleRate);
+    voices.noteOn (93, 1.0f);
+    std::vector<float> out;
+    while (out.size() < 48000)
+    {
+        const auto block = render (voices, s, blockSize);
+        out.insert (out.end(), block.begin(), block.end());
+    }
+    const auto vibrato = [] (double seconds) { return 50.0 * std::sin (2.0 * std::numbers::pi * 5.0 * seconds); };
+    CHECK (worstCents (pitchTrack (out, 93), settled, vibrato) < 1.0);
+}
+
+TEST_CASE ("an envelope on the pitch falls as the envelope does (ENG-22)", "[dsp][modulation][pitch]")
+{
+    auto s = plain();
+    s.env3 = { 0.5, 200.0, 0.0, 1.0 };
+    s.routes.at (ModSource::env3, ModTarget::pitch) = 12.0;
+    const auto fall = [] (double seconds) { return 1200.0 * std::exp (-5.0 * (seconds - 0.0005) / 0.2); };
+    CHECK (worstCents (pitchTrack (renderNote (s, 48000), 93), 0.005, fall) < 1.0);
+}
+
+TEST_CASE ("each note has its own pitch, and a route stops at the knob's ends (ENG-22)", "[dsp][modulation][pitch]")
+{
+    auto s = plain (0.2);
+    s.routes.at (ModSource::velocity, ModTarget::pitch) = 12.0;
+    CHECK (worstCents (pitchTrack (renderNote (s, 24000, 0.5f), 93), settled, [] (double) { return 600.0; }) < 1.0);
+
+    // A soft and a hard note together: taking the soft one away leaves the hard one's own pitch.
+    VoicePool soft, both;
+    for (auto* pool : { &soft, &both })
+    {
+        pool->prepare (sampleRate);
+        pool->noteOn (81, 0.5f);
+    }
+    both.noteOn (93, 1.0f);
+    auto hard = render (both, s, 24000);
+    const auto alone = render (soft, s, 24000);
+    for (std::size_t i = 0; i < hard.size(); ++i)
+        hard[i] -= alone[i];
+    CHECK (worstCents (pitchTrack (hard, 93), settled, [] (double) { return 1200.0; }) < 1.0);
+
+    s.routes.at (ModSource::velocity, ModTarget::pitch) = 40.0;
+    s.routes.at (ModSource::velocity, ModTarget::fineTune) = -150.0;
+    s.tuneCents = 20.0;
+    CHECK (worstCents (pitchTrack (renderNote (s, 24000, 1.0f, 69), 69), settled, [] (double) { return 2300.0; })
+           < 1.0);
+}
+
+TEST_CASE ("a pitch that jumps does not click, and no route is no change (ENG-22)", "[dsp][modulation][pitch]")
+{
+    auto s = plain();
+    const auto still = renderNote (s, 48000);
+    s.lfos[0] = { LfoShape::square, 7.0 };
+    CHECK (renderNote (s, 48000) == still); // bit for bit
+
+    s.routes.at (ModSource::lfo1, ModTarget::pitch) = 12.0;
+    const auto jumping = renderNote (s, 48000);
+    double largest = 0.0;
+    for (std::size_t i = 100; i < jumping.size(); ++i) // past the attack
+        largest = std::max (largest, static_cast<double> (std::abs (jumping[i] - jumping[i - 1])));
+    // No step beyond the steepest of the sine an octave up.
+    CHECK (largest < 0.5 * 2.0 * std::numbers::pi * 2.0 * VoicePool::noteToHertz (93) / sampleRate * 1.01);
+}

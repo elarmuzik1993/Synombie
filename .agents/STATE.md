@@ -4,7 +4,7 @@ _Updated 2026-12-27_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
-- Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-21 play, and every knob is heard (env2, env3
+- Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-22 play, and every knob is heard (env2, env3
   and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
@@ -15,7 +15,7 @@ _Updated 2026-12-27_
 Vision (user): a synth that learns its user's taste and surprises them (`docs/plans/2026-12-21-surprising-sounds.md`).
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
-2. Vibrato and pitch drops (`docs/plans/2026-12-27-vibrato.md`), step 1. The drawn LFO shape is built but unheard: the
+2. Vibrato and pitch drops (`docs/plans/2026-12-27-vibrato.md`), step 2. The drawn LFO shape is built but unheard: the
    user listens to the accented gate and patterned wobble, and tries the drawing panel with a mouse in a DAW.
 3. M1 Mac: the user tries the window, names in automation lanes and LFOs in a DAW, with a real model. Ask for "a
    dark reese bass, surprise me" a few times: does it layer movements, do the results differ? Rate and save some:
@@ -41,5 +41,5 @@ Vision (user): a synth that learns its user's taste and surprises them (`docs/pl
 - macOS `asan` has no leak check: `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
-- `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20, ENG-21, SND-01 to 05, `PLAN.md`'s
+- `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20 to 22, SND-01 to 05, `PLAN.md`'s
   ticks, the TDD's agent loop, preset keys and taste sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.

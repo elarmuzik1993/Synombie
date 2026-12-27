@@ -35,6 +35,8 @@ struct VoiceSettings
     ModRoutes routes {};
     LfoCurves curves {};             // the drawn shapes
     double bendRangeSemitones = 2.0; // the pitch wheel's reach, up and down (ENG-10)
+    double pitchSemitones = 0.0;     // both oscillators' (ENG-22), each held within its knob's ends
+    double tuneCents = 0.0;
 };
 
 /** The instrument's voices (RDD ENG-01 to ENG-05): maxVoices notes, each two wavetable
@@ -43,7 +45,7 @@ struct VoiceSettings
 
     Each voice has its own env2, env3, LFOs (from the start of their cycle at the note; a free one is shared and
     runs on, ENG-18, and one that plays once stays at its end, ENG-21) and velocity, which with the mod
-    wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
+    wheel move its levels, positions, pitch (ENG-22), cutoff and resonance through the routes. The matrix is
     worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
     targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
 
@@ -60,7 +62,8 @@ public:
     static constexpr int maxChunk = FilterControl::maxChunk; // samples between two looks at the mod matrix
     static constexpr double fadeSeconds = 0.005;
     static constexpr double glideSeconds = 0.02;
-    static constexpr double maxBendStep = 0.009; // semitones per sample, under ENG-10's 0.01
+    static constexpr double maxBendStep = 0.009;                            // semitones per sample, under ENG-10's 0.01
+    static constexpr double maxPitchSemitones = 24.0, maxTuneCents = 100.0; // the knobs' ends, up and down
 
     void prepare (double sampleRate) noexcept;
 
@@ -169,7 +172,7 @@ private:
             std::array<WavetableOscillator::Settings, numOscillators> oscillators {};
             std::array<double, numOscillators> on {};
             ModRoutes routes {};
-            double wheel = 0.0;
+            double wheel = 0.0, pitch = 0.0, fineTune = 0.0;
             std::array<Lfo, numLfos> freeLfos {};
             std::array<double, numLfos> lfoPhases {}; // the knobs
         };
@@ -208,6 +211,8 @@ private:
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
                                                const Chunk::End& at) noexcept;
     void renderVoice (Voice& v, const VoiceSettings& targets, float* left, float* right) noexcept;
+    /** What the pitch knobs and their routes add to a voice's tuning, in cents (ENG-22). */
+    [[nodiscard]] static double pitchCents (const Chunk::End& at, const ModOffsets& offsets) noexcept;
     void renderOscillators (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
     void filterVoice (Voice& v, const ModOffsets& from, const ModOffsets& to, float* left, float* right) noexcept;
 
@@ -230,7 +235,8 @@ private:
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};
     double wheelTarget = 0.0;
-    LinearGlide bend {}; // semitones
+    LinearGlide bend {};               // semitones
+    LinearGlide pitch {}, fineTune {}; // the knobs: semitones and cents
     double bendTarget = 0.0;
     bool pedalDown = false;
     Chunk current {};                 // reused, so nothing large goes on the stack
