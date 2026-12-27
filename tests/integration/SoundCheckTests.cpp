@@ -24,6 +24,7 @@
 
 using namespace synombie;
 using Catch::Matchers::ContainsSubstring;
+using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 using json = nlohmann::json;
 
@@ -79,6 +80,55 @@ TEST_CASE ("an LFO's rate is measured, and does not read as a slow attack (EAR-0
     INFO (m.dump());
     CHECK_THAT (m["movement_rate_hz"].get<double>(), WithinRel (rate, 0.1));
     CHECK (m["attack_ms"].get<double>() < 20.0);
+}
+
+TEST_CASE ("the ears hear vibrato, also under a detuned pair, and none where there is none (EAR-05)", "[ears][engine]")
+{
+    const auto unison = GENERATE (1.0, 2.0);
+    CAPTURE (unison);
+    const auto patch = [unison] (const std::vector<patch::ModRoute>& routes)
+    {
+        return patchWith ({ { "osc1.wavetable", "saw" },
+                            { "osc1.unison_voices", unison },
+                            { "osc1.unison_detune", 5 },
+                            { "lfo2.rate_hz", 5.5 } },
+                          routes);
+    };
+    const auto moving = check (patch ({ { "lfo2", "voice.tune_cents", 0.15 } }), 2.0, 60);
+    INFO (moving.dump());
+    CHECK_THAT (moving["pitch_movement_cents"].get<double>(), WithinAbs (30.0, 3.0));
+    CHECK_THAT (moving["pitch_movement_hz"].get<double>(), WithinRel (5.5, 0.05));
+    CHECK (check (patch ({}), 2.0, 60)["pitch_movement_hz"].is_null());
+}
+
+TEST_CASE ("no recipe reads as vibrato, and one with vibrato never reads wrong (EAR-05)", "[ears][engine][guide]")
+{
+    const auto guide = json::parse (tools::soundGuide());
+    int heard = 0;
+    for (const auto& recipe : guide["recipes"])
+    {
+        INFO (recipe["name"].get<std::string>());
+        std::vector<patch::ParamEdit> edits { { "lfo2.rate_hz", 5.5 } };
+        for (const auto& [id, value] : recipe["knobs"].items())
+            edits.push_back ({ id, value });
+        patch::Patch p;
+        REQUIRE (p.setParams (edits).ok());
+        for (const auto& r : recipe["routes"])
+            REQUIRE (p.addModulation (r[0].get<std::string>(), r[1].get<std::string>(), r[2]).ok());
+        const int note = recipe["check"]["note"];
+        CHECK (check (p.state(), 2.0, note)["pitch_movement_hz"].is_null());
+
+        REQUIRE (p.addModulation ("lfo2", "voice.tune_cents", 0.15).ok());
+        const auto moving = check (p.state(), 2.0, note);
+        INFO (moving.dump());
+        CHECK (moving["pitch_movement_cents"] != 0.0); // null, it cannot tell, or right
+        if (moving["pitch_movement_hz"].is_null())
+            continue;
+        CHECK_THAT (moving["pitch_movement_cents"].get<double>(), WithinAbs (30.0, 5.0));
+        CHECK_THAT (moving["pitch_movement_hz"].get<double>(), WithinRel (5.5, 0.05));
+        ++heard;
+    }
+    CHECK (heard >= 4); // the wide and the distorted ones hide it
 }
 
 TEST_CASE ("render_and_analyze measures the patch as it is, and refuses bad arguments", "[mcp][ears][engine]")

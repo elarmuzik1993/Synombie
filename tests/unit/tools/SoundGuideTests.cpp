@@ -47,6 +47,10 @@ TEST_CASE ("tags come from the prompt's nouns and the guide's own targets (LIB-0
             "two soft pads",
             { { "centroid_hz", 1200 }, { "attack_ms", 900 }, { "stereo_width", 0 }, { "movement_rate_hz", nullptr } })
         == Tags { "pad", "soft", "mono", "static" });
+    CHECK (tools::tagsFor ("a lead", { { "movement_rate_hz", nullptr }, { "pitch_movement_hz", nullptr } })
+           == Tags { "lead", "static" });
+    CHECK (tools::tagsFor ("a lead", { { "movement_rate_hz", nullptr }, { "pitch_movement_hz", 5.5 } })
+           == Tags { "lead" }); // vibrato moves
     CHECK (tools::tagsFor ("something", { { "silent", true }, { "summary", "silent" } }).empty());
     CHECK (tools::tagsFor ("reese sub 808 trap wobble growl acid pad lead bell", json::object()).size() == 8);
 }

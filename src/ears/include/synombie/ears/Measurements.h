@@ -30,8 +30,10 @@ struct Measurements
 
     double brightnessMovement = 0.0; // spread over mean, while held
     double levelMovement = 0.0;
-    std::optional<double> movementRateHz; // none when it is static
-    std::optional<double> pitchHz;        // none when it has no clear pitch
+    std::optional<double> movementRateHz;     // none when it is static
+    std::optional<double> pitchHz;            // none when it has no clear pitch
+    std::optional<double> pitchMovementCents; // vibrato, each way; 0 still, none when it cannot be told (EAR-05)
+    std::optional<double> pitchMovementHz;    // its rate; none unless the pitch moves
 
     std::string summary; // one line, for example "dark (centroid 443 Hz), fast attack (10 ms), ..."
 };

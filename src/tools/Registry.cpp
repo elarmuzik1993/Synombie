@@ -170,7 +170,8 @@ const std::vector<Tool>& allTools()
             { "render_and_analyze",
               "Play a test note offline and measure it: brightness (spectral centroid), how much is low and high end, "
               "attack, release, stereo "
-              "width, movement rate and depth, pitch, noisiness, clipping. Call it after edits to check that the "
+              "width, movement rate and depth, pitch and its vibrato (null when it cannot tell), noisiness, clipping. "
+              "Call it after edits to check that the "
               "result matches the request. The user hears nothing.",
               json::parse (renderSchema) },
             { "make_variations",

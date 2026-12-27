@@ -82,6 +82,46 @@ def test_movement_rate_of_amplitude_modulation(rate):
     assert f["movement_rate_hz"] == pytest.approx(rate, rel=0.1)
 
 
+def vibrato(freq, rate, cents, saw, seconds=2.0, sr=SR):
+    t = np.arange(int(seconds * sr)) / sr
+    phase = 2 * np.pi * np.cumsum(freq * 2 ** (cents * np.sin(2 * np.pi * rate * t) / 1200)) / sr
+    return sum(np.sin(k * phase) / k for k in range(1, max(2, int(9000 / freq)) if saw else 2))
+
+
+@pytest.mark.parametrize("saw", [False, True])
+@pytest.mark.parametrize("freq", [65.4, 440, 1318.5, 1760])
+@pytest.mark.parametrize("rate", [5, 6, 7])
+def test_vibrato_reads_its_depth_and_rate(freq, rate, saw):
+    for cents in (10, 30, 100):
+        f = analyze(stereo(vibrato(freq, rate, cents, saw)), hold_s=HOLD, sr=SR)
+        assert f["pitch_hz"] == pytest.approx(freq, rel=0.07)  # the right octave, wherever the swing is
+        assert f["pitch_movement_cents"] == pytest.approx(cents, abs=3)
+        assert f["pitch_movement_hz"] == pytest.approx(rate, rel=0.05)
+        assert "cents each way" in f["summary"]
+
+
+@pytest.mark.parametrize("freq", [65.4, 440, 1760])
+def test_a_still_pitch_does_not_move(freq):
+    t = np.arange(4 * SR) / SR
+    wobble = (1 + 0.8 * np.sin(2 * np.pi * 5 * t)) * np.sin(2 * np.pi * freq * t)  # only the level
+    fading = np.exp(-t / 0.05) * np.sin(2 * np.pi * freq * t)
+    for x in (tone(freq), wobble):
+        f = analyze(stereo(x), hold_s=HOLD, sr=SR)
+        assert (f["pitch_movement_cents"], f["pitch_movement_hz"]) == (0, None)
+    assert analyze(stereo(fading), hold_s=3.0, sr=SR)["pitch_movement_hz"] is None
+
+
+@pytest.mark.parametrize("freq", [110, 220, 440, 880])
+@pytest.mark.parametrize("voices,detune", [(2, 10), (3, 12), (5, 15), (7, 28)])
+def test_detuned_voices_are_not_vibrato(freq, voices, detune):
+    t = np.arange(3 * SR) / SR
+    starts = np.random.default_rng(3).random(voices)
+    x = sum(np.sin(2 * np.pi * (freq * 2 ** (detune * u / 1200) * t + p))
+            for u, p in zip(np.linspace(-1, 1, voices), starts))
+    for hold in (1.0, 2.0, 3.0):
+        assert analyze(stereo(x / voices), hold_s=hold, sr=SR)["pitch_movement_hz"] is None
+
+
 def test_width_ratio():
     assert analyze(stereo(tone()), hold_s=HOLD, sr=SR)["stereo_width"] < 1e-3
     # L = s, R = s / 2: side 0.25 s, mid 0.75 s, width 1/3.

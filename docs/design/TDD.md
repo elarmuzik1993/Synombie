@@ -194,7 +194,7 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 
 ## AI ears
 
-The ears give the model numbers about the sound it just made, which is how it checks its work without hearing (EAR-01). They run on an offline copy of the engine on the analysis worker, never on the live audio path (EAR-04).
+The ears give the model numbers about the sound it just made, which is how it checks its work without hearing (EAR-01, EAR-05). They run on an offline copy of the engine on the analysis worker, never on the live audio path (EAR-04).
 
 **Render:** one note (default MIDI 48, velocity 0.8, 1.0 s hold) plus a release tail of 1.2 × env1 release, between 0.3 and 4 s. If any LFO route exists, a second render with LFO routes muted is used for timing (EAR-02).
 
@@ -209,6 +209,7 @@ The ears give the model numbers about the sound it just made, which is how it ch
 | Width | stereo\_width | 0 mono to 1 wide; does not rise with unison voice count |
 | Movement | brightness\_movement, level\_movement, movement\_rate\_hz | Depth and rate of change over the sustain |
 | Pitch | pitch\_hz | Fundamental, if tonal |
+| Vibrato | pitch\_movement\_cents, pitch\_movement\_hz | How far the pitch swings each way and how often a second. 0 and none: it stands still. Both none: it cannot be told, as when detuned voices beat |
 | Summary | summary | One line, for example "bright, fast attack, wide, slow wobble at 0.5 Hz" |
 
 A silent render returns silent: true and a hint (check oscillator level, cutoff, volume). Target: under 1 s per call on the reference machine (EAR-03).

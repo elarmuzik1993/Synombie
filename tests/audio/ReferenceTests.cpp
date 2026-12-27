@@ -100,6 +100,8 @@ TEST_CASE ("ten presets measure within 10 % of the prototype (ENG-08)", "[audio]
         checkClose ("level_movement", m.levelMovement, theirs, 0.01);
         checkClose ("movement_rate_hz", m.movementRateHz, theirs, 0.05);
         checkClose ("pitch_hz", m.pitchHz, theirs, 0.1);
+        checkClose ("pitch_movement_cents", m.pitchMovementCents, theirs, 3.0);
+        checkClose ("pitch_movement_hz", m.pitchMovementHz, theirs, 0.05);
         CHECK (m.releaseTruncated == (theirs.at ("release_truncated") > 0.5));
         CHECK (m.clipping == (theirs.at ("clipping") > 0.5));
     }
