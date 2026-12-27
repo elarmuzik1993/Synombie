@@ -80,11 +80,11 @@ result here as a dated line.
     - [x] Playing once per note and holding the end (ENG-21), `lfo*.start` `once`, for every shape
     - [x] The drawing panel (`ui::LfoDrawingPanel`), opened by Edit shape on the LFO's tab, with an undo of its own
     - [x] The guide's techniques: an accented gate and a patterned wobble, each with a `draw` for `draw_lfo`
-  - [ ] Vibrato and pitch movement ([plan](plans/2026-12-27-vibrato.md))
+  - [x] Vibrato and pitch movement ([plan](plans/2026-12-27-vibrato.md))
     - [x] Pitch as a mod target (ENG-22): `voice.pitch_st` for drops, `voice.tune_cents` for vibrato
     - [x] The ears measure vibrato (EAR-05), and say when they cannot tell, as under a wide supersaw
     - [x] A depth for each LFO (ENG-23), `lfo*.depth`, which the mod wheel can move
-    - [ ] The guide's words and techniques
+    - [x] The guide's side: the word vibrato with its target, a singer's vibrato and a pitch drop; variations stay in tune
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.
@@ -133,7 +133,7 @@ result here as a dated line.
         Told the sound asked for, it answers with the recipes and techniques that fit and names the rest
   - [x] Ahead of M2: ten creative techniques in the guide, and one named move beyond the request
         per answer (SND-02); each checked over every recipe: clean, never clipping, heard where it fits
-  - [x] Ahead of M2: word targets for listen and fix (SND-01): 16 words with ranges on the ears'
+  - [x] Ahead of M2: word targets for listen and fix (SND-01): 17 words with ranges on the ears'
         measures; every recipe lists the words it meets and is measured against them, so each
         target is proven reachable. The automatic loop in the chat waits for M2
   - [x] Ahead of M2: make_variations and apply_variation (SND-03): 2 to 8 measured versions of the

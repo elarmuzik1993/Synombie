@@ -113,6 +113,32 @@ bool isHeard (const PatchState& state, const ParamSpec& spec)
     return true;
 }
 
+/** Whether this source sets how far the pitch jumps or falls, in semitones, itself or through an LFO's depth.
+    Such a move is an interval: nudged, it is out of tune. */
+bool setsInterval (const PatchState& state, std::string_view source)
+{
+    return std::any_of (state.mods.begin(), state.mods.end(),
+                        [&] (const patch::ModRoute& route)
+                        {
+                            const auto* target = schema::find (route.target);
+                            return route.source == source && target != nullptr
+                                && (target->id == "voice.pitch_st"
+                                    || (target->name() == "depth" && setsInterval (state, target->group())));
+                        });
+}
+
+/** What a variation leaves alone to stay in tune: those routes, and the level such an envelope holds. */
+bool keepsTune (const PatchState& state, const patch::ModRoute& route)
+{
+    const auto* target = schema::find (route.target);
+    return target != nullptr
+        && (target->id == "voice.pitch_st" || (target->name() == "depth" && setsInterval (state, target->group())));
+}
+bool keepsTune (const PatchState& state, const ParamSpec& spec)
+{
+    return spec.name() == "sustain" && setsInterval (state, spec.group());
+}
+
 /** Another length of lfo*.sync, by a simple ratio, at most two octaves times the strength away: as far
     as rate_hz moves. The old one when there is none. */
 double nudgedLength (const ParamSpec& spec, double value, double strength, Dice& dice)
@@ -188,11 +214,11 @@ std::vector<PatchState> makeVariations (const PatchState& state, const Variation
         const auto& spec = specs[i];
         const auto leftOff =
             state.values[i] <= spec.minimum && spec.name() != "wt_pos"; // position 0 is a tone, not off
-        if (spec.nudge > 0.0 && ! leftOff && isHeard (state, spec))
+        if (spec.nudge > 0.0 && ! leftOff && isHeard (state, spec) && ! keepsTune (state, spec))
             movable.push_back (i);
     }
     for (std::size_t r = 0; r < state.mods.size(); ++r)
-        if (isHeard (state, state.mods[r]))
+        if (isHeard (state, state.mods[r]) && ! keepsTune (state, state.mods[r]))
             movable.push_back (specs.size() + r);
 
     Dice dice (options.seed);
