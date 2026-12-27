@@ -51,12 +51,12 @@ inline std::shared_ptr<const storage::TasteMemory> userTaste()
 class SynthProcessor : public juce::AudioProcessor
 {
 public:
-    /** The plugin passes sharedUserSettings(), userTurnLog() and userTaste(); without them the user's own files are
-        never touched. */
+    /** The plugin passes sharedUserSettings(), userTurnLog(), userTaste() and KeyRing::shared(); without them the
+        user's own files and keychain are never touched. */
     explicit SynthProcessor (
         std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
-        std::shared_ptr<agent::ITurnLog> turnLog = nullptr,
-        std::shared_ptr<const storage::TasteMemory> taste = nullptr);
+        std::shared_ptr<agent::ITurnLog> turnLog = nullptr, std::shared_ptr<const storage::TasteMemory> taste = nullptr,
+        std::shared_ptr<KeyRing> keys = std::make_shared<KeyRing>());
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;

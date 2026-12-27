@@ -90,6 +90,10 @@ std::string whyNotReady (const Connection& connection)
     if (! connection.apiKey.empty() && ! isSafeForKey (connection.baseUrl))
         return "Your API key was not sent: the address must start with https, or be on this computer.";
 
+    if (! connection.preset->keyVariable.empty() && connection.apiKey.empty() && connection.canSaveKey)
+        return std::string (connection.preset->name)
+            + " needs an API key: open the provider settings, paste it and press Save.";
+
     if (! connection.preset->keyVariable.empty() && connection.apiKey.empty())
         return "Set " + std::string (connection.preset->keyVariable) + " to your API key and restart, to use "
             + std::string (connection.preset->name) + ".";

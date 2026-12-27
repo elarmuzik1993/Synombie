@@ -32,6 +32,8 @@ public:
     {
     }
 
+    [[nodiscard]] std::string about() const override { return "Kept in the test's memory."; }
+
     bool has (std::string_view id) override
     {
         const std::scoped_lock lock (state->mutex);

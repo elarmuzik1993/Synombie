@@ -200,7 +200,7 @@ value never changes representation between modules.
    server, a process-wide singleton by design (TDD, "Local MCP endpoint"), guarded and owned there;
    `storage::UserSettings::shared()`, the user's choices, one for every instance (CHT-06);
    `storage::IoWorker::shared()`, the one thread that writes to the disk; and `engine::KeyRing::shared()`, which
-   reads API keys on a thread of its own (NFR-06). The last three are held through
+   keeps API keys on a thread of its own (NFR-06). The last three are held through
    `juce::SharedResourcePointer`.
 5. **One thread per object.** Every class's header comment names the thread that may call it
    (the *Runs on* column). An object reached from another thread is reached by marshalling

@@ -1,6 +1,7 @@
 // The chat panel (RDD CHT-01, PAT-04, PAT-05) on a real instance with a scripted model, no window and
 // no network: a turn from prompt to decision, cancelling, and an editor closed on the way.
 #include "fakes/FakeHttpClient.h"
+#include "fakes/FakeKeyStore.h"
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
@@ -416,6 +417,155 @@ TEST_CASE ("the provider folds away, and the chat says which one it is", "[ui][c
     f.click ("connection");
     CHECK_FALSE (f.shows ("darker"));
     checkNothingOverlaps (*f.panel);
+}
+
+TEST_CASE ("a key is pasted once, then replaced or removed, and never shown again (NFR-06)", "[ui][chat][keys]")
+{
+    const std::string secret = "made-up-pasted-key"; // made up: allow-secret
+    const auto kept = std::make_shared<test::FakeKeyStore::State>();
+    const auto ring = std::make_shared<engine::KeyRing> (std::make_unique<test::FakeKeyStore> (kept),
+                                                         [] (const std::string&) { return std::string(); });
+    engine::SynthProcessor processor;
+    engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
+                             storage::PresetLibrary (juce::File::createTempFile ("never-written")),
+                             std::make_shared<storage::UserSettings>(), nullptr, std::make_shared<storage::IoWorker>(),
+                             nullptr, ring);
+    ui::ChatPanel panel (chat), other (chat); // as in two windows
+    for (auto* p : { &panel, &other })
+        p->setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
+    const auto shows = [&panel] (const char* id) { return child<juce::Component> (panel, id).isVisible(); };
+    const auto click = [&panel] (const char* id) { child<juce::TextButton> (panel, id).onClick(); };
+    auto& field = child<juce::TextEditor> (panel, "newKey");
+    const auto label = [] (ui::ChatPanel& p, const char* id) { return child<juce::Label> (p, id).getText(); };
+    const auto until = [&] (const std::function<bool()>& done)
+    {
+        const auto end = std::chrono::steady_clock::now() + 20s;
+        while (! done() && std::chrono::steady_clock::now() < end)
+        {
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
+            panel.refresh();
+            other.refresh();
+        }
+        REQUIRE (done());
+    };
+    // No part of the panel holds the key, for the eye, a tooltip or a screen reader.
+    const auto isHidden = [&]
+    {
+        for (auto* p : { &panel, &other })
+            for (auto* c : p->getChildren())
+            {
+                INFO (c->getComponentID().toStdString());
+                auto all = c->getName() + c->getTitle() + c->getDescription() + c->getHelpText();
+                if (auto* tip = dynamic_cast<juce::TooltipClient*> (c))
+                    all << tip->getTooltip();
+                if (auto* text = dynamic_cast<juce::TextEditor*> (c))
+                    all << text->getText();
+                if (auto* text = dynamic_cast<juce::Label*> (c))
+                    all << text->getText();
+                if (auto* button = dynamic_cast<juce::Button*> (c))
+                    all << button->getButtonText();
+                CHECK_FALSE (all.contains (juce::String (secret)));
+            }
+    };
+
+    until ([&] { return shows ("newKey"); }); // a key is missing: the panel opens by itself
+    CHECK (field.getPasswordCharacter() != 0);
+    CHECK (shows ("saveKey"));
+    CHECK_FALSE (shows ("keepKey"));
+    CHECK_FALSE (shows ("removeKey"));
+    CHECK (label (panel, "keyHint") == "Kept in the test's memory.");
+    checkNothingOverlaps (panel);
+
+    click ("saveKey"); // nothing pasted
+    CHECK (label (panel, "keyHint").contains ("Paste the API key first"));
+
+    field.setText (secret, false);
+    click ("saveKey");
+    CHECK (field.isEmpty());
+    CHECK_FALSE (field.undo()); // nor does undo bring it back
+    CHECK (field.isEmpty());
+    until ([&] { return shows ("replaceKey"); });
+    CHECK (kept->keys["openrouter"] == secret);
+    CHECK (label (panel, "key") == "Key saved");
+    CHECK (label (other, "key") == "Key saved");
+    CHECK_FALSE (shows ("newKey"));
+    checkNothingOverlaps (panel);
+    isHidden();
+
+    SECTION ("replace, and keep after all")
+    {
+        click ("replaceKey");
+        CHECK (shows ("newKey"));
+        checkNothingOverlaps (panel);
+        field.setText ("not sure", false);
+        click ("keepKey");
+        CHECK (field.isEmpty());
+        CHECK (shows ("replaceKey"));
+
+        click ("replaceKey");
+        field.setText ("another", false);
+        click ("saveKey");
+        until ([&] { return shows ("replaceKey"); });
+        CHECK (kept->keys["openrouter"] == "another");
+    }
+    SECTION ("a refusal is said, and the field stays")
+    {
+        kept->problem = "Another program saved it.";
+        click ("replaceKey");
+        field.setText ("another", false);
+        click ("saveKey");
+        until ([&] { return label (panel, "keyHint") == "Another program saved it."; });
+        CHECK (shows ("newKey"));
+        CHECK (kept->keys["openrouter"] == secret);
+    }
+    SECTION ("removed once the user confirms")
+    {
+        for (const auto answer : { 0, 1 })
+        {
+            click ("removeKey");
+            auto* window = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+            REQUIRE (window != nullptr);
+            window->exitModalState (answer);
+            if (answer == 0)
+            {
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+                CHECK (shows ("removeKey"));
+                CHECK (kept->keys.contains ("openrouter"));
+            }
+        }
+        until ([&] { return shows ("newKey"); });
+        CHECK_FALSE (kept->keys.contains ("openrouter"));
+    }
+    SECTION ("what is typed for one provider never goes to another")
+    {
+        click ("replaceKey");
+        field.setText (secret, false);
+        child<juce::ComboBox> (panel, "provider").setSelectedItemIndex (2, juce::sendNotificationSync);
+        CHECK (field.isEmpty());
+        until ([&] { return shows ("newKey"); }); // this one has no key
+        CHECK_FALSE (kept->keys.contains ("claude"));
+
+        child<juce::ComboBox> (panel, "provider").setSelectedItemIndex (1, juce::sendNotificationSync);
+        CHECK (label (panel, "key") == "No key needed");
+        CHECK_FALSE (shows ("keyHint"));
+    }
+    SECTION ("a turn uses it, and there is room while its changes wait")
+    {
+        child<juce::TextEditor> (panel, "prompt").setText ("darker", false);
+        click ("send");
+        until ([&] { return ! chat.isBusy() && shows ("diff"); });
+        click ("connection");
+        CHECK (shows ("replaceKey"));
+        CHECK_FALSE (shows ("keyHint"));
+        checkNothingOverlaps (panel);
+        kept->problem = "Another program saved it.";
+        click ("replaceKey");
+        field.setText ("another", false);
+        click ("saveKey");
+        until ([&] { return shows ("keyHint"); });
+        checkNothingOverlaps (panel);
+        isHidden();
+    }
 }
 
 TEST_CASE ("an example fills in the message and sends nothing (UX-02)", "[ui][chat]")
