@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -18,9 +19,60 @@ enum class LfoShape
     triangle,
     saw,
     square,
-    randomStep,  // a new level each cycle, held (ENG-19)
-    randomSmooth // gliding from each level to the next
+    randomStep,   // a new level each cycle, held (ENG-19)
+    randomSmooth, // gliding from each level to the next
+    drawn         // its LfoCurve (ENG-20)
 };
+
+/** A drawn shape (ENG-20): the line through a few points over one cycle, a triangle until one is drawn.
+    Its size is fixed, so its cost has a limit (R07), and it is worked out from the points themselves, so
+    a jump is one however long the cycle is. */
+struct LfoCurve
+{
+    struct Point
+    {
+        double x = 0.0;    // 0 to 1, never less than the point before's; the first is 0, the last 1
+        double y = 0.0;    // -1 to 1
+        double bend = 0.0; // of the line to the next point: halfway there it has done 0.5 + 0.45 * bend of the way
+
+        [[nodiscard]] bool operator== (const Point& other) const noexcept
+        {
+            const auto same = [] (double a, double b) { return ! (a < b || a > b); }; // exact: equal means unchanged
+            return same (x, other.x) && same (y, other.y) && same (bend, other.bend);
+        }
+    };
+
+    static constexpr std::size_t maxPoints = 32;
+    std::array<Point, maxPoints> points { { { 0.0, -1.0 }, { 0.5, 1.0 }, { 1.0, -1.0 } } };
+    std::size_t count = 3; // 2 to maxPoints
+
+    /** At a place in the cycle, 0 to 1. Of points at the same x the last counts, so two are a jump. */
+    [[nodiscard]] double value (double at) const noexcept
+    {
+        std::size_t next = 1;
+        while (next + 1 < count && points[next].x <= at)
+            ++next;
+        const auto& a = points[next - 1];
+        const auto& b = points[next];
+        const auto width = b.x - a.x;
+        if (width <= 0.0)
+            return b.y;
+        const auto t = std::clamp ((at - a.x) / width, 0.0, 1.0);
+        const auto half = 0.5 + 0.45 * a.bend;
+        return a.y + (b.y - a.y) * t / ((1.0 / half - 2.0) * (1.0 - t) + 1.0);
+    }
+
+    [[nodiscard]] bool operator== (const LfoCurve& other) const noexcept
+    {
+        return count == other.count
+            && std::equal (points.begin(), points.begin() + static_cast<std::ptrdiff_t> (count), other.points.begin());
+    }
+};
+
+/** What an LFO nobody has drawn plays: the triangle. */
+inline constexpr LfoCurve undrawn {};
+
+using LfoCurves = std::array<LfoCurve, numLfos>;
 
 /** One LFO's knobs (RDD ENG-04, ENG-18), as the engine hands them over once per block. */
 struct LfoSettings
@@ -68,8 +120,8 @@ public:
         return distance;
     }
 
-    /** `offset` in cycles, 0 to 1. */
-    [[nodiscard]] double value (LfoShape shape, double offset = 0.0) const noexcept
+    /** `offset` in cycles, 0 to 1; `curve` is the drawn shape's. */
+    [[nodiscard]] double value (LfoShape shape, double offset = 0.0, const LfoCurve& curve = undrawn) const noexcept
     {
         const auto moved = phase + offset;
         const auto whole = std::floor (moved);
@@ -91,6 +143,8 @@ public:
                 const auto from = level (cycle + whole);
                 return from + (level (cycle + whole + 1.0) - from) * at * at * (3.0 - 2.0 * at);
             }
+            case LfoShape::drawn:
+                return curve.value (at);
         }
         return 0.0;
     }

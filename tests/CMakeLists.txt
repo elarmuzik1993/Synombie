@@ -6,6 +6,7 @@ include(Catch)
 add_executable(synombie_unit_tests
     unit/dsp/AdsrTests.cpp
     unit/dsp/DelayTests.cpp
+    unit/dsp/DrawnLfoTests.cpp
     unit/dsp/DriveTests.cpp
     unit/dsp/LimiterTests.cpp
     unit/dsp/FilterTests.cpp
@@ -25,6 +26,7 @@ add_executable(synombie_unit_tests
     unit/patch/CloseMatchesTests.cpp
     unit/patch/CoerceTests.cpp
     unit/patch/DiffTests.cpp
+    unit/patch/LfoPointsTests.cpp
     unit/patch/PatchTests.cpp
     unit/patch/PresetTests.cpp
     unit/render/IdleTests.cpp

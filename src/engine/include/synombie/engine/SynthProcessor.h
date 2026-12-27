@@ -131,13 +131,13 @@ private:
     dsp::SignalPath path;
     dsp::Gain volume;
     dsp::Limiter limiter;
-    RoutesHandOver routesHandOver;               // patchBinding publishes, processBlock takes
-    dsp::ModRoutes routes;                       // the audio thread's copy of the newest
+    ModulationHandOver modulationHandOver;       // patchBinding publishes, processBlock takes
+    dsp::VoiceModulation modulation;             // the audio thread's copy of the newest
     SongTempo songTempo;                         // processBlock keeps it up to date
     std::optional<double> songBeats;             // where a playing song is, when the host says (audio thread)
     bool songPlays = false, songStarted = false; // now, and since this block (audio thread)
-    PatchBinding patchBinding { state, routesHandOver, songTempo }; // after `state`, whose parameters it holds
-    ChatWorker chat;                                                // composition root: its HTTPS client is built here
+    PatchBinding patchBinding { state, modulationHandOver, songTempo }; // after `state`, whose parameters it holds
+    ChatWorker chat; // composition root: its HTTPS client is built here
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
     juce::String mcpToken;

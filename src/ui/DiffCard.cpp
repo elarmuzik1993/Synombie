@@ -43,6 +43,8 @@ std::string lineFor (const patch::Change& change)
     if (const auto between = change.id.find ("->"); change.kind == Kind::mod && between != std::string::npos)
         return schema::routeName (change.id.substr (0, between), change.id.substr (between + 2)) + ": "
             + amountText (change.from) + arrow + amountText (change.to);
+    if (change.kind == Kind::lfo)
+        return schema::groupName (change.id) + " shape " + (change.to.is_null() ? "cleared" : "drawn");
     if (change.kind == Kind::wavetable)
         return schema::groupName (change.id) + " wavetable script "
             + (change.to.is_string() && ! change.to.get<std::string>().empty() ? "set" : "cleared");

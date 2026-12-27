@@ -1,6 +1,7 @@
 #include "synombie/tools/PatchTools.h"
 
 #include "synombie/patch/Diff.h"
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/Schema.h"
 
 #include <set>
@@ -49,13 +50,14 @@ ToolResult getPatch (const patch::PatchState& state)
     for (const auto& route : state.mods)
         routes.push_back ({ { "source", route.source }, { "target", route.target }, { "amount", route.amount } });
 
-    return { false,
-             json { { "name", state.meta.value ("name", "") },
-                    { "non_default_values", std::move (values) },
-                    { "modulation", std::move (routes) },
-                    { "wavetable_scripts", state.wavetableScripts },
-                    { "note", "Parameters not listed are at their defaults (see the schema in the instructions)." } }
-                 .dump() };
+    json out { { "name", state.meta.value ("name", "") },
+               { "non_default_values", std::move (values) },
+               { "modulation", std::move (routes) },
+               { "wavetable_scripts", state.wavetableScripts },
+               { "note", "Parameters not listed are at their defaults (see the schema in the instructions)." } };
+    for (const auto& [lfo, points] : state.lfoPoints)
+        out["lfo_points"][lfo] = patch::toJson (points);
+    return { false, out.dump() };
 }
 
 ToolResult setParams (patch::Patch& patch, const json& args)
@@ -123,6 +125,39 @@ ToolResult removeModulation (patch::Patch& patch, const json& args)
     if (! result.ok())
         return { true, result.error };
     return { false, json { { "removed", { { "source", source }, { "target", target } } } }.dump() };
+}
+
+ToolResult drawLfo (patch::Patch& patch, const json& args)
+{
+    const auto lfo = args.find ("lfo");
+    if (lfo == args.end() || ! lfo->is_string())
+        return { true, "lfo must be a string: lfo1 to lfo4." };
+    if (args.contains ("points") == args.contains ("steps"))
+        return { true, "Give either points or steps." };
+
+    auto points = args.value ("points", json());
+    if (const auto steps = args.find ("steps"); steps != args.end())
+    {
+        constexpr auto most = schema::maxLfoPoints / 2;
+        if (! steps->is_array() || steps->size() < 2 || steps->size() > most)
+            return { true, "steps must be a list of 2 to " + std::to_string (most) + " levels." };
+        points = json::array();
+        const auto count = static_cast<double> (steps->size());
+        for (std::size_t i = 0; i < steps->size(); ++i)
+            for (const auto end : { i, i + 1 })
+                points.push_back (json::array ({ static_cast<double> (end) / count, (*steps)[i] }));
+    }
+
+    const auto name = lfo->get<std::string>();
+    const auto result = patch.setLfoPoints (name, points);
+    if (! result.ok())
+        return { true, result.error };
+    return { false,
+             json { { "lfo", name },
+                    { "points", patch::toJson (patch.state().lfoPoints.find (name)->second) },
+                    { "summary", summaryOf (result.changes) },
+                    { "warnings", result.warnings } }
+                 .dump() };
 }
 
 ToolResult applyVariation (patch::Patch& patch, const patch::PatchState& base,

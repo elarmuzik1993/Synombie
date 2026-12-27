@@ -69,7 +69,8 @@ class Param:
 WAVETABLES = ("basic_shapes", "sine", "saw", "square", "pwm", "formant", "custom")
 FILTER_TYPES = ("lp12", "lp24", "hp12", "bp12")
 LFO_STARTS = ("note", "free")
-LFO_SHAPES = ("sine", "triangle", "saw", "square", "random_step", "random_smooth")
+LFO_SHAPES = ("sine", "triangle", "saw", "square", "random_step", "random_smooth", "drawn")
+MAX_LFO_POINTS = 32
 SYNC_LENGTHS = ("off", "8bar", "4bar", "2bar", "1bar", "1/2", "1/4", "1/8", "1/16", "1/32",
                 "1/2d", "1/4d", "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t")
 MOD_SOURCES = ("env2", "env3", "lfo1", "lfo2", "lfo3", "lfo4", "velocity", "modwheel")

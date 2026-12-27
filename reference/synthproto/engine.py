@@ -45,13 +45,14 @@ def adsr(n_total: int, n_gate: int, a_ms, d_ms, s, r_ms, sr=SR) -> np.ndarray:
 
 
 def lfo(shape: str, rate: float, n: int, sr=SR, phase: float = 0.0, fade_ms: float = 1.0,
-        seed: int = 0) -> np.ndarray:
+        seed: int = 0, points: list | None = None) -> np.ndarray:
     """Worked out every BLOCK samples and a line between, as the plugin does, so a saw's or
     square's jump does not click. It starts at `phase` and reaches its full depth in `fade_ms`,
-    1 being no fade (ENG-18). `seed` picks the levels of the random shapes (ENG-19)."""
+    1 being no fade (ENG-18). `seed` picks the levels of the random shapes (ENG-19),
+    `points` are the drawn one's (ENG-20)."""
     at = np.arange(0, n + BLOCK, BLOCK)
     depth = np.clip(at / (fade_ms / 1000 * sr), 0, 1) if fade_ms > 1 else 1.0
-    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, at * rate / sr + phase, seed))
+    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, at * rate / sr + phase, seed, points))
 
 
 def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
@@ -76,9 +77,25 @@ def random_level(seed: int, cycle: np.ndarray) -> np.ndarray:
     return mix((start + n * 0x9E3779B9) & 0xFFFFFFFF) / 2.0**31 - 1
 
 
-def _lfo_shape(shape: str, cycles: np.ndarray, seed: int) -> np.ndarray:
+UNDRAWN = ((0.0, -1.0, 0.0), (0.5, 1.0, 0.0), (1.0, -1.0, 0.0))  # a triangle
+
+
+def drawn(points, ph: np.ndarray) -> np.ndarray:
+    """The line through [x, y, bend] points at a phase 0..1 (ENG-20). A bend curves the line to the next
+    point: halfway there it has done 0.5 + 0.45 * bend of the way. Of points at the same x the last
+    counts, so two of them are a jump."""
+    x, y, bend = np.array(points, dtype=float).T
+    i = np.clip(np.searchsorted(x, ph, side="right") - 1, 0, len(x) - 2)
+    t = (ph - x[i]) / np.where(x[i + 1] > x[i], x[i + 1] - x[i], 1.0)
+    half = 0.5 + 0.45 * bend[i]
+    return y[i] + (y[i + 1] - y[i]) * t / ((1 / half - 2) * (1 - t) + 1)
+
+
+def _lfo_shape(shape: str, cycles: np.ndarray, seed: int, points=None) -> np.ndarray:
     whole = np.floor(cycles)
     ph = cycles - whole
+    if shape == "drawn":
+        return drawn(points or UNDRAWN, ph)
     if shape == "random_step":
         return random_level(seed, whole)
     if shape == "random_smooth":
@@ -214,7 +231,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         **{e: adsr(n, n_gate, v[f"{e}.attack_ms"], v[f"{e}.decay_ms"], v[f"{e}.sustain"], v[f"{e}.release_ms"], sr)
            for e in ("env2", "env3")},
         **{f"lfo{i + 1}": lfo(v[f"lfo{i + 1}.shape"], rate(f"lfo{i + 1}"), n, sr, v[f"lfo{i + 1}.phase"],
-                              v[f"lfo{i + 1}.fade_ms"], seed=16 + i) for i in range(4)},
+                              v[f"lfo{i + 1}.fade_ms"], seed=16 + i,
+                              points=state.lfo_points.get(f"lfo{i + 1}")) for i in range(4)},
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

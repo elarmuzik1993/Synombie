@@ -16,12 +16,15 @@ namespace synombie::tools
     MCP each call is one undo step, in the chat the whole turn is (PAT-03), so the caller decides.
     Message thread, as the patch model is. */
 
-/** What differs from the defaults: values, routes and wavetable scripts. */
+/** What differs from the defaults: values, routes, wavetable scripts and drawn LFO shapes. */
 ToolResult getPatch (const patch::PatchState& state);
 
 ToolResult setParams (patch::Patch& patch, const nlohmann::json& args);
 ToolResult addModulation (patch::Patch& patch, const nlohmann::json& args);
 ToolResult removeModulation (patch::Patch& patch, const nlohmann::json& args);
+
+/** Draws an LFO's shape (ENG-20) from `points`, or from `steps`: levels held for equal parts of the cycle. */
+ToolResult drawLfo (patch::Patch& patch, const nlohmann::json& args);
 
 /** Turns the patch into version `choice` of `base`, 1 being the first, or with 0 back into `base`
     (SND-03). It sets everything any version moved, so a second choice replaces the first; what the

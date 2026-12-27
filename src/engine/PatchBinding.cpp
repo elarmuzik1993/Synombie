@@ -10,9 +10,9 @@
 namespace synombie::engine
 {
 
-PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, RoutesHandOver& routes,
+PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, ModulationHandOver& modulation,
                             const SongTempo& hostTempo)
-    : handOver (routes),
+    : handOver (modulation),
       tempo (hostTempo)
 {
     for (const auto& spec : schema::parameters())
@@ -36,18 +36,21 @@ PatchBinding::~PatchBinding()
 void PatchBinding::timerCallback()
 {
     pullFromHost();
-    publishRoutes();
+    publishModulation();
 }
 
-void PatchBinding::publishRoutes()
+void PatchBinding::publishModulation()
 {
     JUCE_ASSERT_MESSAGE_MANAGER_IS_LOCKED
     handOver.freeRetired();
-    if (model.state().mods == published)
+    const auto& now = model.state();
+    if (now.mods == publishedRoutes && now.lfoPoints == publishedShapes)
         return;
-    auto next = std::make_unique<dsp::ModRoutes> (render::voiceRoutes (model.state()));
-    if (handOver.publish (next))
-        published = model.state().mods;
+    auto next = std::make_unique<dsp::VoiceModulation> (render::voiceModulation (now));
+    if (! handOver.publish (next))
+        return;
+    publishedRoutes = now.mods;
+    publishedShapes = now.lfoPoints;
 }
 
 double PatchBinding::hostValue (std::size_t index) const
@@ -131,7 +134,7 @@ patch::LoadedPreset PatchBinding::loadPresetJson (std::string_view text)
     model.reset (loaded.state);
     pushed.assign (parameters.size(), std::numeric_limits<double>::quiet_NaN()); // every one goes out
     pushToHost (false);                                                          // restoring state is no user gesture
-    publishRoutes();
+    publishModulation();
     return loaded;
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "synombie/dsp/Lfo.h"
+
 #include <array>
 #include <cstddef>
 
@@ -34,7 +36,7 @@ enum class ModTarget
 inline constexpr std::size_t numModSources = 8;
 inline constexpr std::size_t numModTargets = 7;
 
-/** The mod matrix a voice plays, built whole off the audio thread and handed over (R20, R21): one
+/** The mod matrix a voice plays: one
     amount for every source and target pair, 0 where there is no route. Its size is fixed, so its
     cost does not depend on what the AI wrote (R07), and every amount can glide on its own (R26).
 
@@ -52,6 +54,14 @@ struct ModRoutes
     {
         return amounts[static_cast<std::size_t> (s)][static_cast<std::size_t> (t)];
     }
+};
+
+/** What the patch has of modulation that is not a knob, built whole off the audio thread and handed over
+    in one piece (R20, R21), so an edit that changes both a route and a drawn shape lands at once. */
+struct VoiceModulation
+{
+    ModRoutes routes {};
+    LfoCurves curves {};
 };
 
 } // namespace synombie::dsp

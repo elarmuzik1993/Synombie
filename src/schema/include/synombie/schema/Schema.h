@@ -2,6 +2,7 @@
 
 #include "synombie/schema/ParamSpec.h"
 
+#include <cstddef>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,6 +32,9 @@ std::span<const std::string_view> modSources() noexcept;
 
 /** Most mod routes a patch may hold. */
 inline constexpr int maxModRoutes = 32;
+
+/** Points in one drawn LFO shape (ENG-20): 16 held steps are two each. */
+inline constexpr std::size_t maxLfoPoints = 32;
 
 /** One line per parameter, or for groups that are alike one for all ("osc1/osc2.level"), plus the mod sources: the form
    that goes into the LLM's system prompt and the MCP server instructions. Identical to the prototype's

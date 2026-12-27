@@ -102,6 +102,43 @@ TEST_CASE ("get_patch shows what differs from the defaults", "[tools]")
     CHECK (shown["modulation"][0]["source"] == "lfo2");
 }
 
+TEST_CASE ("draw_lfo takes steps or points, and get_patch shows them (ENG-20)", "[tools][lfo]")
+{
+    patch::Patch p;
+    CHECK_FALSE (json::parse (tools::getPatch (p.state()).text).contains ("lfo_points"));
+    const auto steps = tools::drawLfo (p, args ("draw_lfo", R"({"lfo":"lfo2","steps":[1,-1,0.5,-1]})"));
+    REQUIRE_FALSE (steps.isError);
+    const auto held = json::parse ("[[0,1,0],[0.25,1,0],[0.25,-1,0],[0.5,-1,0],[0.5,0.5,0],[0.75,0.5,0],[0.75,-1,0],"
+                                   "[1,-1,0]]");
+    CHECK (json::parse (steps.text)["points"] == held);
+    CHECK_THAT (json::parse (steps.text)["summary"].get<std::string>(), ContainsSubstring ("lfo2 shape drawn"));
+    auto shown = json::parse (tools::getPatch (p.state()).text);
+    CHECK (shown["lfo_points"] == json { { "lfo2", held } });
+    CHECK (shown["non_default_values"]["lfo2.shape"] == "drawn");
+
+    // Some models send lists as text; it means the same.
+    patch::Patch text;
+    REQUIRE_FALSE (tools::drawLfo (text, args ("draw_lfo", R"({"lfo":"lfo2","steps":"[1,-1,0.5,-1]"})")).isError);
+    CHECK (text.state() == p.state());
+
+    REQUIRE_FALSE (tools::drawLfo (p, args ("draw_lfo", R"({"lfo":"lfo2","points":[[0,0],[1,1,0.5]]})")).isError);
+    CHECK (p.state().lfoPoints.at ("lfo2").size() == 2);
+
+    const auto before = p.state();
+    for (const auto* bad :
+         { R"({})", R"({"lfo":"lfo1"})", R"({"lfo":4,"steps":[0,1]})", R"({"lfo":"lfo7","steps":[0,1]})",
+           R"({"lfo":"lfo1","steps":[1]})", R"({"lfo":"lfo1","steps":[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0]})",
+           R"({"lfo":"lfo1","steps":[0,"up"]})", R"({"lfo":"lfo1","steps":[0,1],"points":[[0,0],[1,0]]})",
+           R"({"lfo":"lfo1","points":[[0,0],[0.5,1]]})" })
+    {
+        CAPTURE (bad);
+        const auto refused = tools::drawLfo (p, json::parse (bad));
+        CHECK (refused.isError);
+        CHECK_FALSE (refused.text.empty());
+    }
+    CHECK (p.state() == before);
+}
+
 TEST_CASE ("a second variation replaces the first and keeps what the user changed (SND-03)", "[tools][variations]")
 {
     const patch::PatchState base;

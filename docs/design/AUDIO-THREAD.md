@@ -73,7 +73,8 @@ keeps the never list.
 - **R15. Stepped parameters switch without a click.** Ints and enums cannot glide, so their
   stage hides the switch: a change of `osc*.unison_voices` fades the added voices in and the
   removed ones out over 5 ms, keeping the others' phase; a filter mode change (lp12, lp24, hp12,
-  bp12) crossfades the old and new filter over 5 ms, and one made during a fade waits for its end; an LFO shape change keeps its phase.
+  bp12) crossfades the old and new filter over 5 ms, and one made during a fade waits for its end; an LFO shape change keeps its phase, and a
+  new drawing of the shape that plays fades in over 5 ms.
 - **R16. A batch may land across one block boundary.** `set_params` is all-or-nothing in the
   patch model (PAT-02), but its values reach the audio thread as separate atomics, so half a
   batch can sound for one block before the rest; R13 hides that. When a batch also changes a
@@ -81,14 +82,15 @@ keeps the never list.
 
 ## 4. Structures (R20 to R28)
 
-A structure is patch state larger than one number. SYNOMBIE has two:
+A structure is patch state larger than one number. SYNOMBIE has three:
 
 | Structure | Holds | Built by | Fixed size |
 | --- | --- | --- | --- |
 | `ModRoutes` | One amount for every source and target pair a voice has, 0 where there is no route, in the target's own units (octaves for the cutoff) | Message thread, on any route change | At most one route per source and target pair: 8 sources × the modulatable parameters |
+| `LfoCurves` | The drawn shape of each LFO (ENG-20): its points, not a table of values, which would smear a jump over 16 ms of an 8-bar cycle | Message thread, with `ModRoutes` in one hand-over (`VoiceModulation`), so an edit that changes both lands at once | 32 points for each of 4 LFOs, 3 KB; at most 32 are searched per voice and LFO every 32 samples (R07) |
 | `Wavetable` (one per oscillator) | 64 frames × 2,048 samples (512 KB) and its band-limited copies, each with at most an eighth more harmonics than the last (1 to 1,023; a copy of few harmonics stored shorter, 256 samples at least) | Build worker, from the expression (WT-01, WT-03) | About 16 MB with the copies; a table whose frames are all alike keeps one frame |
 
-A third is added here first, with its reason, if the engine ever needs one.
+A fourth is added here first, with its reason, if the engine ever needs one.
 
 - **R20. Built whole, immutable, off the audio thread.** A structure is complete and sized for
   the current sample rate before the audio thread sees it, and nobody changes it afterwards.
@@ -119,7 +121,7 @@ A third is added here first, with its reason, if the engine ever needs one.
   A table that arrives while a fade is running stays in the forward ring until the fade ends
   (at most 5 ms later); if a newer one arrives meanwhile, the waiting one is skipped and returned
   unused (R21). So three tables never sound at once, and no fade is cut short.
-- **R26. Route amounts glide.** When `ModRoutes` changes, each route's amount moves from its old
+- **R26. Route amounts glide.** When the routes in `VoiceModulation` change, each route's amount moves from its old
   value to the new one over 20 ms (R13); an added route starts at 0, a removed one fades to 0.
   So `add_modulation`, `remove_modulation` and a Reject that removes routes never click.
 - **R27. A full hand-over waits on the producer side.** When the forward ring is full, the patch
@@ -223,7 +225,7 @@ A third is added here first, with its reason, if the engine ever needs one.
 | R92 | Hand-over stress test: knob writes and structure swaps from another thread while rendering; zero allocations, no missed deadline, and afterwards the sound of a new instance given the same patch | R10, R20 to R27 | Built for the engine (`tests/integration/HandOverStressTests.cpp`); wavetable swaps still only in the prototype (`reference/rt/rt_handoff.cpp`, ctest `stress:`) until M4 |
 | R93 | `tsan` and `asan` presets and the CI sanitizer job | R02, R62, R70 | Built |
 | R94 | Chat-turn render test: a 5-change `set_params`, an `add_modulation`, a change of wavetable, then Reject, all mid-note; zero allocations, largest sample step within the plain renders', output finite, and the note ends as if never touched | R13 to R16, R25, R26 | Built (`tests/audio/MidNoteChangeTests.cpp`); a scripted table joins it in M4 |
-| R95 | Stepped-parameter test: every whole-number, on/off and choice row of the schema through its values mid-note, apart and faster than a fade, no click | R15 | Built (`tests/audio/MidNoteChangeTests.cpp`) |
+| R95 | Stepped-parameter test: every whole-number, on/off and choice row of the schema through its values mid-note, apart and faster than a fade, no click; and drawn LFO shapes changed every 29 ms | R15 | Built (`tests/audio/MidNoteChangeTests.cpp`) |
 | R96 | Patch fuzz: 200 random patches inside the schema's ranges, with every route, each jumping to another mid-note; no NaN or infinite sample. The heaviest patch (R35), block by block, inside the deadline | R35, R36 | Built (`tests/audio/PatchFuzzTests.cpp`, `PerformanceTests.cpp`) |
 | R97 | Ears-while-playing test: `render_and_analyze` on the analysis worker while the live engine renders; the live thread counts zero allocations and its output matches a render without the ears | R51, R60, R62 | M2, with the ears port |
 | R98 | Four instances on four threads, each edited through its own registry; each output matches its solo render | R62, R63 (HST-04) | M3, with MCP |

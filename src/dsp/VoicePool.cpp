@@ -287,7 +287,7 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         lfoPhases[i].advance (n);
         freeLfos[i].advance (current.lfoCycles[i]);
         const auto isFree = targets.lfos[i].free;
-        current.lfoJumped[i] = isFree != wasFree[i] || (isFree && freePlaced[i]);
+        current.lfoJumped[i] = isFree != wasFree[i] || (isFree && freePlaced[i]) || redrawn[i];
     }
     for (auto& source : amounts)
         for (auto& g : source)
@@ -318,8 +318,9 @@ void VoicePool::startLfoJumps (Voice& v, const VoiceSettings& targets) const noe
             continue;
         const auto& lfo = targets.lfos[i];
         const auto offset = current.from.lfoPhases[i];
-        const auto before = (wasFree[i] ? freeBefore[i] : v.lfos[i]).value (lfo.shape, offset);
-        const auto after = (lfo.free ? current.from.freeLfos[i] : v.lfos[i]).value (lfo.shape, offset);
+        const auto before = (wasFree[i] ? freeBefore[i] : v.lfos[i]).value (lfo.shape, offset, curves[i]);
+        const auto after =
+            (lfo.free ? current.from.freeLfos[i] : v.lfos[i]).value (lfo.shape, offset, targets.curves[i]);
         v.lfoJumps[i].jump (v.lfoJumps[i].value + before - after);
         v.lfoJumps[i].aim (0.0, std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds))));
     }
@@ -369,7 +370,8 @@ VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings&
     {
         const auto& settings = targets.lfos[i];
         const auto& running = settings.free ? at.freeLfos[i] : v.lfos[i];
-        return v.lfoDepths[i] * (running.value (settings.shape, at.lfoPhases[i]) + v.lfoJumps[i].value);
+        return v.lfoDepths[i]
+            * (running.value (settings.shape, at.lfoPhases[i], targets.curves[i]) + v.lfoJumps[i].value);
     };
     const std::array<double, numModSources> sources { v.env2.value(), v.env3.value(), lfo (0),    lfo (1),
                                                       lfo (2),        lfo (3),        v.velocity, at.wheel };
@@ -387,6 +389,8 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
 
     aimGlides (targets);
     filterControl.aim (targets.filter);
+    for (std::size_t i = 0; i < numLfos; ++i)
+        redrawn[i] = targets.lfos[i].shape == LfoShape::drawn && ! (targets.curves[i] == curves[i]);
     current.amp = Adsr::coefficients (targets.amp, sampleRate);
     current.env2 = Adsr::coefficients (targets.env2, sampleRate);
     current.env3 = Adsr::coefficients (targets.env3, sampleRate);
@@ -404,6 +408,11 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
             wasFree[i] = targets.lfos[i].free;
         freeBefore = freeLfos;
         freePlaced = {};
+        if (start == 0)
+        {
+            curves = targets.curves;
+            redrawn = {};
+        }
     }
 }
 

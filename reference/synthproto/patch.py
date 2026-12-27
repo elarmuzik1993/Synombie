@@ -45,6 +45,7 @@ class PatchState:
     values: dict[str, Any] = field(default_factory=schema.defaults)
     mods: list[ModRoute] = field(default_factory=list)
     wt_scripts: dict[str, str] = field(default_factory=dict)  # "osc1" -> script
+    lfo_points: dict[str, list[list[float]]] = field(default_factory=dict)  # "lfo1" -> [[x, y, bend], ...]
     meta: dict[str, Any] = field(default_factory=lambda: {"name": "Init", "tags": []})
 
     def clone(self) -> "PatchState":
@@ -92,6 +93,31 @@ def coerce(pid: str, value: Any) -> tuple[Any, str | None]:
     else:
         value = float(value)
     return value, warn
+
+
+def check_lfo_points(lfo: str, points: Any) -> tuple[list[list[float]], list[str]]:
+    """A drawn LFO shape (ENG-20): [x, y] or [x, y, bend] points over one cycle. Returns them with every
+    bend filled in, and warnings; raises PatchError."""
+    if f"{lfo}.shape" not in schema.BY_ID:
+        raise PatchError(f"Unknown LFO '{lfo}'")
+    if not isinstance(points, list) or not 2 <= len(points) <= schema.MAX_LFO_POINTS:
+        raise PatchError(f"points must be a list of 2 to {schema.MAX_LFO_POINTS} [x, y, bend]")
+    out, clamped = [], False
+    for n, p in enumerate(points, 1):
+        if not isinstance(p, list) or not 2 <= len(p) <= 3 or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in p):
+            raise PatchError(f"point {n} must be [x, y] or [x, y, bend], all numbers")
+        x, y, bend = [float(v) for v in p] + [0.0] * (3 - len(p))
+        if not 0 <= x <= 1:
+            raise PatchError(f"point {n}: x must be 0..1")
+        if out and x < out[-1][0]:
+            raise PatchError(f"point {n}: x must not be less than the point before's")
+        held = [x, max(-1.0, min(1.0, y)), max(-1.0, min(1.0, bend))]
+        clamped = clamped or held != [x, y, bend]
+        out.append(held)
+    if out[0][0] != 0 or out[-1][0] != 1:
+        raise PatchError("the first point must be at x 0 and the last at x 1")
+    return out, ["y and bend clamped to -1..1"] if clamped else []
 
 
 class Patch:
@@ -204,6 +230,13 @@ class Patch:
         self.state.wt_scripts[osc] = script
         self.state.values[f"{osc}.wavetable"] = "custom"
 
+    def set_lfo_points(self, lfo: str, points: Any) -> dict:
+        """Draws an LFO's shape and switches the LFO to it."""
+        checked, warnings = check_lfo_points(lfo, points)
+        self.state.lfo_points[lfo] = checked
+        self.state.values[f"{lfo}.shape"] = "drawn"
+        return {"lfo": lfo, "points": checked, "warnings": warnings}
+
 
 # ---------------- diff
 def diff(a: PatchState, b: PatchState) -> list[dict]:
@@ -216,6 +249,9 @@ def diff(a: PatchState, b: PatchState) -> list[dict]:
     for k in sorted(set(am) | set(bm)):
         if am.get(k) != bm.get(k):
             out.append({"kind": "mod", "id": f"{k[0]}->{k[1]}", "from": am.get(k), "to": bm.get(k)})
+    for name in sorted(set(a.lfo_points) | set(b.lfo_points)):
+        if a.lfo_points.get(name) != b.lfo_points.get(name):
+            out.append({"kind": "lfo", "id": name, "from": a.lfo_points.get(name), "to": b.lfo_points.get(name)})
     for osc in sorted(set(a.wt_scripts) | set(b.wt_scripts)):
         if a.wt_scripts.get(osc) != b.wt_scripts.get(osc):
             out.append({"kind": "wavetable", "id": osc, "from": a.wt_scripts.get(osc), "to": b.wt_scripts.get(osc)})
@@ -234,6 +270,8 @@ def describe_diff(d: list[dict]) -> str:
     for c in d:
         if c["kind"] == "wavetable":
             parts.append(f"{c['id']} wavetable script {'set' if c['to'] else 'cleared'}")
+        elif c["kind"] == "lfo":
+            parts.append(f"{c['id']} shape {'drawn' if c['to'] else 'cleared'}")
         else:
             p = schema.BY_ID.get(c["id"]) if c["kind"] == "param" else None
             unit = f" {p.unit}" if p is not None and p.unit else ""
@@ -253,6 +291,7 @@ def to_json(state: PatchState) -> str:
         "values": {k: v for k, v in state.values.items() if d[k] != v},
         "mods": [{"source": r.source, "target": r.target, "amount": r.amount} for r in state.mods],
         "wavetables": state.wt_scripts,
+        **({"lfos": state.lfo_points} if state.lfo_points else {}),
     }, indent=1, sort_keys=True)
 
 
@@ -282,4 +321,7 @@ def from_json(text: str) -> tuple[PatchState, list[str]]:
     for m in raw.get("mods", []):
         p.add_modulation(m["source"], m["target"], m["amount"])
     st.wt_scripts = dict(raw.get("wavetables", {}))
+    for name, points in raw.get("lfos", {}).items():
+        st.lfo_points[name], w = check_lfo_points(name, points)
+        warns += w
     return st, warns

@@ -6,6 +6,7 @@ add_library(synombie_patch STATIC
     Coerce.cpp
     Diff.cpp
     Idle.cpp
+    LfoPoints.cpp
     Patch.cpp
     PatchState.cpp
     Preset.cpp)

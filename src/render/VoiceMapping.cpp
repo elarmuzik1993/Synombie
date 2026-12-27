@@ -154,14 +154,15 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
     s.env3 = envelope (envelopes[2]);
 
     // lfo*.shape's options in schema order.
-    static constexpr std::array<dsp::LfoShape, 6> shapes { dsp::LfoShape::sine,       dsp::LfoShape::triangle,
+    static constexpr std::array<dsp::LfoShape, 7> shapes { dsp::LfoShape::sine,       dsp::LfoShape::triangle,
                                                            dsp::LfoShape::saw,        dsp::LfoShape::square,
-                                                           dsp::LfoShape::randomStep, dsp::LfoShape::randomSmooth };
+                                                           dsp::LfoShape::randomStep, dsp::LfoShape::randomSmooth,
+                                                           dsp::LfoShape::drawn };
     for (std::size_t i = 0; i < lfos.size(); ++i)
     {
         const auto& length = syncOf (values, i);
         const auto fadeMs = at (values, lfos[i].fade);
-        s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 5))],
+        s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 6))],
                       length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo),
                       at (values, lfos[i].start) >= 0.5, at (values, lfos[i].phase),
                       fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };

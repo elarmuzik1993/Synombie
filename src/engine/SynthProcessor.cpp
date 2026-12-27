@@ -215,13 +215,14 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     auto settings = voiceMapping.map (blockValues, songTempo.get());
     const auto effects = voiceMapping.mapEffects (blockValues);
 
-    // The newest mod routes, copied out so their object goes straight back to be freed (R21).
-    if (auto* newest = routesHandOver.takeNewest())
+    // The newest mod routes and drawn shapes, copied out so their object goes straight back to be freed (R21).
+    if (auto* newest = modulationHandOver.takeNewest())
     {
-        routes = *newest;
-        routesHandOver.retire (newest);
+        modulation = *newest;
+        modulationHandOver.retire (newest);
     }
-    settings.routes = routes;
+    settings.routes = modulation.routes;
+    settings.curves = modulation.curves;
     placeFreeLfos();
 
     // Split the block at each MIDI event, so notes start on their exact sample.

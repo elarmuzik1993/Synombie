@@ -4,6 +4,7 @@
 
 #include "synombie/patch/CloseMatches.h"
 #include "synombie/patch/Coerce.h"
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/Schema.h"
 
 #include <algorithm>
@@ -239,6 +240,23 @@ EditResult Patch::setWavetableScript (std::string_view osc, std::string script)
 
     EditResult result;
     result.changes = diff (before, current);
+    return result;
+}
+
+EditResult Patch::setLfoPoints (std::string_view lfo, const nlohmann::json& points)
+{
+    auto checked = checkLfoPoints (lfo, points);
+    if (! checked.ok())
+        return refuse (std::move (checked.error));
+
+    const auto before = current;
+    const auto shape = std::string (lfo) + ".shape";
+    current.lfoPoints.insert_or_assign (std::string (lfo), std::move (checked.points));
+    current.values[*indexOf (shape)] = coerce (shape, "drawn").value;
+
+    EditResult result;
+    result.changes = diff (before, current);
+    result.warnings = std::move (checked.warnings);
     return result;
 }
 

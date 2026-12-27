@@ -270,7 +270,7 @@ bool ChatWorker::rememberStep (std::optional<std::uint64_t> before, std::optiona
     if (ownSteps.size() >= patch::Patch::maxUndoSteps)
         ownSteps.erase (ownSteps.begin());
     const auto& state = binding.patch().state();
-    ownSteps.push_back ({ *made, turn, std::move (loaded), state.mods, state.wavetableScripts });
+    ownSteps.push_back ({ *made, turn, std::move (loaded), state.mods, state.wavetableScripts, state.lfoPoints });
     return true;
 }
 
@@ -487,7 +487,7 @@ bool ChatWorker::canUndo() const noexcept
         return false;
     const auto& last = ownSteps.back();
     return patch.newestStep() == last.step && patch.state().mods == last.mods
-        && patch.state().wavetableScripts == last.scripts;
+        && patch.state().wavetableScripts == last.scripts && patch.state().lfoPoints == last.shapes;
 }
 
 void ChatWorker::undo()

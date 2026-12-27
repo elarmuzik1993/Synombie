@@ -2,6 +2,7 @@
 
 #include "Text.h"
 
+#include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/Schema.h"
 
 #include <map>
@@ -27,6 +28,27 @@ nlohmann::json lookup (const Map& map, const typename Map::key_type& key)
 {
     const auto it = map.find (key);
     return it == map.end() ? nlohmann::json() : nlohmann::json (it->second);
+}
+
+/** The changes between two maps by name: drawn shapes as JSON, or scripts. */
+template<typename Map>
+void diffByName (const Map& before, const Map& after, Change::Kind kind, std::vector<Change>& out)
+{
+    std::set<std::string> names;
+    for (const auto* map : { &before, &after })
+        for (const auto& [name, value] : *map)
+            names.insert (name);
+    for (const auto& name : names)
+        if (auto from = lookup (before, name), to = lookup (after, name); from != to)
+            out.push_back ({ kind, name, std::move (from), std::move (to) });
+}
+
+std::map<std::string, nlohmann::json> drawnShapes (const PatchState& state)
+{
+    std::map<std::string, nlohmann::json> out;
+    for (const auto& [lfo, points] : state.lfoPoints)
+        out[lfo] = toJson (points);
+    return out;
 }
 
 // The prototype's fmt(): a float to four significant digits, null as none.
@@ -64,14 +86,8 @@ std::vector<Change> diff (const PatchState& before, const PatchState& after)
         if (auto from = lookup (a, key), to = lookup (b, key); from != to)
             out.push_back ({ Change::Kind::mod, key.first + "->" + key.second, std::move (from), std::move (to) });
 
-    std::set<std::string> oscillators;
-    for (const auto& [osc, script] : before.wavetableScripts)
-        oscillators.insert (osc);
-    for (const auto& [osc, script] : after.wavetableScripts)
-        oscillators.insert (osc);
-    for (const auto& osc : oscillators)
-        if (auto from = lookup (before.wavetableScripts, osc), to = lookup (after.wavetableScripts, osc); from != to)
-            out.push_back ({ Change::Kind::wavetable, osc, std::move (from), std::move (to) });
+    diffByName (drawnShapes (before), drawnShapes (after), Change::Kind::lfo, out);
+    diffByName (before.wavetableScripts, after.wavetableScripts, Change::Kind::wavetable, out);
 
     return out;
 }
@@ -85,6 +101,11 @@ std::string describeDiff (std::span<const Change> changes)
         {
             const bool set = c.to.is_string() && ! c.to.get<std::string>().empty();
             parts.push_back (c.id + " wavetable script " + (set ? "set" : "cleared"));
+            continue;
+        }
+        if (c.kind == Change::Kind::lfo)
+        {
+            parts.push_back (c.id + " shape " + (c.to.is_null() ? "cleared" : "drawn"));
             continue;
         }
 
