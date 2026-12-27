@@ -90,6 +90,10 @@ Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instance
 - [ ] Live feed of MCP edits, each undoable (MCP-04)
 - [ ] Re-run the host and provider matrices
 
+### R1 · Installers and test release
+
+Added on 2026-12-27 (user); not in the estimates above. After M3, so that testers' builds hold their keys and their MCP port safely, and before M4. Its gate and tasks are in the [roadmap](../ROADMAP.md) (REL-04 to REL-06).
+
 ### M4 · Wavetables and evaluation (1 to 2 weeks)
 
 Gate: the go/no-go decision is made and written down.
@@ -134,7 +138,7 @@ Committed only after a go. Requirement IDs refer to the product-phase table in t
 
 ### P3 · Release and beta (3 weeks)
 
-- [ ] Signed and notarised installers (REL-01)
+- [ ] Signed and notarised installers for everyone, from R1's: Windows signing is what is left (REL-01)
 - [ ] Licence activation, crash reporting, update check (REL-02)
 - [ ] Factory presets in the Monolit Beatz style (REL-03)
 - [ ] Website and docs; distribute through MONOLITHUB

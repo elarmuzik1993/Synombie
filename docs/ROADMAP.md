@@ -145,11 +145,27 @@ result here as a dated line.
   - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library
         folder, in the new `storage` module. Audio previews, auto-tags and the prompt
         come with sounds saved from History (LIB-03)
+- [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
+  Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
+  chat turn, updates to a second version with an old project intact, and uninstalls it.
+  - [ ] Before anything is packed: M2's keys in the OS keychain (NFR-06), as testers cannot set environment variables
+        for a DAW, and M3's MCP token (NFR-07)
+  - [ ] Manufacturer and plugin code settled for good, and states saved by this version kept as fixtures that every
+        later one must load (REL-06)
+  - [ ] Mac builds for Apple silicon and Intel (NFR-09), with `lipo -archs` checking both in CI; the build's lowest macOS
+        (11.0) and the RDD's (13) made the same
+  - [ ] Windows builds that need no Visual C++ runtime installed first
+  - [ ] Installers: macOS `.pkg`, Windows `.exe`, Linux `.tar.gz` with an install script (REL-04)
+  - [ ] A Release workflow, run by hand on a version tag: builds, checks, packs, and drafts a GitHub release (REL-05)
+  - [ ] macOS signing and notarisation, once there is an Apple Developer account (PO-10): without it a Mac blocks the
+        download
+  - [ ] Install, update and uninstall tried on a clean machine of each kind, then a build to named testers
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
 
-## Before any build leaves the M1 Mac
+## After a go
 
-- Universal macOS binary (`arm64;x86_64`, menu below): the RDD requires Intel Macs too (NFR-09)
+P1 to P3 are in [design/PLAN.md](design/PLAN.md). P3 makes R1's installers public: Windows signing, licence activation,
+the update check, factory presets, the website and the beta.
 
 ## Menu: built when a plugin needs it
 
@@ -190,11 +206,6 @@ the repo's rules: pinned, run through the presets, a CI job once added.
 - Benchmark of the DSP (Catch2 `BENCHMARK`) and a CI job that flags slowdowns
 - Code coverage from the Ubuntu job (gcov or llvm-cov), uploaded as a report artifact, to
   show the DSP paths the tests miss
-- macOS universal binary: `CMAKE_OSX_ARCHITECTURES` `arm64;x86_64` for the builds a plugin
-  ships (today's are Apple Silicon only, so Intel and Rosetta hosts cannot load them), with
-  `lipo -archs` checking both slices in CI. Needed before any macOS release
-- Signing and packaging, off by default and skipped without secrets: macOS Developer ID signing
-  and notarization, Windows code signing, an installer, version from git tags
 
 **Only if a plugin targets them**
 - Windows on ARM (arm64 MSVC build and a CI job), once hosts there matter

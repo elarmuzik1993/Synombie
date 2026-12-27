@@ -31,7 +31,7 @@ The template's layout, commands and rules (AGENTS.md) win over anything in this 
 | Identity DSP Workspace Gain (Dspw, Dwgn) | SYNOMBIE identity | Run scripts/new-plugin.sh with name SYNOMBIE, prefix synombie, a new plugin code, and the manufacturer code used for Sledge Distortion |
 | Effect plugin, VST3 and AU | Instrument with MIDI in; Standalone, VST3, AU (HST-01) | IS\_SYNTH TRUE, NEEDS\_MIDI\_INPUT TRUE, AU type MusicDevice and auval aumu, Standalone added to the formats |
 | JUCE\_USE\_CURL=0 | HTTPS on Linux for the chat (PRV-02) | JUCE\_USE\_CURL=1 on the engine layer, libcurl in the Linux script |
-| macOS builds arm64 only | Apple silicon and Intel (NFR-09) | Universal binary (template menu item) before any build leaves the M1 Mac |
+| macOS builds arm64 only | Apple silicon and Intel (NFR-09) | Universal binary, in R1, before any build leaves the M1 Mac |
 | tsan preset fails to link | ThreadSanitizer clean (NFR-02) | Fix the allocation counter against TSan's operator new (template menu item), in M1 |
 | Public repository, AGPLv3 through JUCE | Decided: open source under AGPLv3 (PO-06) | LICENSE.md holds AGPLv3; the repo stays public; keys are never committed |
 
@@ -87,6 +87,49 @@ codex mcp add synombie --url http://127.0.0.1:47800/mcp \
 ```
 
 **Smoke test for each way in:** ask for "dark reese bass", check a diff card or live feed entry appears, press Undo, and confirm the turn is in the log.
+
+## Installers and releases
+
+Planned for R1 ([roadmap](../ROADMAP.md)); nothing here is built yet. The commands and file names are the intended shape, and are corrected as each part lands.
+
+**Two kinds of release**
+
+| | Test release (R1) | Public release (P3) |
+| --- | --- | --- |
+| For | Named testers, sent the files | Everyone, from the release's page |
+| Version | 0.x, tag like `v0.2.0` | 1.0 and on |
+| macOS | Signed and notarised | The same |
+| Windows | Unsigned: SmartScreen warns, so the tester notes say what to click | Signed (PO-10) |
+| Needs first | M3's gate | Go decision, trademark check (PO-09), REL-02 and REL-03 |
+
+**What each installer holds**
+
+| Platform | Made with | Puts |
+| --- | --- | --- |
+| macOS `.pkg`, universal | `pkgbuild` and `productbuild`, which come with Xcode's tools | VST3 and AU in `/Library/Audio/Plug-Ins/`, the app in `/Applications` |
+| Windows `.exe` | Inno Setup, pinned like the other tools | VST3 in `C:\Program Files\Common Files\VST3`, the app in `C:\Program Files\SYNOMBIE`, and an uninstaller |
+| Linux `.tar.gz` | `tar`, with an install script | VST3 in `~/.vst3`, the app in `~/.local/bin` |
+
+Each also holds LICENSE.md, NOTICE and a link to the tagged source, as the AGPL asks. None touches the user's own files: the library folder and `settings.json` (`src/storage`). macOS has no uninstaller of its own, so the package comes with a small script for it.
+
+**Making a release**
+
+1. On a branch: set the version in `cmake/PluginIdentity.cmake`, write the release notes, add this version's saved states to the fixtures.
+2. `bash scripts/verify.sh`, merge, then run CI by hand on `main`: all jobs green.
+3. Tag the merge commit `v<version>` and push the tag.
+4. Actions, Release, Run workflow on the tag. It builds with link-time optimisation on, runs the tests, pluginval and `auval` on those files, signs, packs, notarises, and drafts a GitHub release with checksums.
+5. Download the draft's files and do the installer checks of the test plan on clean machines.
+6. Test release: send the files to the testers yourself, as only the repository's collaborators can open a draft, and publishing it, even as a pre-release, makes it public. Public release: publish the draft. Record either as a dated line in the roadmap.
+
+**When a release is bad:** never replace its files or move its tag. Mark it as withdrawn, fix, and release the next number.
+
+**Signing**
+
+- **macOS:** the plugins and the app are signed with a Developer ID Application certificate and the package with a Developer ID Installer one. Then `xcrun notarytool submit --wait` and `xcrun stapler staple`, so it also opens offline. All need a paid Apple Developer account.
+- **Windows:** a cloud signing service or a certificate from an authority. Prices and who may apply change, so check both when PO-10 is decided.
+- **Secrets:** certificates and passwords live only in GitHub's encrypted secrets, in an environment that asks for approval. The workflow runs without them too, and then names its files `unsigned`.
+
+**On the developer's Mac:** remove the copy in `~/Library/Audio/Plug-Ins/VST3` before trying an installer, or a host may load that one instead.
 
 ## Working rules
 
