@@ -175,6 +175,30 @@ TEST_CASE ("only what is heard moves", "[render][variations]")
     CHECK (render::makeVariations (patchWith ({ { "osc1.enabled", false } }), {}).empty());
 }
 
+TEST_CASE ("a variation stays in tune: how far the pitch jumps or falls is left alone", "[render][variations][pitch]")
+{
+    const auto moved = movedIn (patchWith ({ { "voice.pitch_st", 5 },
+                                             { "voice.tune_cents", 10 },
+                                             { "env2.sustain", 0.5 },
+                                             { "env3.sustain", 0.5 },
+                                             { "lfo1.depth", 0.5 } },
+                                           { { "env3", "voice.pitch_st", 0.25 },
+                                             { "lfo1", "voice.pitch_st", 0.25 },
+                                             { "env2", "lfo1.depth", 0.5 },
+                                             { "lfo2", "voice.tune_cents", 0.15 } }));
+    for (const auto* id : { "voice.pitch_st", "voice.tune_cents", "lfo1.depth", "env3->voice.pitch_st",
+                            "lfo1->voice.pitch_st", "env2->lfo1.depth", "env2.sustain", "env3.sustain" })
+    {
+        INFO (id);
+        CHECK_FALSE (moved.contains (id));
+    }
+    for (const auto* id : { "env3.decay_ms", "lfo1.rate_hz", "lfo2.rate_hz", "lfo2->voice.tune_cents" }) // vibrato may
+    {
+        INFO (id);
+        CHECK (moved.contains (id));
+    }
+}
+
 TEST_CASE ("a table morphs exactly when its frames differ", "[render][wavetable]")
 {
     for (const auto option : schema::find ("osc1.wavetable")->options)

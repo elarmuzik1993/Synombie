@@ -217,6 +217,78 @@ TEST_CASE ("the live sound is the same while the ears work, with no allocation (
     CHECK (difference <= 0.0f);
 }
 
+namespace
+{
+/** Every target of the word is met. */
+void meets (const json& m, const json& target)
+{
+    for (const auto& [field, range] : target.items())
+    {
+        INFO (field << " in " << m.dump());
+        REQUIRE (m[field].is_number());
+        if (range[0].is_number())
+            CHECK (m[field].get<double>() >= range[0].get<double>());
+        if (range[1].is_number())
+            CHECK (m[field].get<double>() <= range[1].get<double>());
+    }
+}
+
+/** A recipe's or technique's knobs and routes, onto the patch. */
+void add (patch::Patch& p, const json& guide, const char* section, const std::string& name)
+{
+    for (const auto& entry : guide[section])
+    {
+        if (entry["name"] != name)
+            continue;
+        std::vector<patch::ParamEdit> edits;
+        for (const auto& [id, value] : entry["knobs"].items())
+            edits.push_back ({ id, value });
+        REQUIRE (p.setParams (edits).ok());
+        for (const auto& r : entry["routes"])
+            REQUIRE (p.addModulation (r[0].get<std::string>(), r[1].get<std::string>(), r[2]).ok());
+        return;
+    }
+    FAIL ("no " << name);
+}
+} // namespace
+
+TEST_CASE ("the guide's vibrato and pitch drop measure as they should (SND-02, EAR-05)", "[mcp][ears][engine][guide]")
+{
+    const auto guide = json::parse (tools::soundGuide());
+
+    SECTION ("a vibrato within its word's target, and from the wheel, silent until it moves")
+    {
+        patch::Patch p;
+        add (p, guide, "recipes", "Mellow keys");
+        const auto plain = render::renderNote (p.state());
+        add (p, guide, "techniques", "Singer's vibrato");
+        meets (check (p.state(), 3.0, 60), guide["targets"]["vibrato"]);
+
+        REQUIRE (p.setParams (std::vector<patch::ParamEdit> { { "lfo2.depth", 0 } }).ok());
+        REQUIRE (p.addModulation ("modwheel", "lfo2.depth", 1).ok());
+        CHECK (render::renderNote (p.state()).left == plain.left);
+    }
+    SECTION ("a drop is over before the ears take the pitch, and leaves the sound its words")
+    {
+        const auto name = GENERATE (as<std::string> {}, "808 sub bass", "Pluck");
+        INFO (name);
+        patch::Patch p;
+        add (p, guide, "recipes", name);
+        add (p, guide, "techniques", "Pitch drop");
+        for (const auto& recipe : guide["recipes"])
+        {
+            if (recipe["name"] != name)
+                continue;
+            const int note = recipe["check"]["note"];
+            const auto m = check (p.state(), recipe["check"]["hold_s"], note);
+            CHECK_THAT (m["pitch_hz"].get<double>(), WithinRel (440.0 * std::exp2 ((note - 69) / 12.0), 0.01));
+            CHECK_FALSE (m["pitch_movement_hz"].is_number()); // not a vibrato
+            for (const auto& word : recipe["is"])
+                meets (m, guide["targets"][word.get<std::string>()]);
+        }
+    }
+}
+
 TEST_CASE ("the guide's word targets are reachable: every recipe meets the words it promises (SND-01)",
            "[mcp][ears][engine][guide]")
 {
@@ -265,19 +337,12 @@ TEST_CASE ("the guide's word targets are reachable: every recipe meets the words
             INFO (word.get<std::string>());
             promised.insert (word);
             REQUIRE (targets.contains (word));
-            for (const auto& [field, range] : targets[word].items())
-            {
-                INFO (field);
-                REQUIRE (m[field].is_number());
-                if (range[0].is_number())
-                    CHECK (m[field].get<double>() >= range[0].get<double>());
-                if (range[1].is_number())
-                    CHECK (m[field].get<double>() <= range[1].get<double>());
-            }
+            meets (m, targets[word]);
         }
     }
 
-    // No target is left unproven: some recipe reaches each one.
+    // No target is left unproven: some recipe reaches each one, and a technique the vibrato's (above).
+    promised.insert ("vibrato");
     for (const auto& [word, ranges] : targets.items())
     {
         INFO (word);
