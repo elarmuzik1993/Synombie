@@ -320,7 +320,7 @@ std::vector<float> chopped (LfoSettings lfo, int noteAt)
 
 LfoSettings oneHertz (bool free, double phase = 0.0, double fadeSeconds = 0.0)
 {
-    return { LfoShape::square, 1.0, free, phase, fadeSeconds };
+    return { LfoShape::square, 1.0, free ? LfoStart::free : LfoStart::note, phase, fadeSeconds };
 }
 } // namespace
 
@@ -353,7 +353,7 @@ TEST_CASE ("placing a free LFO elsewhere fades, and a small correction does not"
     const auto largestStep = [] (double to)
     {
         auto s = plain (0.5);
-        s.lfos[0] = { LfoShape::sine, 0.5, true, 0.0, 0.0 };
+        s.lfos[0] = { LfoShape::sine, 0.5, LfoStart::free, 0.0, 0.0 };
         s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
         VoicePool voices;
         voices.prepare (sampleRate);
@@ -379,7 +379,7 @@ namespace
 std::vector<double> randomLevels (VoicePool& voices, bool free, int note, double from = 0.0)
 {
     auto s = plain (0.5);
-    s.lfos[0] = { LfoShape::randomStep, 10.0, free, 0.0, 0.0 };
+    s.lfos[0] = { LfoShape::randomStep, 10.0, free ? LfoStart::free : LfoStart::note, 0.0, 0.0 };
     s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
     if (free)
         voices.placeFreeLfo (0, from);
@@ -424,7 +424,7 @@ TEST_CASE ("random LFOs: each note its own levels, a free one the same at each p
 TEST_CASE ("a random LFO moved by whole cycles fades to its new level", "[dsp][modulation]")
 {
     auto s = plain (0.5);
-    s.lfos[0] = { LfoShape::randomStep, 0.1, true, 0.0, 0.0 };
+    s.lfos[0] = { LfoShape::randomStep, 0.1, LfoStart::free, 0.0, 0.0 };
     s.routes.at (ModSource::lfo1, ModTarget::osc1Level) = 0.4;
     VoicePool voices;
     voices.prepare (sampleRate);

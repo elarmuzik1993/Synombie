@@ -40,6 +40,7 @@ constexpr std::array options {
     Named { "random_smooth", "Random glide" },
     Named { "note", "Each note" },
     Named { "free", "With the song" },
+    Named { "once", "Once per note" },
 };
 
 constexpr Named modWheel { "modwheel", "Mod wheel" };

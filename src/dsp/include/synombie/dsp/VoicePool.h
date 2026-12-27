@@ -42,7 +42,7 @@ struct VoiceSettings
     (0.3 + 0.7 velocity).
 
     Each voice has its own env2, env3, LFOs (from the start of their cycle at the note; a free one is shared and
-    runs on, ENG-18) and velocity, which with the mod
+    runs on, ENG-18, and one that plays once stays at its end, ENG-21) and velocity, which with the mod
     wheel move its levels, positions, cutoff and resonance through the routes. The matrix is
     worked out at the ends of every chunk (at most 32 samples, the prototype's block) and its
     targets move in a line between them, so a square LFO's edge is a short ramp, not a click.
@@ -137,6 +137,7 @@ private:
         ModOffsets offsets {};
         double driveStart = 0.0; // the drive's offset where the last chunk began
         SvfGains gains {};
+        bool again = false;     // played again while it sounded: an LFO that plays once starts over
         bool fresh = false;     // a new note: its first offsets are its sources' at the start
         bool ownFilter = false; // `gains` is where its own filter plan ended
 
@@ -176,7 +177,7 @@ private:
         std::array<WavetableOscillator::Fade, numOscillators> shapes {};
         FilterControl::Plan filter {};
         std::array<double, numLfos> lfoCycles {};
-        std::array<bool, numLfos> lfoJumped {}; // placed elsewhere, `free` switched, or drawn anew
+        std::array<bool, numLfos> lfoJumped {}; // placed elsewhere, started another way, or drawn anew
         Adsr::Coefficients amp {}, env2 {}, env3 {};
         bool routed = false; // some amount is not 0
         int numSamples = 0;
@@ -197,6 +198,12 @@ private:
                                                         int numSamples) noexcept;
     [[nodiscard]] const Voice* newestVoice() const noexcept;
     void followDrive (const Voice* newest, int numSamples) noexcept;
+    [[nodiscard]] static double lfoValue (const Lfo& lfo, LfoStart start, LfoShape shape, double offset,
+                                          const LfoCurve& curve) noexcept
+    {
+        return start == LfoStart::once ? lfo.valueOnce (shape, offset, curve) : lfo.value (shape, offset, curve);
+    }
+    /** Starts over what plays once in a note played again, and fades every jump of an LFO. */
     void startLfoJumps (Voice& v, const VoiceSettings& targets) const noexcept;
     [[nodiscard]] static ModOffsets offsetsOf (const Voice& v, const VoiceSettings& targets,
                                                const Chunk::End& at) noexcept;
@@ -214,12 +221,12 @@ private:
     std::array<ShapeFade, numOscillators> shapes {}; // R15, R25
     std::array<LinearGlide, numLfos> lfoOctaves {};  // log2 of the rates
     std::array<LinearGlide, numLfos> lfoPhases {};
-    std::array<Lfo, numLfos> freeLfos {};    // where the shared ones are now
-    std::array<Lfo, numLfos> freeBefore {};  // and were at the end of the last chunk
-    std::array<bool, numLfos> freePlaced {}; // placed further than largestDrift since then
-    std::array<bool, numLfos> wasFree {};    // the last chunk's settings
-    LfoCurves curves {};                     // the drawn shapes the last chunk played
-    std::array<bool, numLfos> redrawn {};    // and which of them the next one changes
+    std::array<Lfo, numLfos> freeLfos {};       // where the shared ones are now
+    std::array<Lfo, numLfos> freeBefore {};     // and were at the end of the last chunk
+    std::array<bool, numLfos> freePlaced {};    // placed further than largestDrift since then
+    std::array<LfoStart, numLfos> startedAs {}; // the last chunk's settings
+    LfoCurves curves {};                        // the drawn shapes the last chunk played
+    std::array<bool, numLfos> redrawn {};       // and which of them the next one changes
     std::array<std::array<LinearGlide, numModTargets>, numModSources> amounts {}; // R26
     LinearGlide wheel {};
     double wheelTarget = 0.0;

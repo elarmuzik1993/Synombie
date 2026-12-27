@@ -158,14 +158,17 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
                                                            dsp::LfoShape::saw,        dsp::LfoShape::square,
                                                            dsp::LfoShape::randomStep, dsp::LfoShape::randomSmooth,
                                                            dsp::LfoShape::drawn };
+    // lfo*.start's options in schema order.
+    static constexpr std::array<dsp::LfoStart, 3> starts { dsp::LfoStart::note, dsp::LfoStart::free,
+                                                           dsp::LfoStart::once };
     for (std::size_t i = 0; i < lfos.size(); ++i)
     {
         const auto& length = syncOf (values, i);
         const auto fadeMs = at (values, lfos[i].fade);
         s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 6))],
                       length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo),
-                      at (values, lfos[i].start) >= 0.5, at (values, lfos[i].phase),
-                      fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };
+                      starts[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].start)), 0, 2))],
+                      at (values, lfos[i].phase), fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };
     }
     s.bendRangeSemitones = at (values, bendRange);
     return s;

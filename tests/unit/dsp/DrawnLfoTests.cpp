@@ -1,5 +1,6 @@
 // The drawn LFO shape (ENG-20): its line, how closely a note follows it, its jumps, and a new drawing
-// while a note plays. Numbers from the prototype's drawn() (reference/synthproto/engine.py).
+// while a note plays. And an LFO that plays once (ENG-21), measured the same way. Numbers from the prototype's drawn()
+// (reference/synthproto/engine.py).
 #include "synombie/dsp/VoicePool.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,6 +12,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 using namespace synombie::dsp;
@@ -68,9 +70,9 @@ struct Moment
 };
 
 /** What the LFO did, read from a note: its samples over the same note's with the level still, wherever
-    the wave is far enough from 0. `then` takes over from sample `change`. */
+    the wave is far enough from 0. `then` takes over from sample `change`, or the note is played again there. */
 std::vector<Moment> heard (const VoiceSettings& first, int numSamples, int block, int change = 0,
-                           const VoiceSettings* then = nullptr)
+                           const VoiceSettings* then = nullptr, bool playAgain = false)
 {
     auto still = first;
     still.routes = {};
@@ -82,6 +84,8 @@ std::vector<Moment> heard (const VoiceSettings& first, int numSamples, int block
         std::vector<float> left (static_cast<std::size_t> (numSamples)), right (left.size());
         for (int at = 0; at < numSamples;)
         {
+            if (playAgain && at == change)
+                voices.noteOn (93, 1.0f);
             const auto n = std::min (block, (at < change ? change : numSamples) - at);
             voices.process (at < change ? a : b, left.data() + at, right.data() + at, n);
             at += n;
@@ -190,4 +194,95 @@ TEST_CASE ("a new drawing while a note plays fades in over 5 ms (ENG-20)", "[dsp
         at = sample;
     }
     CHECK (at > change + 4000);
+}
+
+TEST_CASE ("an LFO that plays once stays at its end, every shape (ENG-21)", "[dsp][lfo]")
+{
+    const auto curve = wavy();
+    const std::vector<std::pair<LfoShape, double>> ends { { LfoShape::sine, 0.0 },
+                                                          { LfoShape::triangle, -1.0 },
+                                                          { LfoShape::saw, 1.0 },
+                                                          { LfoShape::square, -1.0 },
+                                                          { LfoShape::drawn, -0.5 } };
+    for (const auto& [shape, end] : ends)
+    {
+        CAPTURE (static_cast<int> (shape));
+        Lfo lfo;
+        lfo.start (0);
+        for (int i = 0; i < 100; ++i)
+        {
+            if (i < 40) // 0.975 of the cycle: as ever
+                CHECK_THAT (lfo.valueOnce (shape, 0.0, curve), WithinAbs (lfo.value (shape, 0.0, curve), 1e-12));
+            else if (i > 40)
+                CHECK_THAT (lfo.valueOnce (shape, 0.0, curve), WithinAbs (end, 1e-12));
+            lfo.advance (0.025);
+        }
+    }
+
+    // The start point is where it sets off, so there is less of the cycle left.
+    Lfo late;
+    late.start (0);
+    CHECK_THAT (late.valueOnce (LfoShape::saw, 0.75), WithinAbs (0.5, 1e-12));
+    late.advance (0.3);
+    CHECK_THAT (late.valueOnce (LfoShape::saw, 0.75), WithinAbs (1.0, 1e-12));
+
+    // The random ones: a held level, and a glide that ends where the second cycle would begin.
+    Lfo random, next;
+    random.start (7);
+    next.start (7);
+    next.advance (1.0);
+    const auto first = random.value (LfoShape::randomStep), second = next.value (LfoShape::randomStep);
+    random.advance (5.5);
+    CHECK_THAT (random.valueOnce (LfoShape::randomStep), WithinAbs (first, 1e-12));
+    CHECK_THAT (random.valueOnce (LfoShape::randomSmooth), WithinAbs (second, 1e-12));
+}
+
+TEST_CASE ("a note plays a shape once and holds its last value, at any block size (ENG-21)", "[dsp][modulation]")
+{
+    const auto block = GENERATE (1, 100, 512, 24000);
+    CAPTURE (block);
+    const auto curve = wavy();
+    auto s = moved (LfoShape::drawn, 4.0, curve);
+    s.lfos[2].start = LfoStart::once;
+    double worst = 0.0;
+    for (const auto& [sample, value] : heard (s, 36000, block)) // three cycles' time
+    {
+        const auto at = std::min (4.0 * sample / sampleRate, 1.0);
+        if (std::abs (at - 0.25) > 33.0 * 4.0 / sampleRate)
+            worst = std::max (worst, std::abs (value - curve.value (at)));
+    }
+    CHECK (worst < 0.02);
+}
+
+TEST_CASE ("a note played again starts its LFO again, without a jump (ENG-21)", "[dsp][modulation]")
+{
+    const auto up = curveOf ({ { 0.0, -1.0 }, { 1.0, 1.0 } });
+    auto s = moved (LfoShape::drawn, 10.0, up);
+    s.lfos[2].start = LfoStart::once;
+    constexpr int again = 9600; // the cycle took 4800
+    double last = 1.0;
+    int at = again;
+    for (const auto& [sample, value] : heard (s, 19200, 128, again, nullptr, true))
+    {
+        INFO (sample);
+        const auto into = sample - again;
+        if (into < 0)
+        {
+            if (sample > 4840)
+                CHECK_THAT (value, WithinAbs (1.0, 0.01));
+            continue;
+        }
+        // 2 to fall in 240 samples is 0.0084 a sample.
+        CHECK (std::abs (value - last) <= 0.0095 * (sample - at) + 0.002);
+        if (into > 256)
+            CHECK_THAT (value, WithinAbs (std::min (into / 2400.0 - 1.0, 1.0), 0.02));
+        last = value;
+        at = sample;
+    }
+
+    // One that restarts with each note but goes on keeps its place, as it always has.
+    s.lfos[2].start = LfoStart::note;
+    for (const auto& [sample, value] : heard (s, 14000, 128, 7200, nullptr, true))
+        if (sample > 7300 && sample < 9500)
+            CHECK_THAT (value, WithinAbs ((sample - 4800) / 2400.0 - 1.0, 0.02));
 }

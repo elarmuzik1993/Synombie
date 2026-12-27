@@ -59,6 +59,8 @@ Groups in the MVP: osc1, osc2, env1 to env3, lfo1 to lfo4, filter, fx, voice, ma
 
 **Drawn LFO shapes (ENG-20):** the patch keeps `[x, y, bend]` points for each LFO that was drawn, beside its routes, and presets keep them under `lfos`. They are checked in `patch::checkLfoPoints` and stay when the LFO is set to another shape. Halfway to the next point a line has done 0.5 + 0.45 × bend of the way.
 
+**Playing once (ENG-21):** past the end of its first cycle an LFO set to `once` reads its shape at 1, the end, not at the next cycle's 0. Playing a sounding note again starts it over, with the 5 ms fade; an LFO on `note` keeps its place then, as its voice keeps its phases.
+
 **Names.** People see names, never ids: "Osc 1 Position" for `osc1.wt_pos`, "Low-pass 24 dB" for `lp24` (`schema/DisplayNames.h`). The knob page, mod routes, diff card and host parameter names use them. The LLM, MCP, presets, logs and saved state keep the ids, and typed text may be either.
 
 **LLM schema.** A compact text form of the table, one line per parameter, or one for groups that are alike (`osc1/osc2.level`, `lfo1/lfo2/lfo3/lfo4.sync`), about 21 tokens each. At 40 parameters it fits in every request; past about 150 (ENG-09) it is replaced by a group index plus describe\_params(group).

@@ -160,7 +160,7 @@ const std::vector<Tool>& allTools()
             { "remove_modulation", "Remove a modulation route.", routeSchema (false) },
             { "draw_lfo",
               "Draw an LFO's shape, one cycle long, and switch the LFO to it (shape drawn): a rhythm or gesture of its "
-              "own. Set its speed with rate_hz or sync, and route it to be heard.",
+              "own. Set its speed with rate_hz or sync, and route it to be heard. With start once it is an envelope.",
               drawLfoSchema() },
             { "get_sound_guide",
               "How to make a described sound: recipes for basses, pads, leads, plucks, keys, brass and bells, and "

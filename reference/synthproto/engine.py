@@ -45,14 +45,14 @@ def adsr(n_total: int, n_gate: int, a_ms, d_ms, s, r_ms, sr=SR) -> np.ndarray:
 
 
 def lfo(shape: str, rate: float, n: int, sr=SR, phase: float = 0.0, fade_ms: float = 1.0,
-        seed: int = 0, points: list | None = None) -> np.ndarray:
+        seed: int = 0, points: list | None = None, once: bool = False) -> np.ndarray:
     """Worked out every BLOCK samples and a line between, as the plugin does, so a saw's or
     square's jump does not click. It starts at `phase` and reaches its full depth in `fade_ms`,
     1 being no fade (ENG-18). `seed` picks the levels of the random shapes (ENG-19),
-    `points` are the drawn one's (ENG-20)."""
+    `points` are the drawn one's (ENG-20). With `once` it stays at the end of its first cycle (ENG-21)."""
     at = np.arange(0, n + BLOCK, BLOCK)
     depth = np.clip(at / (fade_ms / 1000 * sr), 0, 1) if fade_ms > 1 else 1.0
-    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, at * rate / sr + phase, seed, points))
+    return np.interp(np.arange(n), at, depth * _lfo_shape(shape, at * rate / sr + phase, seed, points, once))
 
 
 def sync_hz(length: str, bpm: float, beats_per_bar: float = 4.0) -> float:
@@ -86,14 +86,17 @@ def drawn(points, ph: np.ndarray) -> np.ndarray:
     counts, so two of them are a jump."""
     x, y, bend = np.array(points, dtype=float).T
     i = np.clip(np.searchsorted(x, ph, side="right") - 1, 0, len(x) - 2)
-    t = (ph - x[i]) / np.where(x[i + 1] > x[i], x[i + 1] - x[i], 1.0)
+    wide = x[i + 1] > x[i]
+    t = np.where(wide, (ph - x[i]) / np.where(wide, x[i + 1] - x[i], 1.0), 1.0)
     half = 0.5 + 0.45 * bend[i]
     return y[i] + (y[i + 1] - y[i]) * t / ((1 / half - 2) * (1 - t) + 1)
 
 
-def _lfo_shape(shape: str, cycles: np.ndarray, seed: int, points=None) -> np.ndarray:
+def _lfo_shape(shape: str, cycles: np.ndarray, seed: int, points=None, once: bool = False) -> np.ndarray:
     whole = np.floor(cycles)
     ph = cycles - whole
+    if once:
+        whole, ph = np.zeros_like(whole), np.minimum(cycles, 1.0)
     if shape == "drawn":
         return drawn(points or UNDRAWN, ph)
     if shape == "random_step":
@@ -215,7 +218,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
     """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
     the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11).
     `bpm` and `beats_per_bar` are the song's, for synced LFOs (ENG-17).
-    The song starts with the note, so an LFO's start, "note" or "free", is the same here (ENG-18).
+    The song starts with the note, so an LFO's start, "note" or "free", is the same here (ENG-18);
+    "once" is not.
     `phases` sets each oscillator's unison start phases (0..1), random by default."""
     v = state.values
     n_gate = int(max(hold_s, pedal_s) * sr)
@@ -232,7 +236,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
            for e in ("env2", "env3")},
         **{f"lfo{i + 1}": lfo(v[f"lfo{i + 1}.shape"], rate(f"lfo{i + 1}"), n, sr, v[f"lfo{i + 1}.phase"],
                               v[f"lfo{i + 1}.fade_ms"], seed=16 + i,
-                              points=state.lfo_points.get(f"lfo{i + 1}")) for i in range(4)},
+                              points=state.lfo_points.get(f"lfo{i + 1}"),
+                              once=v[f"lfo{i + 1}.start"] == "once") for i in range(4)},
         "velocity": np.full(n, velocity),
         "modwheel": np.zeros(n),
     }

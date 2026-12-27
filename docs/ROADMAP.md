@@ -77,7 +77,8 @@ result here as a dated line.
         them, so two can play at once; the LLM's parameter list writes alike groups once
   - [ ] A drawn LFO shape (ENG-20, [plan](plans/2026-12-27-drawn-lfo.md))
     - [x] The sound: up to 32 points with bends, in the patch, presets and undo, and the AI's `draw_lfo`
-    - [ ] Playing once, the drawing panel, the guide's techniques
+    - [x] Playing once per note and holding the end (ENG-21), `lfo*.start` `once`, for every shape
+    - [ ] The drawing panel, the guide's techniques
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.

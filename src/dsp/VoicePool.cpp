@@ -117,7 +117,10 @@ void VoicePool::noteOn (int midiNote, float velocity) noexcept
         chosen->offsets = {};
         chosen->fresh = true;
         chosen->ownFilter = false;
+        chosen->again = false;
     }
+    else
+        chosen->again = true;
 
     chosen->sustained = false; // held again, whatever the pedal does
     chosen->stolen = false;
@@ -210,7 +213,7 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
         send (lfoOctaves[i], std::log2 (std::max (targets.lfos[i].rateHz, 1.0e-3)));
         send (lfoPhases[i], std::clamp (targets.lfos[i].phase, 0.0, 1.0));
         if (! glidesSet)
-            wasFree[i] = targets.lfos[i].free;
+            startedAs[i] = targets.lfos[i].start;
     }
     for (std::size_t s = 0; s < numModSources; ++s)
         for (std::size_t t = 0; t < numModTargets; ++t)
@@ -286,8 +289,8 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         current.lfoCycles[i] = 0.5 * (before + std::exp2 (lfoOctaves[i].value)) * n / sampleRate;
         lfoPhases[i].advance (n);
         freeLfos[i].advance (current.lfoCycles[i]);
-        const auto isFree = targets.lfos[i].free;
-        current.lfoJumped[i] = isFree != wasFree[i] || (isFree && freePlaced[i]) || redrawn[i];
+        const auto start = targets.lfos[i].start;
+        current.lfoJumped[i] = start != startedAs[i] || (start == LfoStart::free && freePlaced[i]) || redrawn[i];
     }
     for (auto& source : amounts)
         for (auto& g : source)
@@ -314,13 +317,17 @@ void VoicePool::startLfoJumps (Voice& v, const VoiceSettings& targets) const noe
 {
     for (std::size_t i = 0; i < numLfos; ++i)
     {
-        if (! current.lfoJumped[i])
-            continue;
         const auto& lfo = targets.lfos[i];
+        const auto startOver = v.again && lfo.start == LfoStart::once;
+        if (! current.lfoJumped[i] && ! startOver)
+            continue;
         const auto offset = current.from.lfoPhases[i];
-        const auto before = (wasFree[i] ? freeBefore[i] : v.lfos[i]).value (lfo.shape, offset, curves[i]);
-        const auto after =
-            (lfo.free ? current.from.freeLfos[i] : v.lfos[i]).value (lfo.shape, offset, targets.curves[i]);
+        const auto before = lfoValue (startedAs[i] == LfoStart::free ? freeBefore[i] : v.lfos[i], startedAs[i],
+                                      lfo.shape, offset, curves[i]);
+        if (startOver)
+            v.lfos[i].start (lfoSeed (v.age + 1, i));
+        const auto after = lfoValue (lfo.start == LfoStart::free ? current.from.freeLfos[i] : v.lfos[i], lfo.start,
+                                     lfo.shape, offset, targets.curves[i]);
         v.lfoJumps[i].jump (v.lfoJumps[i].value + before - after);
         v.lfoJumps[i].aim (0.0, std::max (1, static_cast<int> (std::lround (sampleRate * fadeSeconds))));
     }
@@ -369,9 +376,10 @@ VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings&
     const auto lfo = [&] (std::size_t i)
     {
         const auto& settings = targets.lfos[i];
-        const auto& running = settings.free ? at.freeLfos[i] : v.lfos[i];
+        const auto& running = settings.start == LfoStart::free ? at.freeLfos[i] : v.lfos[i];
         return v.lfoDepths[i]
-            * (running.value (settings.shape, at.lfoPhases[i], targets.curves[i]) + v.lfoJumps[i].value);
+            * (lfoValue (running, settings.start, settings.shape, at.lfoPhases[i], targets.curves[i])
+               + v.lfoJumps[i].value);
     };
     const std::array<double, numModSources> sources { v.env2.value(), v.env3.value(), lfo (0),    lfo (1),
                                                       lfo (2),        lfo (3),        v.velocity, at.wheel };
@@ -405,7 +413,7 @@ void VoicePool::process (const VoiceSettings& targets, float* left, float* right
                 renderVoice (v, targets, left + start, right + start);
         followDrive (newest, n);
         for (std::size_t i = 0; i < numLfos; ++i)
-            wasFree[i] = targets.lfos[i].free;
+            startedAs[i] = targets.lfos[i].start;
         freeBefore = freeLfos;
         freePlaced = {};
         if (start == 0)
@@ -482,6 +490,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
     v.driveStart = from[static_cast<std::size_t> (ModTarget::drive)];
     v.offsets = to;
     v.fresh = false;
+    v.again = false;
 
     std::array<float, maxChunk> l {}, r {};
     renderOscillators (v, from, to, l.data(), r.data()); // the prototype's order: oscillators, filter, amp
