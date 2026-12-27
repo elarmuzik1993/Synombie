@@ -222,7 +222,8 @@ TEST_CASE ("mod routes are validated", "[patch]") // test_mod_validation
     const auto refused = p.addModulation ("lfo1", "filter.type", 0.5);
     CHECK (refused.error.starts_with ("'filter.type' is not modulatable. Modulatable: ['osc1.wt_pos', "));
     CHECK (p.addModulation ("lfo9", "fx.drive", 0.5).error
-           == "Unknown mod source 'lfo9'. Sources: ['env2', 'lfo1', 'lfo2', 'velocity', 'modwheel']");
+           == "Unknown mod source 'lfo9'. Sources: ['env2', 'env3', 'lfo1', 'lfo2', 'lfo3', 'lfo4', 'velocity', "
+              "'modwheel']");
     CHECK (p.addModulation ("lfo1", "fx.drive", "lots").error == "amount must be a number in -1..1");
 
     const auto r = p.addModulation ("lfo1", "osc1.wt_pos", 3);
@@ -239,7 +240,7 @@ TEST_CASE ("mod routes are validated", "[patch]") // test_mod_validation
     CHECK (p.removeModulation ("lfo1", "osc1.wt_pos").error == "No route lfo1 -> osc1.wt_pos");
 }
 
-TEST_CASE ("the mod matrix holds at most 16 routes", "[patch]")
+TEST_CASE ("the mod matrix holds at most 32 routes", "[patch]")
 {
     Patch p;
     const auto sources = synombie::schema::modSources();
@@ -255,7 +256,7 @@ TEST_CASE ("the mod matrix holds at most 16 routes", "[patch]")
                 ++added;
     REQUIRE (added == synombie::schema::maxModRoutes);
 
-    CHECK (p.addModulation ("modwheel", targets.back(), 0.1).error == "Mod matrix full (16 routes). Remove one first.");
+    CHECK (p.addModulation ("modwheel", targets.back(), 0.1).error == "Mod matrix full (32 routes). Remove one first.");
 }
 
 TEST_CASE ("a wavetable script switches the oscillator to custom", "[patch]")

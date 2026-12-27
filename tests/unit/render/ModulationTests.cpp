@@ -73,8 +73,11 @@ TEST_CASE ("the voices' sources and targets are the schema's", "[render]")
     const auto sources = schema::modSources();
     REQUIRE (sources.size() == dsp::numModSources);
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::env2)] == "env2");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::env3)] == "env3");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo1)] == "lfo1");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo2)] == "lfo2");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo3)] == "lfo3");
+    CHECK (sources[static_cast<std::size_t> (dsp::ModSource::lfo4)] == "lfo4");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::velocity)] == "velocity");
     CHECK (sources[static_cast<std::size_t> (dsp::ModSource::modWheel)] == "modwheel");
 

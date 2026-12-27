@@ -27,7 +27,7 @@ TEST_CASE ("every length of lfo.sync lasts what its name says, at any tempo", "[
     const render::VoiceMapping mapping;
     const auto bpm = GENERATE (60.0, 120.0, 174.0);
 
-    for (const auto* id : { "lfo1.sync", "lfo2.sync" })
+    for (const auto* id : { "lfo1.sync", "lfo2.sync", "lfo3.sync", "lfo4.sync" })
     {
         const auto* spec = schema::find (id);
         REQUIRE (spec != nullptr);
@@ -38,7 +38,7 @@ TEST_CASE ("every length of lfo.sync lasts what its name says, at any tempo", "[
             patch::Patch p;
             REQUIRE (p.setParams (std::vector<patch::ParamEdit> { { id, std::string (option) } }).ok());
             const auto settings = mapping.map (p.state().values, { bpm, 4.0 });
-            const auto& lfo = settings.lfos[id[3] == '1' ? 0 : 1];
+            const auto& lfo = settings.lfos[static_cast<std::size_t> (id[3] - '1')];
             if (option == "off")
                 CHECK (lfo.rateHz == Catch::Approx (1.0)); // rate_hz
             else

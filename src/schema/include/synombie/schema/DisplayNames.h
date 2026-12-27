@@ -34,7 +34,7 @@ std::string fullName (const ParamSpec& spec);
 /** An option of an enum: "Low-pass 24 dB", "1/8 dotted". */
 std::string optionName (const ParamSpec& spec, std::size_t option);
 
-/** A mod source: "LFO 1", "Mod env", "Mod wheel". */
+/** A mod source: "LFO 1", "Mod env 1", "Mod wheel". */
 std::string sourceName (std::string_view source);
 
 /** "LFO 1 → Filter Cutoff" (UTF-8). A target that is no parameter shows as it is. */

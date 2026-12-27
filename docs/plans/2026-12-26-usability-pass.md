@@ -45,7 +45,7 @@ nothing looks like any other. This pass fixes those; the look stays as it is unt
 ## Grouping
 
 - The on/off switch of an oscillator or the filter goes into its box's title.
-- `env1` and `env2` become "Amp env" and "Mod env". The effects split into Drive, Delay and Reverb.
+- `env1` and `env2` become "Amp env" and "Mod env" ("Mod env 1" since there is a second). The effects split into Drive, Delay and Reverb.
 - **What does nothing is dimmed** but can still be turned: an oscillator or filter that is off, detune
   and spread with one voice, an effect whose mix is 0 (not the mix itself), and
   the position in a wavetable of one shape. An LFO with no route is

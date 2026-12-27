@@ -19,7 +19,7 @@ from synthproto import schema  # noqa: E402
 
 ID_TYPOS = [
     "filter.cutof_hz", "filter.cutoff", "cutoff_hz", "filter.resonanse", "osc1.level_db",
-    "osc3.level", "osc.wt_pos", "env1.atack_ms", "env2.release", "lfo1.rate", "lfo3.shape",
+    "osc3.level", "osc.wt_pos", "env1.atack_ms", "env2.release", "lfo1.rate", "lfo5.shape",
     "fx.delay_time_ms", "fx.drive_amount", "master.volume", "volume_db", "master.gain_db",
     "osc1.unison", "osc2.detune", "reverb.mix", "x", "", "filter.cutoff_hz",
 ]

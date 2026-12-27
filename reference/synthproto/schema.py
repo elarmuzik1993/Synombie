@@ -72,7 +72,7 @@ LFO_STARTS = ("note", "free")
 LFO_SHAPES = ("sine", "triangle", "saw", "square", "random_step", "random_smooth")
 SYNC_LENGTHS = ("off", "8bar", "4bar", "2bar", "1bar", "1/2", "1/4", "1/8", "1/16", "1/32",
                 "1/2d", "1/4d", "1/8d", "1/16d", "1/2t", "1/4t", "1/8t", "1/16t")
-MOD_SOURCES = ("env2", "lfo1", "lfo2", "velocity", "modwheel")
+MOD_SOURCES = ("env2", "env3", "lfo1", "lfo2", "lfo3", "lfo4", "velocity", "modwheel")
 
 
 def _osc(n: int, enabled: bool) -> list[Param]:
@@ -123,8 +123,11 @@ PARAMS: list[Param] = [
     Param("filter.resonance", "float", 0.2, 0, 1, desc="Resonance (1 = near self-oscillation)", modulatable=True),
     *_env(1, 5, 300, 0.8, 200, "Amp envelope"),
     *_env(2, 5, 400, 0.0, 300, "Mod envelope (use as modulation source)"),
+    *_env(3, 5, 400, 0.0, 300, "Mod envelope (use as modulation source)"),
     *_lfo(1),
     *_lfo(2),
+    *_lfo(3),
+    *_lfo(4),
     Param("fx.drive", "float", 0.0, 0, 1, desc="Distortion amount: warm up to 0.3, plainly dirty from 0.5", modulatable=True),
     Param("fx.drive_mix", "float", 1.0, 0, 1, desc="Distortion dry/wet"),
     Param("fx.delay_ms", "float", 375.0, 1, 2000, "ms", "log", desc="Delay time"),
@@ -140,7 +143,7 @@ PARAMS: list[Param] = [
 
 BY_ID: dict[str, Param] = {p.id: p for p in PARAMS}
 MODULATABLE: tuple[str, ...] = tuple(p.id for p in PARAMS if p.modulatable)
-MAX_MOD_ROUTES = 16
+MAX_MOD_ROUTES = 32
 
 
 def defaults() -> dict[str, Any]:
@@ -148,9 +151,10 @@ def defaults() -> dict[str, Any]:
 
 
 def compact_schema() -> str:
-    """One line per parameter. This is what goes into the LLM's system prompt.
+    """One line per parameter, or for groups that are alike one for all of them: "osc1/osc2.level".
+    This is what goes into the LLM's system prompt.
     Measured to stay small (see tests) so it fits any provider's context."""
-    lines = []
+    groups: list[tuple[list[str], list[str]]] = []  # names, lines without the name
     for p in PARAMS:
         if p.kind in ("float", "int"):
             rng = f"{p.min:g}..{p.max:g}{(' ' + p.unit) if p.unit else ''}{' log' if p.scale == 'log' else ''}"
@@ -158,6 +162,17 @@ def compact_schema() -> str:
             rng = "|".join(p.options)
         else:
             rng = "true|false"
-        lines.append(f"{p.id} [{rng}]{' (mod)' if p.modulatable else ''} {p.desc}")
+        group, name = p.id.split(".", 1)
+        if not groups or groups[-1][0] != [group]:
+            groups.append(([group], []))
+        groups[-1][1].append(f".{name} [{rng}]{' (mod)' if p.modulatable else ''} {p.desc}")
+
+    alike: list[tuple[list[str], list[str]]] = []
+    for names, lines in groups:
+        if alike and alike[-1][1] == lines:
+            alike[-1][0].extend(names)
+        else:
+            alike.append((names, lines))
+    lines = ["/".join(names) + line for names, group_lines in alike for line in group_lines]
     lines.append(f"Mod sources: {', '.join(MOD_SOURCES)}. Amount -1..1 in normalised target units.")
     return "\n".join(lines)

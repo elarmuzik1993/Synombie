@@ -9,7 +9,7 @@
 namespace synombie::dsp
 {
 
-inline constexpr std::size_t numLfos = 2;
+inline constexpr std::size_t numLfos = 4;
 
 /** The shapes of `lfo*.shape`. */
 enum class LfoShape

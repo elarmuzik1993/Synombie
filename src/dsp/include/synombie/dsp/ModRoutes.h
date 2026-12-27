@@ -10,8 +10,11 @@ namespace synombie::dsp
 enum class ModSource
 {
     env2,
+    env3,
     lfo1,
     lfo2,
+    lfo3,
+    lfo4,
     velocity,
     modWheel
 };
@@ -28,7 +31,7 @@ enum class ModTarget
     drive
 };
 
-inline constexpr std::size_t numModSources = 5;
+inline constexpr std::size_t numModSources = 8;
 inline constexpr std::size_t numModTargets = 7;
 
 /** The mod matrix a voice plays, built whole off the audio thread and handed over (R20, R21): one

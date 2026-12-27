@@ -20,7 +20,7 @@ inline constexpr std::string_view masterVolumeDb = "master.volume_db";
 /** The parameter table, a port of reference/synthproto/schema.py: the single source of truth
     for engine, UI, presets, tools and the LLM (SCH-01). Immutable; any thread.
 
-    Groups in table order: osc1, osc2, filter, env1, env2, lfo1, lfo2, fx, voice, master. */
+    Groups in table order: osc1, osc2, filter, env1 to env3, lfo1 to lfo4, fx, voice, master. */
 std::span<const ParamSpec> parameters() noexcept;
 
 /** The parameter with this id, or nullptr. */
@@ -30,10 +30,11 @@ const ParamSpec* find (std::string_view id) noexcept;
 std::span<const std::string_view> modSources() noexcept;
 
 /** Most mod routes a patch may hold. */
-inline constexpr int maxModRoutes = 16;
+inline constexpr int maxModRoutes = 32;
 
-/** One line per parameter plus the mod sources: the form that goes into the LLM's system prompt
-    and the MCP server instructions. Identical to the prototype's compact_schema(). */
+/** One line per parameter, or for groups that are alike one for all ("osc1/osc2.level"), plus the mod sources: the form
+   that goes into the LLM's system prompt and the MCP server instructions. Identical to the prototype's
+   compact_schema(). */
 std::string compactSchema();
 
 } // namespace synombie::schema
