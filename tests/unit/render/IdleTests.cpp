@@ -51,6 +51,7 @@ TEST_CASE ("an idle knob changes no sample of the sound", "[render][patch][idle]
         made (
             { { "osc1.enabled", false }, { "osc2.enabled", true }, { "fx.delay_mix", 0.3 }, { "fx.reverb_mix", 0.3 } },
             { { "lfo2", "osc1.level" }, { "velocity", "fx.drive" } }),
+        made ({ { "lfo1.depth", 0 } }, { { "lfo1", "voice.tune_cents" } }),
     };
     render::Note note;
     note.holdSeconds = 0.3;
@@ -114,4 +115,12 @@ TEST_CASE ("what wakes a knob: its switch, its voices, its mix, its route", "[re
     CHECK (idle (routed, "lfo2.rate_hz"));
     CHECK (idle (made ({ { "lfo1.sync", "1/4" } }, { { "lfo1", "osc1.level" } }), "lfo1.rate_hz"));
     CHECK_FALSE (idle (made ({ { "lfo1.sync", "1/4" } }, { { "lfo1", "osc1.level" } }), "lfo1.sync"));
+
+    // Without depth an LFO is off, until something can lift it.
+    CHECK (idle (init, "lfo1.depth"));
+    const auto shallow = made ({ { "lfo1.depth", 0 } }, { { "lfo1", "osc1.level" } });
+    CHECK (idle (shallow, "lfo1.rate_hz"));
+    CHECK_FALSE (idle (shallow, "lfo1.depth"));
+    const auto byWheel = made ({ { "lfo1.depth", 0 } }, { { "lfo1", "osc1.level" }, { "modwheel", "lfo1.depth" } });
+    CHECK_FALSE (idle (byWheel, "lfo1.rate_hz"));
 }

@@ -97,6 +97,25 @@ TEST_CASE ("vibrato and a pitch drop reach the voices without allocating (ENG-22
     CHECK (std::abs (cycles - 880) <= 2); // the vibrato, a cycle a second, evens out
 }
 
+TEST_CASE ("the wheel brings in an LFO kept at depth 0, without allocating (ENG-23)", "[engine][modulation][midi]")
+{
+    SynthProcessor p;
+    plainSound (p);
+    const std::vector<patch::ParamEdit> edits { { "lfo2.shape", "square" },
+                                                { "lfo2.rate_hz", 5 },
+                                                { "lfo2.depth", 0 } };
+    REQUIRE (p.getPatchBinding().edit ([&] (patch::Patch& model) { return model.setParams (edits); }).ok());
+    addRoute (p, "lfo2", "osc1.level", 0.6);
+    addRoute (p, "modwheel", "lfo2.depth", 1.0);
+
+    auto settings = oneNote();
+    settings.midi.push_back ({ 24000, juce::MidiMessage::controllerEvent (1, 1, 127) });
+    const auto result = renderOffline (p, silence (48000), settings);
+    CHECK (result.allocationsInProcessBlock == 0);
+    CHECK_THAT (result.output.getMagnitude (0, 4800, 19200), WithinRel (0.2f, 3e-3f));
+    CHECK_THAT (result.output.getMagnitude (0, 25200, 22800), WithinRel (0.8f, 3e-3f));
+}
+
 TEST_CASE ("routes come back with the plugin state", "[engine][modulation][state]")
 {
     SynthProcessor saved;

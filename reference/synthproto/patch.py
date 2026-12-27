@@ -199,6 +199,9 @@ class Patch:
             sug = difflib.get_close_matches(target, schema.MODULATABLE, n=2)
             raise PatchError(f"'{target}' is not modulatable. Modulatable: {list(schema.MODULATABLE)}"
                              + (f". Did you mean {sug[0]}?" if sug else ""))
+        if source.startswith("lfo") and target.startswith("lfo"):  # nothing can move itself in a circle
+            free = [s for s in schema.MOD_SOURCES if not s.startswith("lfo")]
+            raise PatchError(f"An LFO cannot move an LFO's depth. Sources that can: {free}")
         try:
             amount = float(amount)
         except (TypeError, ValueError):

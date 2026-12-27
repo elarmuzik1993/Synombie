@@ -93,6 +93,8 @@ TEST_CASE ("a preset is checked as any edit is", "[patch]")
     raw["values"] = Json::object();
     raw["mods"] = { { { "source", "lfo1" }, { "target", "filter.type" }, { "amount", 0.5 } } };
     CHECK (fromPresetJson (raw.dump()).error.find ("not modulatable") != std::string::npos);
+    raw["mods"] = { { { "source", "lfo1" }, { "target", "lfo2.depth" }, { "amount", 0.5 } } };
+    CHECK (fromPresetJson (raw.dump()).error.starts_with ("An LFO cannot move an LFO's depth"));
 }
 
 TEST_CASE ("what is not a preset is refused", "[patch]")

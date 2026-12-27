@@ -214,12 +214,13 @@ def reverb(x: np.ndarray, decay_ms: float, size: float, damping: float, sr=SR) -
 def render(state: PatchState, note: int = 48, velocity: float = 0.8,
            hold_s: float = 1.0, tail_s: float = 0.6, sr: int = SR,
            bend: float = 0.0, pedal_s: float = 0.0, bpm: float = 120.0, beats_per_bar: float = 4.0,
-           phases: dict[str, list[float]] | None = None) -> np.ndarray:
+           wheel: float = 0.0, phases: dict[str, list[float]] | None = None) -> np.ndarray:
     """One note. `bend` is the pitch wheel all through, -1..1 of voice.bend_range_st (ENG-10);
     the sustain pedal is down until `pedal_s`, so the release waits for it (ENG-11).
     `bpm` and `beats_per_bar` are the song's, for synced LFOs (ENG-17).
     The song starts with the note, so an LFO's start, "note" or "free", is the same here (ENG-18);
     "once" is not.
+    `wheel` is the mod wheel all through, 0..1.
     `phases` sets each oscillator's unison start phases (0..1), random by default."""
     v = state.values
     n_gate = int(max(hold_s, pedal_s) * sr)
@@ -234,12 +235,8 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
     src = {
         **{e: adsr(n, n_gate, v[f"{e}.attack_ms"], v[f"{e}.decay_ms"], v[f"{e}.sustain"], v[f"{e}.release_ms"], sr)
            for e in ("env2", "env3")},
-        **{f"lfo{i + 1}": lfo(v[f"lfo{i + 1}.shape"], rate(f"lfo{i + 1}"), n, sr, v[f"lfo{i + 1}.phase"],
-                              v[f"lfo{i + 1}.fade_ms"], seed=16 + i,
-                              points=state.lfo_points.get(f"lfo{i + 1}"),
-                              once=v[f"lfo{i + 1}.start"] == "once") for i in range(4)},
         "velocity": np.full(n, velocity),
-        "modwheel": np.zeros(n),
+        "modwheel": np.full(n, wheel),
     }
 
     def modded(pid: str) -> np.ndarray:
@@ -248,6 +245,12 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
             if r.target == pid:
                 offs += r.amount * src[r.source]
         return norm_array(schema.BY_ID[pid], v[pid], offs)
+
+    # The LFOs last: their depths take every other source (ENG-23).
+    src |= {f"lfo{i + 1}": lfo(v[f"lfo{i + 1}.shape"], rate(f"lfo{i + 1}"), n, sr, v[f"lfo{i + 1}.phase"],
+                              v[f"lfo{i + 1}.fade_ms"], seed=16 + i,
+                              points=state.lfo_points.get(f"lfo{i + 1}"),
+                              once=v[f"lfo{i + 1}.start"] == "once") * modded(f"lfo{i + 1}.depth") for i in range(4)}
 
     # --- the voice's own pitch (ENG-22), as a ratio, and how far a cycle at 1 Hz per sample has gone
     ratio = 2 ** ((modded("voice.pitch_st") + modded("voice.tune_cents") / 100) / 12)

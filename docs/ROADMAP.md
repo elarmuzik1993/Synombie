@@ -83,7 +83,7 @@ result here as a dated line.
   - [ ] Vibrato and pitch movement ([plan](plans/2026-12-27-vibrato.md))
     - [x] Pitch as a mod target (ENG-22): `voice.pitch_st` for drops, `voice.tune_cents` for vibrato
     - [x] The ears measure vibrato (EAR-05), and say when they cannot tell, as under a wide supersaw
-    - [ ] A depth for each LFO, which the mod wheel can move
+    - [x] A depth for each LFO (ENG-23), `lfo*.depth`, which the mod wheel can move
     - [ ] The guide's words and techniques
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to

@@ -384,7 +384,8 @@ TEST_CASE ("the route tools list the schema's sources and targets", "[mcp][engin
         CHECK (input["properties"]["source"]["enum"].size() == schema::modSources().size());
         CHECK (input["properties"]["target"]["enum"]
                == json::array ({ "osc1.wt_pos", "osc1.level", "osc2.wt_pos", "osc2.level", "filter.cutoff_hz",
-                                 "filter.resonance", "fx.drive", "voice.pitch_st", "voice.tune_cents" }));
+                                 "filter.resonance", "lfo1.depth", "lfo2.depth", "lfo3.depth", "lfo4.depth", "fx.drive",
+                                 "voice.pitch_st", "voice.tune_cents" }));
         CHECK (input["required"].size() == (tool.name == "add_modulation" ? 3u : 2u));
     }
 }

@@ -157,6 +157,19 @@ TEST_CASE ("a full mod matrix refuses another route with a message", "[ui][mod]"
     CHECK (status (panel).contains ("full"));
 }
 
+TEST_CASE ("an LFO to an LFO's depth is refused with the reason (ENG-23)", "[ui][mod]")
+{
+    engine::SynthProcessor p;
+    ui::ModulationPanel panel (p.getPatchBinding());
+    pick (panel, "lfo1", "lfo2.depth");
+    click (panel, "modAdd");
+    CHECK (panel.getNumRows() == 0);
+    CHECK (status (panel).contains ("An LFO cannot move an LFO's depth"));
+    pick (panel, "modwheel", "lfo2.depth");
+    click (panel, "modAdd");
+    CHECK (panel.getNumRows() == 1);
+}
+
 TEST_CASE ("the editor shows the modulation panel beside the knobs", "[ui][mod]")
 {
     engine::SynthProcessor p;

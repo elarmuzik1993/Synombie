@@ -76,7 +76,9 @@ VoiceMapping::VoiceMapping()
     {
         const auto prefix = "lfo" + std::to_string (i + 1) + ".";
         auto id = [&] (std::string_view name) { return indexFor (prefix + std::string (name)); };
-        lfos[i] = { id ("shape"), id ("rate_hz"), id ("sync"), id ("start"), id ("phase"), id ("fade_ms") };
+        lfos[i] = {
+            id ("shape"), id ("rate_hz"), id ("sync"), id ("start"), id ("phase"), id ("fade_ms"), id ("depth")
+        };
     }
     noFadeMs = schema::find ("lfo1.fade_ms")->minimum;
     drive = indexFor ("fx.drive");
@@ -170,7 +172,9 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
         s.lfos[i] = { shapes[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].shape)), 0, 6))],
                       length.isOff() ? at (values, lfos[i].rate) : length.hertz (tempo),
                       starts[static_cast<std::size_t> (std::clamp (whole (at (values, lfos[i].start)), 0, 2))],
-                      at (values, lfos[i].phase), fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };
+                      at (values, lfos[i].phase),
+                      fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0,
+                      at (values, lfos[i].depth) };
     }
     s.bendRangeSemitones = at (values, bendRange);
     s.pitchSemitones = at (values, pitch);

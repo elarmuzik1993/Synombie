@@ -225,6 +225,10 @@ TEST_CASE ("mod routes are validated", "[patch]") // test_mod_validation
            == "Unknown mod source 'lfo9'. Sources: ['env2', 'env3', 'lfo1', 'lfo2', 'lfo3', 'lfo4', 'velocity', "
               "'modwheel']");
     CHECK (p.addModulation ("lfo1", "fx.drive", "lots").error == "amount must be a number in -1..1");
+    for (const auto* target : { "lfo1.depth", "lfo2.depth" }) // ENG-23
+        CHECK (p.addModulation ("lfo1", target, 0.5).error
+               == "An LFO cannot move an LFO's depth. Sources that can: ['env2', 'env3', 'velocity', 'modwheel']");
+    CHECK (p.state().mods.empty());
 
     const auto r = p.addModulation ("lfo1", "osc1.wt_pos", 3);
     CHECK (r.warnings == std::vector<std::string> { "amount 3 clamped to -1..1" });

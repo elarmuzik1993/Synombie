@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <optional>
 
 namespace synombie::patch
@@ -165,6 +166,16 @@ EditResult Patch::addModulation (std::string_view source, std::string_view targe
         const auto suggestions = closeMatches (target, modulatable, 2);
         return refuse ("'" + std::string (target) + "' is not modulatable. Modulatable: " + text::list (modulatable)
                        + (suggestions.empty() ? std::string() : ". Did you mean " + suggestions[0] + "?"));
+    }
+
+    // Only the depths of an LFO are targets: nothing can move itself in a circle (ENG-23).
+    const auto isLfo = [] (std::string_view id) { return id.starts_with ("lfo"); };
+    if (isLfo (source) && isLfo (target))
+    {
+        std::vector<std::string_view> others;
+        std::copy_if (sources.begin(), sources.end(), std::back_inserter (others),
+                      [&] (std::string_view id) { return ! isLfo (id); });
+        return refuse ("An LFO cannot move an LFO's depth. Sources that can: " + text::list (others));
     }
 
     auto value = text::number (amount);

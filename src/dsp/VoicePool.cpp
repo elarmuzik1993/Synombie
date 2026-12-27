@@ -212,6 +212,7 @@ void VoicePool::aimGlides (const VoiceSettings& targets) noexcept
     {
         send (lfoOctaves[i], std::log2 (std::max (targets.lfos[i].rateHz, 1.0e-3)));
         send (lfoPhases[i], std::clamp (targets.lfos[i].phase, 0.0, 1.0));
+        send (lfoDepths[i], std::clamp (targets.lfos[i].depth, 0.0, 1.0));
         if (! glidesSet)
             startedAs[i] = targets.lfos[i].start;
     }
@@ -256,7 +257,10 @@ void VoicePool::readGlides (Chunk::End& out, const VoiceSettings& targets) const
     out.fineTune = fineTune.value;
     out.freeLfos = freeLfos;
     for (std::size_t i = 0; i < numLfos; ++i)
+    {
         out.lfoPhases[i] = lfoPhases[i].value;
+        out.lfoDepths[i] = lfoDepths[i].value;
+    }
 }
 
 WavetableOscillator::Fade VoicePool::nextShapes (std::size_t o, const VoiceSettings& targets, int n) noexcept
@@ -292,6 +296,7 @@ void VoicePool::nextChunk (const VoiceSettings& targets, int n) noexcept
         lfoOctaves[i].advance (n);
         current.lfoCycles[i] = 0.5 * (before + std::exp2 (lfoOctaves[i].value)) * n / sampleRate;
         lfoPhases[i].advance (n);
+        lfoDepths[i].advance (n);
         freeLfos[i].advance (current.lfoCycles[i]);
         const auto start = targets.lfos[i].start;
         current.lfoJumped[i] = start != startedAs[i] || (start == LfoStart::free && freePlaced[i]) || redrawn[i];
@@ -377,13 +382,23 @@ void VoicePool::followDrive (const Voice* newest, int n) noexcept
     drive.to = newest->offsets[static_cast<std::size_t> (ModTarget::drive)] + driveBlend.value;
 }
 
+double VoicePool::lfoDepth (const Voice& v, const Chunk::End& at, std::size_t lfo) noexcept
+{
+    const auto target = static_cast<ModTarget> (static_cast<std::size_t> (ModTarget::lfo1Depth) + lfo);
+    return std::clamp (at.lfoDepths[lfo] + at.routes.at (ModSource::env2, target) * v.env2.value()
+                           + at.routes.at (ModSource::env3, target) * v.env3.value()
+                           + at.routes.at (ModSource::velocity, target) * v.velocity
+                           + at.routes.at (ModSource::modWheel, target) * at.wheel,
+                       0.0, 1.0);
+}
+
 VoicePool::ModOffsets VoicePool::offsetsOf (const Voice& v, const VoiceSettings& targets, const Chunk::End& at) noexcept
 {
     const auto lfo = [&] (std::size_t i)
     {
         const auto& settings = targets.lfos[i];
         const auto& running = settings.start == LfoStart::free ? at.freeLfos[i] : v.lfos[i];
-        return v.lfoDepths[i]
+        return v.lfoFades[i] * lfoDepth (v, at, i)
             * (lfoValue (running, settings.start, settings.shape, at.lfoPhases[i], targets.curves[i])
                + v.lfoJumps[i].value);
     };
@@ -487,7 +502,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
     const auto numSamples = current.numSamples;
     if (v.fresh)
         for (std::size_t i = 0; i < numLfos; ++i)
-            v.lfoDepths[i] = targets.lfos[i].fadeSeconds > 0.0 ? 0.0 : 1.0;
+            v.lfoFades[i] = targets.lfos[i].fadeSeconds > 0.0 ? 0.0 : 1.0;
     else
         startLfoJumps (v, targets);
     const auto from = v.fresh && current.routed ? offsetsOf (v, targets, current.from) : v.offsets;
@@ -499,7 +514,7 @@ void VoicePool::renderVoice (Voice& v, const VoiceSettings& targets, float* left
         v.lfoJumps[i].advance (numSamples);
         // A shorter fade only rises faster, so turning the knob mid-note does not jump.
         const auto fade = std::max (targets.lfos[i].fadeSeconds, 0.001);
-        v.lfoDepths[i] = std::min (1.0, v.lfoDepths[i] + numSamples / (fade * sampleRate));
+        v.lfoFades[i] = std::min (1.0, v.lfoFades[i] + numSamples / (fade * sampleRate));
     }
     const auto to = current.routed ? offsetsOf (v, targets, current.to) : ModOffsets {};
     v.driveStart = from[static_cast<std::size_t> (ModTarget::drive)];

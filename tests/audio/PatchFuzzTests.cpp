@@ -33,6 +33,17 @@ double unit (std::mt19937& random)
     return static_cast<double> (random()) / 4294967295.0;
 }
 
+/** Every route there may be: an LFO cannot move an LFO's depth (ENG-23). */
+std::vector<std::pair<std::string, std::string>> everyRoute()
+{
+    std::vector<std::pair<std::string, std::string>> all;
+    for (const auto source : schema::modSources())
+        for (const auto& target : schema::parameters())
+            if (target.modulatable && ! (source.starts_with ("lfo") && target.group().starts_with ("lfo")))
+                all.emplace_back (source, target.id);
+    return all;
+}
+
 /** Every knob somewhere in its range, a third of them at an end, a drawn shape on one LFO, and as many routes as the
    matrix holds, half of them at full amount. Adds the routes it made to `seen`. */
 void scramble (engine::SynthProcessor& p, std::mt19937& random, std::set<std::pair<std::string, std::string>>& seen)
@@ -60,11 +71,7 @@ void scramble (engine::SynthProcessor& p, std::mt19937& random, std::set<std::pa
     for (const auto& route : old)
         REQUIRE (binding.removeModulation (route.source, route.target).ok());
 
-    std::vector<std::pair<std::string, std::string>> all;
-    for (const auto source : schema::modSources())
-        for (const auto& target : schema::parameters())
-            if (target.modulatable)
-                all.emplace_back (source, target.id);
+    auto all = everyRoute();
     for (int i = 0; i < schema::maxModRoutes; ++i)
     {
         const auto pick = static_cast<std::ptrdiff_t> (random() % all.size());
@@ -118,8 +125,5 @@ TEST_CASE ("random patches with every route stay finite and allocate nothing (R9
                 broken += std::isfinite (result.output.getSample (channel, i)) ? 0 : 1;
         CHECK (broken == 0);
     }
-    std::size_t targets = 0;
-    for (const auto& spec : schema::parameters())
-        targets += spec.modulatable ? 1 : 0;
-    CHECK (seen.size() == schema::modSources().size() * targets); // every source to every target came up
+    CHECK (seen.size() == everyRoute().size()); // all of them came up
 }
