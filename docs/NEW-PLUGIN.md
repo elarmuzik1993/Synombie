@@ -37,7 +37,7 @@ first commits; `.agents/STATE.md` records where you are.
       before sharing the source or any binary.
 - [ ] Link-time optimisation: configure the builds you ship with `-DSYNOMBIE_LTO=ON`, and run
       pluginval on those builds too (CI and `verify.sh` build without it, for speed).
-- [ ] macOS: build universal (`arm64;x86_64`, the roadmap's menu). Today's builds are Apple
+- [ ] macOS: build universal (`arm64;x86_64`, the roadmap's R1). Today's builds are Apple
       Silicon only, which Intel and Rosetta hosts cannot load.
-- [ ] Anything from the roadmap's menu that the plugin needs (threads, RTSan, saved-state tests,
-      signing). If any plugin would want it, add it to the workshop template too.
+- [ ] Anything from the roadmap's menu that the plugin needs (threads, RTSan, saved-state tests;
+      signing and installers are in the runbook). If any plugin would want it, add it to the workshop template too.

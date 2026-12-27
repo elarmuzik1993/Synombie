@@ -47,6 +47,7 @@ Every MVP requirement with a measurable acceptance test has a suite here; the re
 | platforms | NFR-09 | CI builds and tests on macOS, Windows and Linux. Not yet covered: Intel Macs (needs the universal build, with `lipo -archs` in CI) and Ubuntu 22.04 (its CMake 3.22 is older than the 3.25 the presets need, so the job must install CMake first) |
 | library | LIB-02 to LIB-04, LIB-08 | Load History entry exactly; saved folder has all fields; copied folder loads elsewhere; list and load by name, one undo step, unknown name refused with close matches |
 | logging | EVL-01, NFR-06 | Every field present; no key patterns in presets, projects or logs |
+| installers | REL-04 to REL-06 | By hand on a clean machine of each kind, from the release's own files: install, scan in a DAW, one chat turn, update over the version before, open its project, uninstall. In `verify.sh`: states saved by earlier releases load with the expected values |
 
 ## Host matrix
 

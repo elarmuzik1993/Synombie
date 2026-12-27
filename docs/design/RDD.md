@@ -179,6 +179,16 @@ The aim: results that surprise the user with something better than they imagined
 | EVL-03 | Blind listening sheet hides which model made each result | Sheet shows only shuffled ids until scores are locked |
 | EVL-04 | Report of cost and time per turn for each model | Report generated from logs |
 
+### Installers and releases (REL)
+
+For the test release (R1); REL-01 to REL-03 are the public one's.
+
+| ID | Requirement | Acceptance test |
+| --- | --- | --- |
+| REL-04 | An installer for each platform puts the standalone app and every plugin format where hosts look, with the licence and NOTICE, and can be taken out again | On a clean machine: a DAW finds the plugin after installing, without another download; after uninstalling nothing of ours is left but the user's own library and settings |
+| REL-05 | A release comes from a tagged commit through one workflow, never from a developer's build folder | The version in the plugin, the installer's name and the tag agree; checksums and the source commit are in the release notes; pluginval, auval and the tests passed on the very files that were packed |
+| REL-06 | An update keeps the user's work | Projects, presets and settings saved by every earlier release load with the same values; the installer never touches the library or settings folders |
+
 ## Non-functional requirements
 
 | ID | Requirement | Acceptance test |
@@ -239,7 +249,7 @@ These are recorded now so the MVP design leaves room for them, but they are only
 
 ## Open decisions
 
-Six decisions are open and three are decided (PO-01, PO-02, PO-06); none blocks the start of M0. Each has a recommended default that stands unless Boris changes it by the deadline.
+Six decisions are open and four are decided (PO-01, PO-02, PO-03, PO-06); none blocks the start of M0. Each has a recommended default that stands unless Boris changes it by the deadline.
 
 | ID | Decision | Recommended default | Decide by |
 | --- | --- | --- | --- |
@@ -252,6 +262,7 @@ Six decisions are open and three are decided (PO-01, PO-02, PO-06); none blocks 
 | PO-07 | Business model: own backend with credits, or bring-your-own key only | Own backend with credits | Go/no-go |
 | PO-08 | Reuse Sledge Distortion clip types in the drive module | Yes, in P2 | Before P2 |
 | PO-09 | Product name: SYNOMBIE | Keep as working name; check trademark before beta | Before P3 |
+| PO-10 | Signing: whose Apple Developer account, and which Windows certificate | Monolit Beatz's Apple account for R1; Windows unsigned for testers, signed for the public release | macOS: before R1. Windows: before P3 |
 
 ## Document set
 

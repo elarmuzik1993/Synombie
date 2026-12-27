@@ -22,12 +22,12 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Every item here nee
    does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?
 4. By ear, the user: the other recipes and techniques. Good so far: Reese, pad with reverb, "a bit brighter", two surprises, pedal, bend.
 5. With keys set, run `synombie_engine_tests "[.live][hosted]"`; record replies over the hand-written fixtures.
-6. Ask the user what to plan next: the redesign of the window (UX-05), or the rest of M2.
+6. Close the gates of M0 and M1 with items 1, 3 and 5; then M2's keys in the keychain (NFR-06), which the test release (R1) needs first.
 
 ## Decisions
-- Codes Mbds and Synb change only before the first public build (hosts save them).
-- Agents: Claude Code and Antigravity over MCP; chat models Claude and Gemini (user, 2026-12-19).
-- A Reese is clean, with no resonance or drive, and experimental is not a wah (user, by ear, 2026-12-24).
+- Codes Mbds and Synb change only before the first build a tester gets (hosts save them).
+- Installers and a test release (R1) come after M3, before M4: the user asked for them, 2026-12-27; the order is a proposal.
+- Agents: Claude Code, Antigravity; chat: Claude, Gemini (user). A Reese is clean, no resonance or drive; experimental is not a wah (user, by ear).
 
 ## Known issues
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
@@ -41,5 +41,5 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Every item here nee
 - The wobble bass's sound guide is 8 characters under its limit (`SoundGuideTests.cpp`): shorten it before adding.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
-- `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 05, `PLAN.md`'s
+- `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 05, REL-04 to 06, R1, PO-10, `PLAN.md`'s
   ticks, the TDD's agent loop, preset keys and taste sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
