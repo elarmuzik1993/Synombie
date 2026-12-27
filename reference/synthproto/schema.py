@@ -68,7 +68,7 @@ class Param:
 
 WAVETABLES = ("basic_shapes", "sine", "saw", "square", "pwm", "formant", "custom")
 FILTER_TYPES = ("lp12", "lp24", "hp12", "bp12")
-LFO_STARTS = ("note", "free")
+LFO_STARTS = ("note", "free", "once")
 LFO_SHAPES = ("sine", "triangle", "saw", "square", "random_step", "random_smooth", "drawn")
 MAX_LFO_POINTS = 32
 SYNC_LENGTHS = ("off", "8bar", "4bar", "2bar", "1bar", "1/2", "1/4", "1/8", "1/16", "1/32",
@@ -109,7 +109,8 @@ def _lfo(n: int) -> list[Param]:
         Param(f"{p}.rate_hz", "float", 1.0, 0.01, 40, "Hz", "log", desc="LFO rate"),
         Param(f"{p}.sync", "enum", "off", options=SYNC_LENGTHS,
               desc="One cycle in the song's tempo (d dotted, t triplet); off = rate_hz"),
-        Param(f"{p}.start", "enum", "note", options=LFO_STARTS, desc="Restart with each note, or run on with the song"),
+        Param(f"{p}.start", "enum", "note", options=LFO_STARTS,
+              desc="Restart with each note, run on with the song, or play one cycle per note and hold its end"),
         Param(f"{p}.phase", "float", 0.0, 0, 1, desc="Start point in the cycle"),
         Param(f"{p}.fade_ms", "float", 1, 1, 10000, "ms", "log", desc="Fade-in per note; 1 = none"),
     ]

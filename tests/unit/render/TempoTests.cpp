@@ -86,7 +86,7 @@ TEST_CASE ("start, phase and fade reach the voices, and the lowest fade is none 
     const auto before = mapping.map (p.state().values);
     for (const auto& lfo : before.lfos)
     {
-        CHECK_FALSE (lfo.free);
+        CHECK (lfo.start == dsp::LfoStart::note);
         CHECK (lfo.phase == Catch::Approx (0.0));
         CHECK (lfo.fadeSeconds == Catch::Approx (0.0));
     }
@@ -94,10 +94,12 @@ TEST_CASE ("start, phase and fade reach the voices, and the lowest fade is none 
                               { "lfo2.start", "free" }, { "lfo2.phase", 0.25 }, { "lfo2.fade_ms", 1500 } })
                  .ok());
     const auto after = mapping.map (p.state().values);
-    CHECK (after.lfos[1].free);
+    CHECK (after.lfos[1].start == dsp::LfoStart::free);
     CHECK (after.lfos[1].phase == Catch::Approx (0.25));
     CHECK (after.lfos[1].fadeSeconds == Catch::Approx (1.5));
-    CHECK_FALSE (after.lfos[0].free);
+    CHECK (after.lfos[0].start == dsp::LfoStart::note);
+    REQUIRE (p.setParams (std::vector<patch::ParamEdit> { { "lfo4.start", "once" } }).ok());
+    CHECK (mapping.map (p.state().values).lfos[3].start == dsp::LfoStart::once);
 }
 
 TEST_CASE ("a synced LFO has a place in the song, one in Hz has none (ENG-18)", "[render][tempo]")

@@ -74,12 +74,20 @@ inline constexpr LfoCurve undrawn {};
 
 using LfoCurves = std::array<LfoCurve, numLfos>;
 
+/** How an LFO starts, the options of `lfo*.start`. */
+enum class LfoStart
+{
+    note, // at the start of its cycle with each note
+    free, // it runs on, the same for every note (ENG-18)
+    once  // with each note, for one cycle, and stays at its end (ENG-21)
+};
+
 /** One LFO's knobs (RDD ENG-04, ENG-18), as the engine hands them over once per block. */
 struct LfoSettings
 {
     LfoShape shape = LfoShape::sine;
-    double rateHz = 1.0;      // 0.01 to 40 Hz, or what a synced length comes to
-    bool free = false;        // runs on, the same for every note, instead of starting with each
+    double rateHz = 1.0; // 0.01 to 40 Hz, or what a synced length comes to
+    LfoStart start = LfoStart::note;
     double phase = 0.0;       // added to where it is in its cycle, 0 to 1
     double fadeSeconds = 0.0; // from nothing to its full depth, from the note's start; 0 is at once
 };
@@ -125,7 +133,19 @@ public:
     {
         const auto moved = phase + offset;
         const auto whole = std::floor (moved);
-        const auto at = moved - whole;
+        return shapeAt (shape, moved - whole, cycle + whole, curve);
+    }
+
+    /** As value(), but past the end of cycle 0 it stays at the end: 1 for a saw, a drawn shape's last point. */
+    [[nodiscard]] double valueOnce (LfoShape shape, double offset = 0.0, const LfoCurve& curve = undrawn) const noexcept
+    {
+        return shapeAt (shape, std::min (cycle + phase + offset, 1.0), 0.0, curve);
+    }
+
+private:
+    /** A shape at a place in this cycle, 0 to 1; 1 is its end, not the next one's start. */
+    [[nodiscard]] double shapeAt (LfoShape shape, double at, double number, const LfoCurve& curve) const noexcept
+    {
         switch (shape)
         {
             case LfoShape::sine:
@@ -137,11 +157,11 @@ public:
             case LfoShape::square:
                 return at < 0.5 ? 1.0 : -1.0;
             case LfoShape::randomStep:
-                return level (cycle + whole);
+                return level (number);
             case LfoShape::randomSmooth:
             {
-                const auto from = level (cycle + whole);
-                return from + (level (cycle + whole + 1.0) - from) * at * at * (3.0 - 2.0 * at);
+                const auto from = level (number);
+                return from + (level (number + 1.0) - from) * at * at * (3.0 - 2.0 * at);
             }
             case LfoShape::drawn:
                 return curve.value (at);
@@ -149,7 +169,6 @@ public:
         return 0.0;
     }
 
-private:
     static std::uint32_t mix (std::uint32_t x) noexcept
     {
         x = (x ^ (x >> 16)) * 0x85ebca6bu;
