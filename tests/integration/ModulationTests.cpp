@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,21 @@ TEST_CASE ("the mod wheel reaches the voices on its sample's block", "[engine][m
     CHECK (result.allocationsInProcessBlock == 0);
     CHECK_THAT (result.output.getMagnitude (0, 4800, 4800), WithinRel (0.2f, 3e-3f));
     CHECK_THAT (result.output.getMagnitude (0, 9600 + 1200, 8000), WithinRel (0.8f, 3e-3f));
+}
+
+TEST_CASE ("vibrato and a pitch drop reach the voices without allocating (ENG-22)", "[engine][modulation][pitch]")
+{
+    // An octave down for the whole note: half as many cycles as the note has.
+    SynthProcessor p;
+    plainSound (p);
+    addRoute (p, "velocity", "voice.pitch_st", -0.25);
+    addRoute (p, "lfo2", "voice.tune_cents", 0.15);
+    const auto result = renderOffline (p, silence (48000), oneNote());
+    CHECK (result.allocationsInProcessBlock == 0);
+    int cycles = 0;
+    for (int i = 1; i < 48000; ++i)
+        cycles += result.output.getSample (0, i - 1) < 0.0f && result.output.getSample (0, i) >= 0.0f ? 1 : 0;
+    CHECK (std::abs (cycles - 880) <= 2); // the vibrato, a cycle a second, evens out
 }
 
 TEST_CASE ("routes come back with the plugin state", "[engine][modulation][state]")

@@ -35,5 +35,7 @@ fx.reverb_size [0..1] Room size
 fx.reverb_damping [0..1] Reverb highs die faster
 fx.reverb_mix [0..1] Reverb dry/wet (0 = off)
 voice.bend_range_st [0..24 st] Pitch bend range, up and down
+voice.pitch_st [-24..24 st] (mod) Pitch of both oscillators, for drops and jumps
+voice.tune_cents [-100..100 cents] (mod) Fine pitch of both oscillators, for vibrato
 master.volume_db [-60..6 dB] Master volume
 Mod sources: env2, env3, lfo1, lfo2, lfo3, lfo4, velocity, modwheel. Amount -1..1 in normalised target units.

@@ -27,7 +27,7 @@ constexpr std::array groups {
 constexpr std::array names {
     Named { "enabled", "On" },           Named { "wt_pos", "Position" },      Named { "fine", "Fine tune" },
     Named { "unison_voices", "Unison" }, Named { "unison_detune", "Detune" }, Named { "stereo_spread", "Spread" },
-    Named { "fade_ms", "Fade-in" },      Named { "delay_ms", "Delay time" },
+    Named { "fade_ms", "Fade-in" },      Named { "delay_ms", "Delay time" },  Named { "tune_cents", "Fine tune" },
 };
 
 constexpr std::array options {

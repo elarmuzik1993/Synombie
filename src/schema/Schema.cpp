@@ -157,6 +157,8 @@ constexpr std::array table {
     varied (0.3, floating ("fx.reverb_mix", 0.0, 0, 1, {}, lin, "Reverb dry/wet (0 = off)")),
 
     integer  ("voice.bend_range_st", 2, 0, 24, "st", "Pitch bend range, up and down"),
+    floating ("voice.pitch_st", 0.0, -24, 24, "st", lin, "Pitch of both oscillators, for drops and jumps", true),
+    floating ("voice.tune_cents", 0.0, -100, 100, "cents", lin, "Fine pitch of both oscillators, for vibrato", true),
 
     floating (ids::masterVolumeDb, -6.0, -60, 6, "dB", lin, "Master volume"),
 };

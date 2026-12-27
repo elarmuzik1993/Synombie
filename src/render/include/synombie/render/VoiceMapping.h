@@ -59,7 +59,7 @@ private:
     [[nodiscard]] const SyncLength& syncOf (std::span<const double> values, std::size_t lfo) const noexcept;
     std::size_t drive = 0, driveMix = 0, delayMs = 0, delayFeedback = 0, delayMix = 0;
     std::size_t reverbDecay = 0, reverbSize = 0, reverbDamping = 0, reverbMix = 0;
-    std::size_t bendRange = 0;
+    std::size_t bendRange = 0, pitch = 0, fineTune = 0;
     double noFadeMs = 1.0;                          // lfo*.fade_ms at its lowest is no fade
     std::array<SyncLength, 18> syncLengths {};      // by option index of lfo*.sync
     std::array<const dsp::Wavetable*, 7> tables {}; // by option index of osc*.wavetable

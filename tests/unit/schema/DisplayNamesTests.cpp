@@ -49,6 +49,8 @@ TEST_CASE ("names read as intended", "[schema][names]")
     CHECK (fullName (*find ("fx.delay_ms")) == "Delay time");
     CHECK (fullName (*find ("fx.reverb_decay_ms")) == "Reverb decay");
     CHECK (fullName (*find ("voice.bend_range_st")) == "Voice Bend range");
+    CHECK (fullName (*find ("voice.pitch_st")) == "Voice Pitch");
+    CHECK (fullName (*find ("voice.tune_cents")) == "Voice Fine tune");
     CHECK (fullName (*find ("master.volume_db")) == "Master Volume");
     CHECK (sectionName (*find ("fx.delay_ms")) == "Delay");
     CHECK (sectionOf (*find ("fx.reverb_mix")) == "fx.reverb");

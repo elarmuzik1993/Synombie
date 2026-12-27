@@ -80,6 +80,11 @@ result here as a dated line.
     - [x] Playing once per note and holding the end (ENG-21), `lfo*.start` `once`, for every shape
     - [x] The drawing panel (`ui::LfoDrawingPanel`), opened by Edit shape on the LFO's tab, with an undo of its own
     - [x] The guide's techniques: an accented gate and a patterned wobble, each with a `draw` for `draw_lfo`
+  - [ ] Vibrato and pitch movement ([plan](plans/2026-12-27-vibrato.md))
+    - [x] Pitch as a mod target (ENG-22): `voice.pitch_st` for drops, `voice.tune_cents` for vibrato
+    - [ ] The ears measure pitch movement
+    - [ ] A depth for each LFO, which the mod wheel can move
+    - [ ] The guide's words and techniques
   - [x] Compared with the prototype (ENG-08, 2026-12-23): ten presets over every block, every measure
         of the ears within 10% (`tests/audio/ReferenceTests.cpp`). It found open saws up to
         45% too dark, because band-limited copies went by octave; they now step by an eighth.

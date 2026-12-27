@@ -66,4 +66,6 @@ fx.reverb_size 0.5
 fx.reverb_damping 0.3
 fx.reverb_mix 0.0
 voice.bend_range_st 2
+voice.pitch_st 0.0
+voice.tune_cents 0.0
 master.volume_db -6.0

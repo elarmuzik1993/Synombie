@@ -249,6 +249,13 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
                 offs += r.amount * src[r.source]
         return norm_array(schema.BY_ID[pid], v[pid], offs)
 
+    # --- the voice's own pitch (ENG-22), as a ratio, and how far a cycle at 1 Hz per sample has gone
+    ratio = 2 ** ((modded("voice.pitch_st") + modded("voice.tune_cents") / 100) / 12)
+    if np.ptp(ratio) == 0:
+        travelled = np.arange(n) * ratio[0]
+    else:
+        travelled = np.concatenate([[0.0], np.cumsum(ratio)[:-1]])
+
     # --- oscillators
     out = np.zeros((2, n))
     rng = np.random.default_rng(1234)
@@ -259,7 +266,7 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         det = float(v[f"{o}.unison_detune"])
         tune = v[f"{o}.semitones"] + v[f"{o}.fine"] / 100 + bend * v["voice.bend_range_st"]
         f_center = f0 * 2 ** (tune / 12)
-        f_max = f_center * 2 ** ((det / 100) / 12)
+        f_max = f_center * 2 ** ((det / 100) / 12) * ratio.max()
         tab = bandlimit(_table(v[f"{o}.wavetable"], state.wt_scripts.get(o)), f_max, sr)
         F, L = tab.shape
         pos = modded(f"{o}.wt_pos") * (F - 1)
@@ -271,7 +278,7 @@ def render(state: PatchState, note: int = 48, velocity: float = 0.8,
         for k in range(voices):
             u = 0.0 if voices == 1 else (2 * k / (voices - 1) - 1)  # -1..1
             f = f_center * 2 ** ((u * det / 100) / 12)
-            ph = np.mod((phases[o][k] if phases else rng.random()) + np.arange(n) * (f / sr), 1.0) * L
+            ph = np.mod((phases[o][k] if phases else rng.random()) + travelled * (f / sr), 1.0) * L
             j0 = ph.astype(int) % L
             jf = ph - np.floor(ph)
             j1 = (j0 + 1) % L

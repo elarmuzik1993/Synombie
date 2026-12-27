@@ -89,6 +89,8 @@ VoiceMapping::VoiceMapping()
     reverbDamping = indexFor ("fx.reverb_damping");
     reverbMix = indexFor ("fx.reverb_mix");
     bendRange = indexFor ("voice.bend_range_st");
+    pitch = indexFor ("voice.pitch_st");
+    fineTune = indexFor ("voice.tune_cents");
 
     const auto* sync = schema::find ("lfo1.sync");
     assert (sync != nullptr && sync->options.size() == syncLengths.size());
@@ -171,6 +173,8 @@ dsp::VoiceSettings VoiceMapping::map (std::span<const double> values, const Temp
                       at (values, lfos[i].phase), fadeMs > noFadeMs ? fadeMs / 1000.0 : 0.0 };
     }
     s.bendRangeSemitones = at (values, bendRange);
+    s.pitchSemitones = at (values, pitch);
+    s.tuneCents = at (values, fineTune);
     return s;
 }
 
