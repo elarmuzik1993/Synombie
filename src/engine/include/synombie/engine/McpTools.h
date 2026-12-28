@@ -10,7 +10,7 @@
 namespace synombie::engine
 {
 
-/** The MCP server's front door to one processor's tools (MCP-01, MCP-05). Each edit is one undo step,
+/** One processor's tools, as McpHub hands agents' calls to them (MCP-01, MCP-05). Each edit is one undo step,
     applied whole or refused with the reason. call() runs on the MCP worker. */
 class McpTools final : public net::IMcpTools
 {
@@ -26,7 +26,8 @@ public:
     std::vector<tools::Tool> list() const override;
     tools::ToolResult call (const std::string& name, const std::string& arguments) override;
 
-    /** ToolRunner's own. Message thread. */
+    /** ToolRunner's own. */
+    tools::ToolResult onMessageThread (const ToolRunner::Job& job) { return runner.onMessageThread (job); }
     void shutdown() { runner.shutdown(); }
     void resume() { runner.resume(); }
 

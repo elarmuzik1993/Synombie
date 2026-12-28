@@ -428,13 +428,13 @@ TEST_CASE ("a route added over MCP is heard in a held note", "[mcp][engine][modu
 TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", "[mcp][engine]")
 {
     auto p = std::make_unique<engine::SynthProcessor>();
-    CHECK_FALSE (p->getMcpServer().isRunning()); // MCP-06
+    CHECK_FALSE (p->getMcpHub().getServer().isRunning()); // MCP-06
 
-    p->switchMcp (true);
-    if (! p->getMcpServer().isRunning())
+    p->getMcpHub().switchOn (true);
+    if (! p->getMcpHub().getServer().isRunning())
         SKIP ("ports 47800 to 47809 are all taken here");
-    const auto port = p->getMcpServer().getPort();
-    const auto token = p->getMcpToken();
+    const auto port = p->getMcpHub().getServer().getPort();
+    const auto token = p->getMcpHub().getToken();
     CHECK (token.size() == 64);
 
     // A real call through the socket, the worker and the message thread.
@@ -461,9 +461,9 @@ TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", 
     CHECK (json::parse (bodyOf (response))["result"]["isError"] == false);
     CHECK_THAT (valueOf (*p, "master.volume_db"), Catch::Matchers::WithinAbs (-6.0, 0.01));
 
-    p->switchMcp (false);
-    CHECK_FALSE (p->getMcpServer().isRunning());
-    p->switchMcp (true); // starts again after a stop
-    REQUIRE (p->getMcpServer().isRunning());
+    p->getMcpHub().switchOn (false);
+    CHECK_FALSE (p->getMcpHub().getServer().isRunning());
+    p->getMcpHub().switchOn (true); // starts again after a stop
+    REQUIRE (p->getMcpHub().getServer().isRunning());
     p.reset(); // and the destructor stops it
 }

@@ -74,6 +74,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/KeyStoreTests.cpp
     integration/LiveProviderTests.cpp
     integration/McpServerTests.cpp
+    integration/McpHubTests.cpp
     integration/McpTokenTests.cpp
     integration/ModulationTests.cpp
     integration/PatchBindingTests.cpp

@@ -221,6 +221,29 @@ const Tool* findTool (std::string_view name)
     return found == all.end() ? nullptr : &*found;
 }
 
+bool needsInstance (std::string_view tool)
+{
+    return tool != "get_sound_guide" && tool != "list_presets" && tool != listInstances;
+}
+
+std::vector<Tool> forSeveralInstances (std::vector<Tool> tools)
+{
+    for (auto& tool : tools)
+        if (needsInstance (tool.name))
+            tool.inputSchema["properties"][instanceArgument] = {
+                { "type", "string" },
+                { "description", "Which SYNOMBIE, by name or id from list_instances. Needed when several are open." }
+            };
+    tools.insert (
+        tools.begin(),
+        { listInstances,
+          "The open SYNOMBIE instances: name, id, patch, and whose window the user used last. Call it when the user "
+          "names one or speaks of several, then pass instance to the other tools; with one open it can be "
+          "left out. A name can change, an id does not.",
+          json::parse (noArguments) });
+    return tools;
+}
+
 std::string instructions()
 {
     return "SYNOMBIE is a wavetable synth. Asked for a sound (a Reese bass, a warm pad, something "

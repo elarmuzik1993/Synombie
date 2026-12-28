@@ -31,6 +31,9 @@ Agents such as Claude Code connect with the line in the **Connect** panel, once:
 your user account can read. **New token** there cuts off every agent set up before. Nothing outside your computer can
 reach this connection, and it is off until you switch it on; from then on it opens with the plugin.
 
+One line reaches every SYNOMBIE open in a DAW. Each shows its name beside the title: the track's, where the DAW tells it,
+or the patch's. Click it to type your own, then ask your agent to "make the bass darker".
+
 Each chat message goes to the AI provider you chose, with the current sound. If you have liked or
 disliked similar sounds before, up to three of each go with it: what you asked for, your notes, what
 you changed by hand and, for a liked preset, its name and settings. The chat names them under your

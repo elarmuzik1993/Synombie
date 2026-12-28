@@ -101,7 +101,7 @@ The patch model lives on the message thread and is the only writer of patch stat
 
 ## Tool layer
 
-One registry, two front doors: the built-in chat and MCP. The table below is the list of shared tools. MCP adds two of its own, list\_instances and undo, and an instance\_id argument on every tool (MCP-03).
+One registry, two front doors: the built-in chat and MCP. The table below is the list of shared tools. MCP adds two of its own, list\_instances and undo, and an instance argument on every tool that works on one instance (MCP-03).
 
 | Tool | Arguments | Returns | Changes the patch |
 | --- | --- | --- | --- |
@@ -164,7 +164,8 @@ Session history keeps prompts, final replies and diffs, never tool results, and 
 Agents (Claude Code, Codex, Antigravity) connect to one Streamable HTTP endpoint inside the plugin process. It is off until the user turns it on (MCP-06).
 
 - **Address:** http://127.0.0.1:47800/mcp by default; if the port is taken (for example by a second DAW), the next free port up to 47809 is used and the Connect panel shows the real one.
-- **One server per process:** a process-wide singleton owned by the first instance that enables MCP; instances register and unregister with it. list\_instances returns id, track name if the host provides it, and patch name. Calls without instance\_id go to the most recently focused instance (MCP-03).
+- **One server per process:** `engine::McpHub`, shared by the instances of a process, owns the server, the switch and the token; instances join when made and leave when closed. list\_instances returns each one's name, id and patch name, and whose window the user used last. With one instance open a call goes to it; with several, a call that names none is refused with that list (MCP-03). So is a name that fits none, or that stands for another instance than when an agent was last told. Closing an instance ends its own call only.
+- **Names (HST-04):** the name the user typed in the window's header, else the host's track name, else the patch's, else SYNOMBIE; a second one of a name gets a number and keeps it. A typed name is kept in the plugin state beside the preset's keys (`instance`), never in a preset.
 - **Security (NFR-07):** bind to 127.0.0.1 only; reject any request whose Origin header is present and not localhost; require Authorization: Bearer \<token>, a random 32-byte token, made when MCP is first switched on and shown only in the Connect panel, which can also replace it. It is kept in `mcp-token` beside `settings.json`, readable by this user only (`storage::McpToken`); SYNOMBIE\_MCP\_TOKEN, when set, goes before it. The switch is a user setting (`mcp`): once on, later instances start the endpoint themselves.
 - **Edits:** each MCP call that changes the patch is one undo step and appears in a live feed under the chat (MCP-04). The tool handlers are the same as the chat's.
 - **Connect panel (MCP-05):** shows the copy-ready line for each agent with port and token filled in, and a test button that calls list\_instances on itself.

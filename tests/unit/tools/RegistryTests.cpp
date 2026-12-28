@@ -98,3 +98,22 @@ TEST_CASE ("the sound guide is JSON", "[tools]")
 {
     CHECK (json::parse (tools::soundGuide(), nullptr, false).is_object());
 }
+
+TEST_CASE ("with several instances, MCP's tools take one by name (MCP-03)", "[tools]")
+{
+    const auto plain = tools::toolsFor (tools::Client::mcp);
+    const auto several = tools::forSeveralInstances (plain);
+    REQUIRE (several.size() == plain.size() + 1);
+    CHECK (several.front().name == tools::listInstances);
+    for (std::size_t i = 0; i < plain.size(); ++i)
+    {
+        auto tool = several[i + 1];
+        CAPTURE (tool.name);
+        CHECK (tool.name == plain[i].name);
+        CHECK (tool.inputSchema["properties"].contains (tools::instanceArgument) == tools::needsInstance (tool.name));
+        CHECK (tool.inputSchema.value ("required", json::array())
+               == plain[i].inputSchema.value ("required", json::array()));
+        tool.inputSchema["properties"].erase (tools::instanceArgument);
+        CHECK (tool.inputSchema == plain[i].inputSchema); // nothing else differs from the chat's
+    }
+}

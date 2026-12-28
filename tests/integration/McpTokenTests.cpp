@@ -36,12 +36,12 @@ struct TemporaryFolder
                                   .getChildFile ("synombie-token-" + juce::Uuid().toString());
 };
 
-bool startsWithin (const engine::SynthProcessor& p, int milliseconds)
+bool startsWithin (engine::SynthProcessor& p, int milliseconds)
 {
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds (milliseconds);
-    while (! p.getMcpServer().isRunning() && std::chrono::steady_clock::now() < end)
+    while (! p.getMcpHub().getServer().isRunning() && std::chrono::steady_clock::now() < end)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
-    return p.getMcpServer().isRunning();
+    return p.getMcpHub().getServer().isRunning();
 }
 } // namespace
 
@@ -149,19 +149,20 @@ TEST_CASE ("MCP is off until switched on, then on for every later instance (MCP-
     const auto settingsFile = temp.file ("settings.json"), tokenFile = temp.file ("mcp-token");
     const auto make = [&] // as after a restart: everything is read again
     {
-        return std::make_unique<engine::SynthProcessor> (std::make_shared<storage::UserSettings> (settingsFile),
-                                                         nullptr, nullptr, std::make_shared<engine::KeyRing>(),
-                                                         std::make_shared<storage::McpToken> (tokenFile));
+        const auto settings = std::make_shared<storage::UserSettings> (settingsFile);
+        return std::make_unique<engine::SynthProcessor> (
+            settings, nullptr, nullptr, std::make_shared<engine::KeyRing>(),
+            std::make_shared<engine::McpHub> (settings, std::make_shared<storage::McpToken> (tokenFile)));
     };
     auto p = make();
     CHECK_FALSE (startsWithin (*p, 100)); // a fresh install opens no port
     CHECK_FALSE (tokenFile.exists());
 
-    p->switchMcp (true);
-    if (! p->getMcpServer().isRunning())
+    p->getMcpHub().switchOn (true);
+    if (! p->getMcpHub().getServer().isRunning())
         SKIP ("ports 47800 to 47809 are all taken here");
-    CHECK (p->getMcpProblem().isEmpty());
-    const auto token = p->getMcpToken();
+    CHECK (p->getMcpHub().getProblem().isEmpty());
+    const auto token = p->getMcpHub().getToken();
 
     // Nothing the user may give away holds it.
     engine::McpTools tools (p->getPatchBinding(), storage::PresetLibrary (temp.file ("Library")));
@@ -185,17 +186,17 @@ TEST_CASE ("MCP is off until switched on, then on for every later instance (MCP-
 
     p.reset();
     p = make();
-    CHECK_FALSE (p->getMcpServer().isRunning()); // not while the host is still making it
+    CHECK_FALSE (p->getMcpHub().getServer().isRunning()); // not while the host is still making it
     CHECK (startsWithin (*p, 5000));
-    CHECK (p->getMcpToken() == token); // so the line pasted before still works
+    CHECK (p->getMcpHub().getToken() == token); // so the line pasted before still works
 
-    p->switchMcp (false);
+    p->getMcpHub().switchOn (false);
     p.reset();
     p = make();
     CHECK_FALSE (startsWithin (*p, 100));
 
     // Closed before it came to start: nothing is left to run.
-    p->switchMcp (true);
+    p->getMcpHub().switchOn (true);
     p.reset();
     make().reset();
     juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
@@ -206,10 +207,12 @@ TEST_CASE ("MCP stays off, and says why, when its token cannot be kept", "[mcp][
     const TemporaryFolder temp;
     REQUIRE (temp.file ("a file").replaceWithText ("x"));
     const auto settings = std::make_shared<storage::UserSettings>();
-    engine::SynthProcessor p (settings, nullptr, nullptr, std::make_shared<engine::KeyRing>(),
-                              std::make_shared<storage::McpToken> (temp.file ("a file").getChildFile ("mcp-token")));
-    p.switchMcp (true);
-    CHECK_FALSE (p.getMcpServer().isRunning());
-    CHECK (p.getMcpProblem().contains ("token cannot be"));
+    engine::SynthProcessor p (
+        settings, nullptr, nullptr, std::make_shared<engine::KeyRing>(),
+        std::make_shared<engine::McpHub> (
+            settings, std::make_shared<storage::McpToken> (temp.file ("a file").getChildFile ("mcp-token"))));
+    p.getMcpHub().switchOn (true);
+    CHECK_FALSE (p.getMcpHub().getServer().isRunning());
+    CHECK (p.getMcpHub().getProblem().contains ("token cannot be"));
     CHECK_FALSE (settings->isMcpOn());
 }

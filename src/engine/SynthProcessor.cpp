@@ -3,6 +3,8 @@
 #include "synombie/net/JuceHttpClient.h"
 #include "synombie/schema/Schema.h"
 
+#include <nlohmann/json.hpp>
+
 #include <array>
 #include <cmath>
 #include <utility>
@@ -18,12 +20,33 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std
     jassert (value != nullptr);
     return *value;
 }
+
+/** The key beside the preset's own in the state a DAW project keeps, which preset files never have. */
+constexpr const char* instanceKey = "instance";
+
+/** A name as one short line. */
+juce::String cleanName (const juce::String& name)
+{
+    juce::String line;
+    for (auto c = name.getCharPointer(); ! c.isEmpty(); ++c)
+        line << (*c < 0x20 || *c == 0x7f ? juce::String (" ") : juce::String::charToString (*c));
+    return line.trim().substring (0, 64).trim();
+}
+
+/** A preset's own name, or nothing. */
+juce::String nameIn (const nlohmann::json& object)
+{
+    if (object.is_object())
+        if (const auto name = object.find ("name"); name != object.end() && name->is_string())
+            return cleanName (juce::String::fromUTF8 (name->get<std::string>().c_str()));
+    return {};
+}
 } // namespace
 
 SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSettings,
                                 std::shared_ptr<agent::ITurnLog> turnLog,
                                 std::shared_ptr<const storage::TasteMemory> taste, std::shared_ptr<KeyRing> keys,
-                                std::shared_ptr<storage::McpToken> token)
+                                std::shared_ptr<McpHub> mcpHub)
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       choices (std::move (userSettings)),
       state (*this, nullptr, "State", params::createLayout()),
@@ -31,13 +54,12 @@ SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSetti
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
             storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
             storage::IoWorker::shared(), std::move (taste), std::move (keys)),
-      mcpToken (std::move (token))
+      hub (std::move (mcpHub))
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));
     blockValues.assign (parameterValues.size(), 0.0);
-    if (choices->isMcpOn())
-        triggerAsyncUpdate(); // not here and now: a host may make instances on another thread, or only to look at them
+    hubId = hub->join (mcpTools, [this] { return describe(); });
 }
 
 double SynthProcessor::getTailLengthSeconds() const
@@ -66,49 +88,38 @@ double SynthProcessor::getTailLengthSeconds() const
 
 SynthProcessor::~SynthProcessor()
 {
-    closing.emplace(); // no timer or posted call runs while the members go
-    cancelPendingUpdate();
-    stopMcp();
+    closing.emplace();  // no timer or posted call runs while the members go
+    hub->leave (hubId); // no agent's call is in this instance from here on
 }
 
-void SynthProcessor::handleAsyncUpdate()
+McpHub::Description SynthProcessor::describe() const
 {
-    if (choices->isMcpOn()) // still
-        startMcp();
+    auto patchName = nameIn (patchBinding.patch().state().meta);
+    if (patchName == nameIn (patch::PatchState {}.meta))
+        patchName.clear(); // what every new patch is called names none
+    const auto& name = typedName.isNotEmpty() ? typedName : trackName.isNotEmpty() ? trackName : patchName;
+    return { name.isNotEmpty() ? name.toStdString() : std::string (SYNOMBIE_PLUGIN_PRODUCT_NAME),
+             patchName.toStdString() };
 }
 
-void SynthProcessor::switchMcp (bool on)
+std::string SynthProcessor::getInstanceName()
 {
-    cancelPendingUpdate();
-    mcpProblem.clear();
-    if (on)
-        startMcp();
-    else
-        stopMcp();
-    if (mcpServer.isRunning() == on)
-        choices->setMcpOn (on);
+    return hub->nameFor (hubId, describe().name);
 }
 
-void SynthProcessor::renewMcpToken()
+void SynthProcessor::renameInstance (const juce::String& name)
 {
-    mcpProblem = juce::String (mcpToken->renew());
-}
-
-void SynthProcessor::startMcp()
-{
-    if (mcpServer.isRunning())
+    const auto clean = cleanName (name);
+    if (clean == typedName)
         return;
-    mcpProblem = juce::String (mcpToken->prepare());
-    if (mcpProblem.isEmpty() && ! mcpServer.start ([secret = mcpToken] { return secret->current(); }))
-        mcpProblem = "No free port from " + juce::String (net::McpServer::firstPort) + " to "
-            + juce::String (net::McpServer::lastPort) + ".";
+    typedName = clean;
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails {}.withNonParameterStateChanged (true));
 }
 
-void SynthProcessor::stopMcp()
+void SynthProcessor::updateTrackProperties (const TrackProperties& properties)
 {
-    mcpTools.shutdown(); // a call waiting for the message thread returns now, so the worker can stop
-    mcpServer.stop();
-    mcpTools.resume();
+    if (properties.name.has_value()) // a host may tell of the colour alone
+        trackName = cleanName (*properties.name);
 }
 
 void SynthProcessor::prepareToPlay (double sampleRate, int)
@@ -275,7 +286,13 @@ void SynthProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 void SynthProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     const HostCallLock lock;
-    const auto preset = patchBinding.toPresetJson();
+    auto preset = patchBinding.toPresetJson();
+    if (typedName.isNotEmpty())
+    {
+        auto project = nlohmann::json::parse (preset);
+        project[instanceKey] = { { "name", typedName.toStdString() } };
+        preset = project.dump();
+    }
     destData.replaceAll (preset.data(), preset.size());
 }
 
@@ -288,7 +305,12 @@ void SynthProcessor::setStateInformation (const void* data, int sizeInBytes)
     const std::string_view text (static_cast<const char*> (data), static_cast<size_t> (sizeInBytes));
     if (text.front() == '{')
     {
-        patchBinding.loadPresetJson (text); // a refused preset changes nothing
+        if (patchBinding.loadPresetJson (text).ok()) // a refused preset changes nothing
+        {
+            const auto project = nlohmann::json::parse (text, nullptr, false);
+            const auto instance = project.find (instanceKey);
+            typedName = instance != project.end() ? nameIn (*instance) : juce::String();
+        }
         return;
     }
 
