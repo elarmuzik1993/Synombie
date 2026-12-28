@@ -3,16 +3,16 @@
 _Updated 2026-12-28_
 
 ## Now
-- Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
+- Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-23 play, and every knob is heard (env2, env3
   and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
-- Chat turns are logged (EVL-01); MCP edits are in no log or History, which is in memory only. Installed
-  VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
+- MCP: one endpoint for all instances in a DAW, each with a name; tested without a DAW or a real agent. Its edits are in
+  no log or History (in memory only). Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: step 4 of `docs/plans/2026-12-28-mcp-for-agents.md` (M3), SYNOMBIE tried in Protyv, the user's own DAW. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
+Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then step 4 of `docs/plans/2026-12-28-mcp-for-agents.md` (M3): SYNOMBIE tried in Protyv, the user's own DAW, each fault written into that plan; any change in Protyv's code needs the user's yes first. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
@@ -31,7 +31,7 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: s
 
 ## Known issues
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
-- CI's macOS job cancelled before its first step (no runner): rerun it. One `verify.sh` at a time (CPU tests); `git add` new files first.
+- CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first.
 - JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up; they play with the mod wheel at rest.
 - Apple's Clang accepts `==` on floats (tests: `Catch::Approx`) and missing standard includes; GCC and MSVC do not.
@@ -42,4 +42,4 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: s
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
 - `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 05, REL-04 to 06, R1, PO-10, `PLAN.md`'s
-  ticks, the TDD's agent loop, preset keys and taste sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
+  ticks, the TDD's agent loop, preset keys, taste, host notices and MCP names sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.
