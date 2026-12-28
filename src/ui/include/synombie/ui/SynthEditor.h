@@ -14,7 +14,8 @@
 namespace synombie::ui
 {
 
-/** The editor: a title, the knob page generated from the schema (RDD SCH-06), the mod routes
+/** The editor: a title, this instance's name beside it (HST-04, component id instanceName; a click edits it), the
+    knob page generated from the schema (RDD SCH-06), the mod routes
     beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
     chatSwitch) hides the chat, whose room the routes take; History (LIB-02, component id history),
     Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Connect opens the MCP panel
@@ -63,11 +64,13 @@ private:
     void timerCallback() override;
     void layOut();
     void showConnect (bool open);
+    void showName();
 
     engine::SynthProcessor& synth;
     engine::ChatWorker& chat;
     juce::Component content; // before what lies on it
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
+    juce::Label instanceName;
     juce::Label hint;
     juce::ToggleButton chatSwitch { "Chat" };
     juce::TextButton connectButton { "Connect" };

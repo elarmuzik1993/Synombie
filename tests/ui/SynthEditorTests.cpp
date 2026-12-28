@@ -84,7 +84,7 @@ TEST_CASE ("Connect opens the MCP panel over the knobs and closes it again (MCP-
            > editor.getContent().getIndexOfChildComponent (&editor.getModulationPanel()));
     connect->onClick();
     CHECK_FALSE (panel.isVisible());
-    CHECK_FALSE (p.getMcpServer().isRunning()); // looking starts nothing
+    CHECK_FALSE (p.getMcpHub().getServer().isRunning()); // looking starts nothing
 }
 
 TEST_CASE ("a new token is asked for twice, and changes the lines to paste (NFR-07)", "[ui][mcp]")
@@ -104,30 +104,47 @@ TEST_CASE ("a new token is asked for twice, and changes the lines to paste (NFR-
     CHECK (line ("claudeCode").isEmpty());
 
     button ("toggle").onClick();
-    if (! p.getMcpServer().isRunning())
+    if (! p.getMcpHub().getServer().isRunning())
         SKIP ("ports 47800 to 47809 are all taken here");
-    const juce::String first (p.getMcpToken());
+    const juce::String first (p.getMcpHub().getToken());
     CHECK (line ("claudeCode").contains (first));
     CHECK (line ("antigravity").contains (first));
     CHECK (panel.getLocalBounds().contains (button ("newToken").getBounds()));
     CHECK_FALSE (button ("newToken").getBounds().intersects (button ("toggle").getBounds()));
 
     button ("newToken").onClick();
-    CHECK (juce::String (p.getMcpToken()) == first); // only asked so far
+    CHECK (juce::String (p.getMcpHub().getToken()) == first); // only asked so far
     panel.reopen();
     button ("newToken").onClick(); // and forgotten when the panel is opened again
-    CHECK (juce::String (p.getMcpToken()) == first);
+    CHECK (juce::String (p.getMcpHub().getToken()) == first);
     button ("newToken").onClick();
-    const juce::String second (p.getMcpToken());
+    const juce::String second (p.getMcpHub().getToken());
     CHECK (second != first);
     CHECK (line ("claudeCode").contains (second));
     CHECK_FALSE (line ("antigravity").contains (first));
 
-    p.renewMcpToken(); // in another window
+    p.getMcpHub().renewToken(); // in another window
     panel.refresh();
-    CHECK (line ("claudeCode").contains (juce::String (p.getMcpToken())));
+    CHECK (line ("claudeCode").contains (juce::String (p.getMcpHub().getToken())));
 
     button ("toggle").onClick();
-    CHECK_FALSE (p.getMcpServer().isRunning());
+    CHECK_FALSE (p.getMcpHub().getServer().isRunning());
     CHECK (line ("claudeCode").isEmpty());
+}
+
+TEST_CASE ("the header shows the instance's name, and typing one keeps it (HST-04)", "[ui][mcp]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto* name = dynamic_cast<juce::Label*> (editor.getContent().findChildWithID ("instanceName"));
+    REQUIRE (name != nullptr);
+    CHECK (name->getText() == "name it"); // the title says SYNOMBIE already
+    CHECK (editor.getContent().getLocalBounds().contains (name->getBounds()));
+
+    name->setText ("Wobble", juce::sendNotificationSync);
+    CHECK (p.getInstanceName() == "Wobble");
+    CHECK (name->getText() == "Wobble");
+    name->setText ({}, juce::sendNotificationSync);
+    CHECK (p.getInstanceName() == "SYNOMBIE");
+    CHECK (name->getText() == "name it");
 }

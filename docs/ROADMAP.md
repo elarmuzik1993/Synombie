@@ -95,7 +95,7 @@ result here as a dated line.
         found two faults, both fixed: a long SysEx message made the audio thread `malloc`, and a filter
         type changed twice within 5 ms clicked. On the M1 the heaviest patch takes 22% of a block's
         deadline. The never-list check (R99) and its self-test `scripts/test-checks.sh` are built;
-        four instances (R98) come in M3
+        four instances on four threads (R98) came with M3's hub
 - [ ] **M2 · Built-in chat and ears**: chat panel with an on/off toggle (CHT-06), adapters, agent loop, diff card, History, library;
   sound design that surprises: listen and fix, techniques, variations, taste learnt from ratings and use (SND-01 to SND-05)
   - [x] Ahead of M2: the ears (EAR-01 to EAR-04): `ears` measures a rendered note, checked on signals
@@ -150,6 +150,9 @@ result here as a dated line.
         come with sounds saved from History (LIB-03)
   - [x] The token kept (NFR-07) and the switch remembered (MCP-06): `storage::McpToken`, and New token in
         `ui::McpPanel`; the first of nine steps ([plan](plans/2026-12-28-mcp-for-agents.md))
+  - [x] The host told of a changed route, drawn LFO or preset, so that it offers to save the project (HST-03)
+  - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each in the window's
+        header, list_instances, and `instance` on the tools. Not yet tried in a DAW
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
   chat turn, updates to a second version with an old project intact, and uninstalls it.

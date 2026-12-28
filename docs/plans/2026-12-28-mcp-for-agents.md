@@ -64,8 +64,8 @@ another window while an agent works would move its next edit to the wrong track 
 
 - `engine::McpHub`, shared by the instances of a process as `storage::UserSettings` is, owns the server. Instances
   join when made and leave when closed. The switch, the port and the token are the hub's, so every window shows the same.
-- `list_instances` gives each one's name, id and patch name, and which was used last. Every other tool takes
-  an optional `instance`, a name or an id, added for MCP only: the chat's tools and the shared instructions (MCP-02)
+- `list_instances` gives each one's name, id and patch name, and which was used last. Every other tool that works on one instance (not
+  the sound guide or the list of presets) takes an optional `instance`, a name or an id, added for MCP only: the chat's tools and the shared instructions (MCP-02)
   stay as they are. A name that fits none, or that has changed, is refused with the list.
 - Each instance keeps its own undo steps and variations. An open chat turn blocks edits to its own instance only.
 - **Closing one instance** ends its call and no other's. The audio thread never sees the hub or its lock (R02).
@@ -127,7 +127,7 @@ Each is its own PR with its tests.
 |---|---|---|
 | 1 | The token kept, New token, the switch remembered (built) | A line copied before a restart works after it; the file is this user's only; two starts at once give one token; the old token is refused after New token; a fresh install opens no port; projects, presets and logs are searched for the token |
 | 2 | The DAW is told when a route, a drawn LFO or a preset changes the patch, not only a knob (built) | Each such edit, by hand, by the chat or by an agent, marks the project as changed; loading a project does not |
-| 3 | The hub, names, `list_instances`, `instance` | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
+| 3 | The hub, names, `list_instances`, `instance` (built) | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
 | 4 | SYNOMBIE tried in Protyv | A song reopens with the same sound; Protyv's undo, export and AI edits while playing are tried, and each fault is written down |
 | 5 | Agents through Protyv: the design, then its parts in both projects | The user has approved the design; one agent, set up with Protyv only, changes the right SYNOMBIE, and Protyv's Undo takes it back |
 | 6 | One address for every DAW | Two hubs as two real processes: both show in one list and are edited through 47800; closing the first leaves the second reachable there; a stranger on the port harms nothing |

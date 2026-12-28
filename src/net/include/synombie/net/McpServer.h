@@ -20,8 +20,7 @@ namespace synombie::net
     rebinding), any Origin that is not localhost (a web page) and any request without
     `Authorization: Bearer <token>`.
 
-    M0 spike: one server per processor. The process-wide endpoint with list_instances (MCP-03)
-    comes in M3. */
+    It knows nothing of instances: engine::McpHub owns the one of the process and hands calls on (MCP-03). */
 class McpServer final : private juce::Thread
 {
 public:

@@ -65,14 +65,14 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
 void McpPanel::toggle()
 {
     asksAgain = false;
-    processor.switchMcp (! processor.getMcpServer().isRunning());
+    processor.getMcpHub().switchOn (! processor.getMcpHub().getServer().isRunning());
     refresh();
 }
 
 void McpPanel::newToken()
 {
     if (asksAgain)
-        processor.renewMcpToken();
+        processor.getMcpHub().renewToken();
     asksAgain = ! asksAgain;
     refresh();
 }
@@ -85,7 +85,8 @@ void McpPanel::reopen()
 
 void McpPanel::refresh()
 {
-    Shown now { processor.getMcpServer().getPort(), processor.getMcpToken(), processor.getMcpProblem(), asksAgain };
+    Shown now { processor.getMcpHub().getServer().getPort(), processor.getMcpHub().getToken(),
+                processor.getMcpHub().getProblem(), asksAgain };
     if (now == shown)
         return;
     shown = std::move (now);

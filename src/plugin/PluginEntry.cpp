@@ -10,7 +10,7 @@ public:
     PluginProcessor()
         : SynthProcessor (synombie::engine::sharedUserSettings(), synombie::engine::userTurnLog(),
                           synombie::engine::userTaste(), synombie::engine::KeyRing::shared(),
-                          synombie::engine::sharedMcpToken())
+                          synombie::engine::McpHub::shared())
     {
     }
 

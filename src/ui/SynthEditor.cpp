@@ -15,12 +15,14 @@ constexpr int headerHeight = 56;
 constexpr int gap = 8;
 constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
+constexpr int titleWidth = 130;
 constexpr int refreshHz = 10;
 constexpr int smallestRoutes = 212; // the mod routes above the chat
 constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
 const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound in the chat.";
 const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
+const char* const noName = "name it";
 } // namespace
 
 SynthEditor::SynthEditor (engine::SynthProcessor& p)
@@ -39,6 +41,25 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
     hint.setJustificationType (juce::Justification::centredLeft);
 
+    instanceName.setComponentID ("instanceName");
+    instanceName.setFont (juce::FontOptions (16.0f));
+    instanceName.setMinimumHorizontalScale (1.0f);
+    instanceName.setTooltip (
+        "What this SYNOMBIE is called, for AI agents too: the track's or the patch's name until you "
+        "type one. Click to change it; empty gives the choice back.");
+    instanceName.setEditable (true);
+    instanceName.onEditorShow = [this]
+    {
+        if (auto* editor = instanceName.getCurrentTextEditor(); editor != nullptr && editor->getText() == noName)
+            editor->clear();
+    };
+    instanceName.onTextChange = [this]
+    {
+        synth.renameInstance (instanceName.getText());
+        showName();
+    };
+    showName();
+
     chatSwitch.setComponentID ("chatSwitch");
     chatSwitch.setTooltip (
         "Off hides the chat and contacts no AI provider, in every open SYNOMBIE. MCP has its own switch.");
@@ -52,12 +73,14 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     };
 
     connectButton.setComponentID ("connect");
-    connectButton.setTooltip ("Let Claude Code or Antigravity turn the knobs. Lit while it is on.");
+    connectButton.setTooltip (
+        "Let Claude Code or Antigravity turn the knobs of every open SYNOMBIE. Lit while it is on.");
     connectButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
 
     addAndMakeVisible (content);
     content.addAndMakeVisible (title);
+    content.addAndMakeVisible (instanceName);
     content.addAndMakeVisible (chatSwitch);
     content.addAndMakeVisible (hint);
     content.addAndMakeVisible (connectButton);
@@ -111,6 +134,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     getConstrainer()->setFixedAspectRatio (static_cast<double> (designed.getWidth()) / designed.getHeight());
     setSize (sized (scale).x, sized (scale).y);
     rememberedScale = getScale();
+    synth.windowUsed();
     startTimerHz (refreshHz);
 }
 
@@ -142,9 +166,20 @@ void SynthEditor::timerCallback()
 {
     followChatSwitch();
     rememberSize();
-    connectButton.setToggleState (synth.getMcpServer().isRunning(), juce::dontSendNotification);
+    showName(); // the track, the patch or another instance may have changed it
+    connectButton.setToggleState (synth.getMcpHub().getServer().isRunning(), juce::dontSendNotification);
     if (mcpPanel.isVisible())
         mcpPanel.refresh(); // another window may have made a new token
+}
+
+void SynthEditor::showName()
+{
+    if (instanceName.isBeingEdited())
+        return;
+    const auto name = juce::String (juce::CharPointer_UTF8 (synth.getInstanceName().c_str()));
+    const auto isTitle = name == title.getText(); // no need to say it twice
+    instanceName.setText (isTitle ? juce::String (noName) : name, juce::dontSendNotification);
+    instanceName.setAlpha (isTitle ? 0.5f : 1.0f);
 }
 
 void SynthEditor::showConnect (bool open)
@@ -156,6 +191,7 @@ void SynthEditor::showConnect (bool open)
 
 void SynthEditor::mouseDown (const juce::MouseEvent& event)
 {
+    synth.windowUsed();
     const auto* at = event.eventComponent;
     if (mcpPanel.isVisible() && at != &mcpPanel && ! mcpPanel.isParentOf (at) && at != &connectButton)
         showConnect (false);
@@ -193,7 +229,9 @@ void SynthEditor::layOut()
         header.removeFromRight (gap);
         button->setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
     }
-    title.setBounds (header.removeFromTop (30));
+    auto names = header.removeFromTop (30);
+    title.setBounds (names.removeFromLeft (titleWidth));
+    instanceName.setBounds (names);
     hint.setBounds (header.removeFromTop (20));
     mcpPanel.setBounds (connectButton.getRight() - McpPanel::preferredWidth, connectButton.getBottom() + 4,
                         McpPanel::preferredWidth, McpPanel::preferredHeight);

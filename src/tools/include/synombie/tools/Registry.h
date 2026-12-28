@@ -30,6 +30,17 @@ std::vector<Tool> toolsFor (Client client, SchemaLevel level = SchemaLevel::full
 /** The tool with this name, whoever it is for, or nullptr. Any thread. */
 const Tool* findTool (std::string_view name);
 
+/** The name of the tool that lists the open instances, and of the argument that says which one a call is for. */
+inline constexpr const char* listInstances = "list_instances";
+inline constexpr const char* instanceArgument = "instance";
+
+/** Whether a tool works on one instance; the sound guide and the library are the same for all. Any thread. */
+bool needsInstance (std::string_view tool);
+
+/** MCP's tools for a process where several instances may be open (MCP-03): list_instances first, and an optional
+    instance argument for every tool that needs one. Any thread. */
+std::vector<Tool> forSeveralInstances (std::vector<Tool> tools);
+
 /** What every model is told first: the chat's system prompt and the MCP server's instructions are
     this same text (MCP-02). At most 4096 characters, where Claude Code cuts. Any thread. */
 std::string instructions();
