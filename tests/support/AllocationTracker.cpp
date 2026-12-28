@@ -165,7 +165,11 @@ void operator delete[] (void* p) noexcept
     release (p);
 }
 // The sized forms too, always: Clang before 19 does not call them in our code, but the C++ library built with
-// another compiler does (std::filesystem::path in libstdc++).
+// another compiler does (std::filesystem::path in libstdc++). Declared first, as such a Clang does not know them.
+void operator delete (void* p, std::size_t) noexcept;
+void operator delete[] (void* p, std::size_t) noexcept;
+void operator delete (void* p, std::size_t, std::align_val_t) noexcept;
+void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept;
 void operator delete (void* p, std::size_t) noexcept
 {
     release (p);
