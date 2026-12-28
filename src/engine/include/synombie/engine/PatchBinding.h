@@ -47,14 +47,17 @@ public:
     render::Tempo songTempo() const noexcept { return tempo.get(); }
 
     /** Runs `change` on the patch model, the host's latest values taken in first, then sets the
-        host parameters it changed. Returns what `change` returns. */
+        host parameters it changed, and tells the host when the rest of the patch changed, or it could close the
+        project without offering to save. Returns what `change` returns. */
     template<typename Change>
     auto edit (Change&& change)
     {
         pullFromHost();
+        const auto before = model.state();
         auto result = std::forward<Change> (change) (model);
         pushToHost (true);
         publishModulation();
+        tellHostOfTheRest (before);
         return result;
     }
 
@@ -83,8 +86,10 @@ private:
     void pushToHost (bool asGesture);
     void takeHostValues(); // pullFromHost(), also for the constructor, which some hosts run on another thread
     void publishModulation();
+    void tellHostOfTheRest (const patch::PatchState& before);
     double hostValue (std::size_t index) const;
 
+    juce::AudioProcessor& processor;
     std::vector<juce::RangedAudioParameter*> parameters; // in schema order, owned by the processor
     std::vector<double> seenOnHost;                      // each parameter's value when last pulled or pushed
     std::vector<double> pushed;                          // the patch value the host was last given or followed

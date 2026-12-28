@@ -126,7 +126,7 @@ Each is its own PR with its tests.
 | Step | What | Done when |
 |---|---|---|
 | 1 | The token kept, New token, the switch remembered (built) | A line copied before a restart works after it; the file is this user's only; two starts at once give one token; the old token is refused after New token; a fresh install opens no port; projects, presets and logs are searched for the token |
-| 2 | The DAW is told when a route, a drawn LFO or a preset changes the patch, not only a knob | Each such edit, by hand, by the chat or by an agent, marks the project as changed; loading a project does not |
+| 2 | The DAW is told when a route, a drawn LFO or a preset changes the patch, not only a knob (built) | Each such edit, by hand, by the chat or by an agent, marks the project as changed; loading a project does not |
 | 3 | The hub, names, `list_instances`, `instance` | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
 | 4 | SYNOMBIE tried in Protyv | A song reopens with the same sound; Protyv's undo, export and AI edits while playing are tried, and each fault is written down |
 | 5 | Agents through Protyv: the design, then its parts in both projects | The user has approved the design; one agent, set up with Protyv only, changes the right SYNOMBIE, and Protyv's Undo takes it back |

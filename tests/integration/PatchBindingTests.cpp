@@ -12,6 +12,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using synombie::engine::SynthProcessor;
@@ -173,6 +174,80 @@ TEST_CASE ("plugin state is the patch as preset JSON", "[engine][state]") // HST
         restored.setStateInformation (bad.data(), static_cast<int> (bad.size()));
         CHECK_THAT (hostValue (restored, "master.volume_db"), WithinAbs (-18.0, 1e-4));
     }
+}
+
+TEST_CASE ("the host hears of a change to what no knob holds, and only of that", "[engine][state]") // HST-03
+{
+    struct Host final : juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor* p, const ChangeDetails& details) override
+        {
+            CHECK (details.nonParameterStateChanged);
+            CHECK_FALSE (details.parameterInfoChanged); // or it would read every knob's name again
+            CHECK_FALSE (details.latencyChanged);
+            juce::MemoryBlock now;
+            p->getStateInformation (now); // a host may save at once
+            saved = now.toString().toStdString();
+            ++calls;
+        }
+        int heard() { return std::exchange (calls, 0); }
+
+        int calls = 0;
+        std::string saved;
+    };
+    SynthProcessor p;
+    Host daw;
+    p.addListener (&daw);
+    auto& binding = p.getPatchBinding();
+
+    REQUIRE (binding.addModulation ("lfo1", "filter.cutoff_hz", 0.5).ok());
+    CHECK (daw.heard() == 1);
+    CHECK (daw.saved.find ("lfo1") != std::string::npos);
+    REQUIRE (binding.addModulation ("lfo1", "filter.cutoff_hz", 0.7).ok()); // another amount
+    CHECK (daw.heard() == 1);
+    REQUIRE (binding.removeModulation ("lfo1", "filter.cutoff_hz").ok());
+    CHECK (daw.heard() == 1);
+    CHECK_FALSE (binding.removeModulation ("lfo1", "filter.cutoff_hz").ok()); // refused: nothing changed
+    CHECK (daw.heard() == 0);
+
+    const std::vector<patch::LfoPoint> shape { { 0.0, -1.0, 0.0 }, { 0.5, 1.0, 0.0 }, { 1.0, -1.0, 0.0 } };
+    binding.edit (
+        [] (patch::Patch& model)
+        {
+            model.begin ("a turn");
+            return true;
+        });
+    CHECK (daw.heard() == 0);
+    REQUIRE (binding.setLfoPoints ("lfo2", shape).ok());
+    CHECK (daw.heard() == 1);
+    binding.edit ([] (patch::Patch& model) { return model.commit(); });
+    CHECK (daw.heard() == 0); // it had changed before
+    binding.edit ([] (patch::Patch& model) { return model.undo(); });
+    CHECK (daw.heard() == 1);
+
+    REQUIRE (setParams (p, { { "filter.cutoff_hz", 900 } }).ok()); // the knob itself tells the host
+    moveKnob (p, "filter.cutoff_hz", 500.0f);
+    binding.pullFromHost();
+    CHECK (daw.heard() == 0);
+
+    auto named = binding.patch().state(); // a preset that differs in its name only
+    named.meta["name"] = "Another";
+    binding.edit (
+        [&] (patch::Patch& model)
+        {
+            model.replace (named);
+            return true;
+        });
+    CHECK (daw.heard() == 1);
+
+    SynthProcessor other;
+    REQUIRE (other.getPatchBinding().addModulation ("lfo1", "osc1.level", 0.2).ok());
+    const auto project = stateOf (other);
+    p.setStateInformation (project.data(), static_cast<int> (project.size()));
+    CHECK (binding.patch().state().mods.size() == 1);
+    CHECK (daw.heard() == 0); // opening a project does not change it
+    p.removeListener (&daw);
 }
 
 TEST_CASE ("state saved by an M0 build still loads", "[engine][state]")

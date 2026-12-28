@@ -187,6 +187,8 @@ The audio thread reads only; it never allocates, locks, logs or waits (NFR-01). 
 
 **Knob values:** one std::atomic\<float> target per parameter. The audio thread smooths toward it in the log domain for log parameters, over 20 ms (ENG-07). Host automation may set these from the audio thread, so parameter listeners only store values (R12).
 
+**Telling the host:** a knob's change reaches the host as that parameter's own. A change to what no parameter holds (routes, drawn LFO shapes, wavetable scripts, the preset's name) is reported as changed state, so the host knows that the project needs saving (HST-03). Loading a project reports nothing.
+
 **Structures** (mod routes, wavetables, voice layout): the message thread builds a new immutable object and pushes its pointer through a single-producer single-consumer queue. The audio thread swaps it in at the start of a block and pushes the old pointer into a garbage queue, which the message thread frees. Route amounts glide to their new values and a new wavetable crossfades in (R25, R26).
 
 **Rules:** the full audio thread rulebook, with an ID and a check for each rule, is [AUDIO-THREAD.md](AUDIO-THREAD.md).
