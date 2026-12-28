@@ -208,7 +208,8 @@ value never changes representation between modules.
 6. **Tests follow the boundary.** A pure module is tested in `tests/unit/<module>/` with no JUCE,
    its collaborators faked; `engine` through the offline renderer (`tests/integration`,
    `tests/audio`); `ui` against the engine's processor with no window, in `tests/ui/` (built into
-   `synombie_engine_tests`).
+   `synombie_engine_tests`). A test that must open one runs only where there is a display, as JUCE on
+   Linux crashes without; CI runs it under `xvfb-run`.
    A fix gets a test at the level of the module it fixes.
 7. **Ports match the prototype.** A module with a prototype file passes that file's test cases.
    When the C++ and the Python disagree, the wrong one is fixed and the case added to both

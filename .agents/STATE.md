@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-27_
+_Updated 2026-12-28_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done, M1 under way, M2 started).
@@ -12,7 +12,7 @@ _Updated 2026-12-27_
   VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Every item here needs the user, a DAW, a key or the PC.
+Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: a plan in `docs/plans/` for what `docs/design/PLAN.md` leaves open in M3, the per-install token (NFR-07) first, as R1 waits for it. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
@@ -22,7 +22,7 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Every item here nee
    does `agent::tasteFor` help, or make all alike? Then read its turn log: turn cost against NFR-05?
 4. By ear, the user: the other recipes and techniques. Good so far: Reese, pad with reverb, "a bit brighter", two surprises, pedal, bend.
 5. With keys set, run `synombie_engine_tests "[.live][hosted]"`; record replies over the hand-written fixtures.
-6. Close the gates of M0 and M1 with items 1, 3 and 5. Saved API keys (`docs/plans/2026-12-27-key-storage.md`) are built for all three systems, untried in a DAW: how often macOS asks is unknown (user skipped it).
+6. Close the gates of M0 and M1 with items 1, 3 and 5. Saved API keys (`docs/plans/2026-12-27-key-storage.md`) work in each system's real store (the hidden tests), untried in a DAW: how often macOS asks is unknown (user skipped it).
 
 ## Decisions
 - Codes Mbds and Synb change only before the first build a tester gets (hosts save them).
