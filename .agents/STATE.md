@@ -12,7 +12,7 @@ _Updated 2026-12-28_
   VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: a plan in `docs/plans/` for what `docs/design/PLAN.md` leaves open in M3, the per-install token (NFR-07) first, as R1 waits for it. The items below need the user, a DAW, a key or the PC.
+Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Without the user: steps 1 to 5 of `docs/plans/2026-12-28-mcp-for-agents.md` (M3), the token first, as R1 waits for it. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
