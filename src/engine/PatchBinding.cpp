@@ -13,7 +13,8 @@ namespace synombie::engine
 
 PatchBinding::PatchBinding (juce::AudioProcessorValueTreeState& state, ModulationHandOver& modulation,
                             const SongTempo& hostTempo)
-    : handOver (modulation),
+    : processor (state.processor),
+      handOver (modulation),
       tempo (hostTempo)
 {
     for (const auto& spec : schema::parameters())
@@ -52,6 +53,15 @@ void PatchBinding::publishModulation()
         return;
     publishedRoutes = now.mods;
     publishedShapes = now.lfoPoints;
+}
+
+void PatchBinding::tellHostOfTheRest (const patch::PatchState& before)
+{
+    const auto& now = model.state();
+    if (now.mods == before.mods && now.lfoPoints == before.lfoPoints && now.wavetableScripts == before.wavetableScripts
+        && now.meta == before.meta)
+        return; // a knob's own change notice is enough
+    processor.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails {}.withNonParameterStateChanged (true));
 }
 
 double PatchBinding::hostValue (std::size_t index) const
