@@ -111,6 +111,10 @@ jobs:
           dbus-run-session -- bash -c '
             printf made-up | gnome-keyring-daemon --unlock --components=secrets > /dev/null
             "$0" "[.keychain]"' "$tests"
+          # ctest has no display here, so its run leaves out the window that confirms Remove.
+          window="removed once the user confirms"
+          xvfb-run -a "$tests" "a key is pasted once*" -c "$window" -s > window.log || { cat window.log; exit 1; }
+          grep -q "^  $window" window.log || { echo "the window was not tested"; exit 1; }
 
       # ctest shows a passing test's output only in its log; these figures are worth comparing.
       - name: Timing figures
