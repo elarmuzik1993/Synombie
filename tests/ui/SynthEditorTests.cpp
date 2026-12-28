@@ -86,3 +86,48 @@ TEST_CASE ("Connect opens the MCP panel over the knobs and closes it again (MCP-
     CHECK_FALSE (panel.isVisible());
     CHECK_FALSE (p.getMcpServer().isRunning()); // looking starts nothing
 }
+
+TEST_CASE ("a new token is asked for twice, and changes the lines to paste (NFR-07)", "[ui][mcp]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& panel = editor.getMcpPanel();
+    const auto button = [&panel] (const char* id) -> juce::TextButton&
+    {
+        auto* b = dynamic_cast<juce::TextButton*> (panel.findChildWithID (id));
+        REQUIRE (b != nullptr);
+        return *b;
+    };
+    const auto line = [&panel] (const char* id)
+    { return dynamic_cast<juce::TextEditor&> (*panel.findChildWithID (id)).getText(); };
+    CHECK_FALSE (button ("newToken").isVisible()); // nothing to cut off
+    CHECK (line ("claudeCode").isEmpty());
+
+    button ("toggle").onClick();
+    if (! p.getMcpServer().isRunning())
+        SKIP ("ports 47800 to 47809 are all taken here");
+    const juce::String first (p.getMcpToken());
+    CHECK (line ("claudeCode").contains (first));
+    CHECK (line ("antigravity").contains (first));
+    CHECK (panel.getLocalBounds().contains (button ("newToken").getBounds()));
+    CHECK_FALSE (button ("newToken").getBounds().intersects (button ("toggle").getBounds()));
+
+    button ("newToken").onClick();
+    CHECK (juce::String (p.getMcpToken()) == first); // only asked so far
+    panel.reopen();
+    button ("newToken").onClick(); // and forgotten when the panel is opened again
+    CHECK (juce::String (p.getMcpToken()) == first);
+    button ("newToken").onClick();
+    const juce::String second (p.getMcpToken());
+    CHECK (second != first);
+    CHECK (line ("claudeCode").contains (second));
+    CHECK_FALSE (line ("antigravity").contains (first));
+
+    p.renewMcpToken(); // in another window
+    panel.refresh();
+    CHECK (line ("claudeCode").contains (juce::String (p.getMcpToken())));
+
+    button ("toggle").onClick();
+    CHECK_FALSE (p.getMcpServer().isRunning());
+    CHECK (line ("claudeCode").isEmpty());
+}

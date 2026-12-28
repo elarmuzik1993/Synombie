@@ -22,18 +22,22 @@ std::atomic<float>& rawParameter (juce::AudioProcessorValueTreeState& state, std
 
 SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSettings,
                                 std::shared_ptr<agent::ITurnLog> turnLog,
-                                std::shared_ptr<const storage::TasteMemory> taste, std::shared_ptr<KeyRing> keys)
+                                std::shared_ptr<const storage::TasteMemory> taste, std::shared_ptr<KeyRing> keys,
+                                std::shared_ptr<storage::McpToken> token)
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       choices (std::move (userSettings)),
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
             storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
-            storage::IoWorker::shared(), std::move (taste), std::move (keys))
+            storage::IoWorker::shared(), std::move (taste), std::move (keys)),
+      mcpToken (std::move (token))
 {
     for (const auto& spec : schema::parameters())
         parameterValues.push_back (&rawParameter (state, spec.id));
     blockValues.assign (parameterValues.size(), 0.0);
+    if (choices->isMcpOn())
+        triggerAsyncUpdate(); // not here and now: a host may make instances on another thread, or only to look at them
 }
 
 double SynthProcessor::getTailLengthSeconds() const
@@ -63,19 +67,41 @@ double SynthProcessor::getTailLengthSeconds() const
 SynthProcessor::~SynthProcessor()
 {
     closing.emplace(); // no timer or posted call runs while the members go
+    cancelPendingUpdate();
     stopMcp();
 }
 
-bool SynthProcessor::startMcp()
+void SynthProcessor::handleAsyncUpdate()
+{
+    if (choices->isMcpOn()) // still
+        startMcp();
+}
+
+void SynthProcessor::switchMcp (bool on)
+{
+    cancelPendingUpdate();
+    mcpProblem.clear();
+    if (on)
+        startMcp();
+    else
+        stopMcp();
+    if (mcpServer.isRunning() == on)
+        choices->setMcpOn (on);
+}
+
+void SynthProcessor::renewMcpToken()
+{
+    mcpProblem = juce::String (mcpToken->renew());
+}
+
+void SynthProcessor::startMcp()
 {
     if (mcpServer.isRunning())
-        return true;
-
-    // NFR-07: a random 32-byte token; an agent's setup keeps working across runs when the user
-    // sets SYNOMBIE_MCP_TOKEN (M0; the Connect panel of M3 keeps one per install).
-    const auto fromEnvironment = juce::SystemStats::getEnvironmentVariable ("SYNOMBIE_MCP_TOKEN", {}).trim();
-    mcpToken = fromEnvironment.length() >= 16 ? fromEnvironment : juce::String (net::McpServer::makeToken());
-    return mcpServer.start (mcpToken.toStdString());
+        return;
+    mcpProblem = juce::String (mcpToken->prepare());
+    if (mcpProblem.isEmpty() && ! mcpServer.start ([secret = mcpToken] { return secret->current(); }))
+        mcpProblem = "No free port from " + juce::String (net::McpServer::firstPort) + " to "
+            + juce::String (net::McpServer::lastPort) + ".";
 }
 
 void SynthProcessor::stopMcp()

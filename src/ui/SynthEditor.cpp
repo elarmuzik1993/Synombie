@@ -143,10 +143,14 @@ void SynthEditor::timerCallback()
     followChatSwitch();
     rememberSize();
     connectButton.setToggleState (synth.getMcpServer().isRunning(), juce::dontSendNotification);
+    if (mcpPanel.isVisible())
+        mcpPanel.refresh(); // another window may have made a new token
 }
 
 void SynthEditor::showConnect (bool open)
 {
+    if (open)
+        mcpPanel.reopen();
     mcpPanel.setVisible (open);
 }
 

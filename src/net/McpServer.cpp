@@ -3,10 +3,8 @@
 #include "synombie/net/McpProtocol.h"
 
 #include <chrono>
-#include <cstdint>
 #include <cstdlib>
 #include <optional>
-#include <random>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -182,7 +180,7 @@ McpServer::~McpServer()
     stop();
 }
 
-bool McpServer::start (std::string bearerToken, int from, int to)
+bool McpServer::start (Token expectedToken, int from, int to)
 {
     if (isRunning())
         return true;
@@ -192,7 +190,7 @@ bool McpServer::start (std::string bearerToken, int from, int to)
     {
         if (socket->createListener (candidate, "127.0.0.1")) // loopback only (NFR-07)
         {
-            token = std::move (bearerToken);
+            token = std::move (expectedToken);
             listener = std::move (socket);
             port = candidate;
             return startThread();
@@ -209,20 +207,6 @@ void McpServer::stop()
     stopThread (5000);
     listener.reset();
     port = 0;
-}
-
-std::string McpServer::makeToken()
-{
-    std::random_device source; // the OS's random source on Windows, macOS and Linux
-    static constexpr char digits[] = "0123456789abcdef";
-    std::string text;
-    for (int word = 0; word < 8; ++word) // 8 x 4 bytes
-    {
-        auto bits = static_cast<std::uint32_t> (source());
-        for (int nibble = 0; nibble < 8; ++nibble, bits >>= 4)
-            text += digits[bits & 0xfu];
-    }
-    return text;
 }
 
 void McpServer::run()
@@ -293,8 +277,9 @@ void McpServer::serve (juce::StreamingSocket& client)
 
     const auto authorization = request.header ("authorization").value_or ("");
     const std::string_view bearer = "Bearer ";
-    if (! authorization.starts_with (bearer)
-        || ! sameSecret (std::string_view (authorization).substr (bearer.size()), token))
+    const auto expected = token();
+    if (expected.empty() || ! authorization.starts_with (bearer)
+        || ! sameSecret (std::string_view (authorization).substr (bearer.size()), expected))
         return respond (client, 401, "Missing or wrong token.\n", "WWW-Authenticate: Bearer\r\n");
 
     if (request.path != "/mcp")

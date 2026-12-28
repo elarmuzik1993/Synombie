@@ -81,6 +81,25 @@ one line would reach only some of the instances. So:
 - The switch and a new token reach the other open DAWs the same way: each hub looks at the two files every few seconds.
 - When some other program holds 47800, the next port up to 47809 is the front door, and the panel shows that line.
 
+## In Protyv, the user's own DAW
+
+SYNOMBIE is to be its native synth, a VST3 (its requirement F22), and must work there seamlessly (user, 2026-12-28).
+Read in Protyv's documents and code on that day, nothing tried yet:
+
+| Fact | What it means here |
+|---|---|
+| It runs plugins in its own process | One hub covers every SYNOMBIE of a song |
+| It does not pass a track's name to plugins | Names come from the user or the patch until it does; a change in Protyv |
+| It has its own MCP server, with rights per agent and a Stop; proposals to hear and keep in part are planned | An agent working straight on SYNOMBIE would go round all of them |
+| It can save and load a plugin's whole state as one undo step | Fits: a SYNOMBIE state is the whole patch |
+
+**Agents go through Protyv** (decision 5): set up once, with Protyv, which passes calls about a sound on to the right
+SYNOMBIE. The direct connection stays, for every other DAW. How the two find each other, and how a call is undone
+or proposed, is a design of its own for both projects, written before any code. For it, the hub lets a host say which
+instance it means, not only an agent.
+
+Changes in Protyv's code need the user's yes, piece by piece.
+
 ## The Connect panel (MCP-05)
 
 - One line each for Claude Code and Antigravity, as today. Codex's own command takes its token only from an environment
@@ -106,15 +125,18 @@ Each is its own PR with its tests.
 
 | Step | What | Done when |
 |---|---|---|
-| 1 | The token kept, New token, the switch remembered | A line copied before a restart works after it; the file is this user's only; two starts at once give one token; the old token is refused after New token; a fresh install opens no port; projects, presets and logs are searched for the token |
-| 2 | The hub, names, `list_instances`, `instance` | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
-| 3 | One address for every DAW | Two hubs as two real processes: both show in one list and are edited through 47800; closing the first leaves the second reachable there; a stranger on the port harms nothing |
-| 4 | The Connect panel: Codex, Copy, Test, hidden token | Test passes through the real socket, and says what is wrong for a stopped server and a wrong token; it fits at 60 to 150% |
-| 5 | The list of agents' edits with Undo | Undo restores the patch bytes; after a knob move it is not offered; it works with the chat off |
-| 6 | With the user: the three agents, four instances in a DAW, then two DAWs | The table of what the user does above works as written; the rows of the provider and host matrices (`docs/design/TEST-PLAN.md`) are filled in; which DAWs tell the track name is noted |
+| 1 | The token kept, New token, the switch remembered (built) | A line copied before a restart works after it; the file is this user's only; two starts at once give one token; the old token is refused after New token; a fresh install opens no port; projects, presets and logs are searched for the token |
+| 2 | The DAW is told when a route, a drawn LFO or a preset changes the patch, not only a knob | Each such edit, by hand, by the chat or by an agent, marks the project as changed; loading a project does not |
+| 3 | The hub, names, `list_instances`, `instance` | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
+| 4 | SYNOMBIE tried in Protyv | A song reopens with the same sound; Protyv's undo, export and AI edits while playing are tried, and each fault is written down |
+| 5 | Agents through Protyv: the design, then its parts in both projects | The user has approved the design; one agent, set up with Protyv only, changes the right SYNOMBIE, and Protyv's Undo takes it back |
+| 6 | One address for every DAW | Two hubs as two real processes: both show in one list and are edited through 47800; closing the first leaves the second reachable there; a stranger on the port harms nothing |
+| 7 | The Connect panel: Codex, Copy, Test, hidden token | Test passes through the real socket, and says what is wrong for a stopped server and a wrong token; it fits at 60 to 150% |
+| 8 | The list of agents' edits with Undo | Undo restores the patch bytes; after a knob move it is not offered; it works with the chat off |
+| 9 | With the user: the three agents, four instances in a DAW, then two DAWs | The table of what the user does above works as written; the rows of the provider and host matrices (`docs/design/TEST-PLAN.md`) are filled in; which DAWs tell the track name is noted |
 
-Step 1 changes file permissions, and steps 2 and 3 threads and sockets, so they get a CI run by hand before merging.
-Steps 1 to 5 need no user; the gate of M3 needs step 6.
+Step 1 changes file permissions, and steps 3 and 6 threads and sockets, so they get a CI run by hand before merging.
+Step 5 needs the user's yes to its design and to each change in Protyv; the gate of M3 needs step 9.
 
 ## Left out
 
@@ -132,3 +154,4 @@ Steps 1 to 5 need no user; the gate of M3 needs step 6.
 3. **With several instances an agent must name one,** and is told which window was used last. The TDD had the call go
    to that window without a word.
 4. **Agents' edits are listed in the Connect panel,** not under the chat as in the TDD.
+5. **In Protyv, agents go through Protyv,** so that its rights, Stop and undo cover SYNOMBIE too.

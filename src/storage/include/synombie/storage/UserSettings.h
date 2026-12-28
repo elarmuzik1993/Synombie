@@ -29,6 +29,12 @@ public:
         once; false when it could not be written, and so will not be remembered. */
     bool setChatOn (bool on);
 
+    /** Whether the user has switched the MCP endpoint on; it is off until then (MCP-06). */
+    bool isMcpOn() const noexcept { return mcpOn.load(); }
+
+    /** As setChatOn. */
+    bool setMcpOn (bool on);
+
     /** The size of the window, 1 being its designed one; what was written, whatever it was. */
     double getWindowScale() const noexcept { return windowScale.load(); }
 
@@ -41,6 +47,7 @@ private:
 
     juce::File file;
     std::atomic<bool> chatOn { true };
+    std::atomic<bool> mcpOn { false };
     std::atomic<double> windowScale { 1.0 };
 
     JUCE_DECLARE_NON_COPYABLE (UserSettings)

@@ -1,5 +1,7 @@
 #include "synombie/ui/McpPanel.h"
 
+#include <utility>
+
 namespace synombie::ui
 {
 
@@ -38,6 +40,7 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
     : processor (p)
 {
     toggleButton.onClick = [this] { toggle(); };
+    newTokenButton.onClick = [this] { newToken(); };
     showReadOnly (claudeCode);
     showReadOnly (antigravity);
 
@@ -46,8 +49,9 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
         juce::Component& component;
         const char* id;
     };
-    for (auto [component, id] : { Named { toggleButton, "toggle" }, Named { status, "status" },
-                                  Named { claudeCode, "claudeCode" }, Named { antigravity, "antigravity" } })
+    for (auto [component, id] :
+         { Named { toggleButton, "toggle" }, Named { newTokenButton, "newToken" }, Named { status, "status" },
+           Named { claudeCode, "claudeCode" }, Named { antigravity, "antigravity" } })
     {
         component.setComponentID (id);
         addAndMakeVisible (component);
@@ -60,33 +64,49 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
 
 void McpPanel::toggle()
 {
-    if (processor.getMcpServer().isRunning())
-    {
-        processor.stopMcp();
-        refresh();
-        return;
-    }
-
-    const auto started = processor.startMcp();
+    asksAgain = false;
+    processor.switchMcp (! processor.getMcpServer().isRunning());
     refresh();
-    if (! started)
-        status.setText ("No free port from " + juce::String (net::McpServer::firstPort) + " to "
-                            + juce::String (net::McpServer::lastPort) + ".",
-                        juce::dontSendNotification);
+}
+
+void McpPanel::newToken()
+{
+    if (asksAgain)
+        processor.renewMcpToken();
+    asksAgain = ! asksAgain;
+    refresh();
+}
+
+void McpPanel::reopen()
+{
+    asksAgain = false;
+    refresh();
 }
 
 void McpPanel::refresh()
 {
-    const auto& server = processor.getMcpServer();
-    const auto running = server.isRunning();
+    Shown now { processor.getMcpServer().getPort(), processor.getMcpToken(), processor.getMcpProblem(), asksAgain };
+    if (now == shown)
+        return;
+    shown = std::move (now);
+    show();
+}
 
+void McpPanel::show()
+{
+    const auto running = shown.port != 0;
     toggleButton.setButtonText (running ? "Stop MCP" : "Start MCP");
-    status.setText (running ? "Serving " + endpoint (server.getPort()) + ". Paste a line below into a terminal."
-                            : "Off. Start it to let Claude Code or Antigravity turn the knobs.",
+    newTokenButton.setButtonText (shown.asksAgain ? "Yes, new token" : "New token");
+    newTokenButton.setVisible (running);
+    status.setText (shown.problem.isNotEmpty() ? shown.problem
+                        : ! running ? juce::String ("Off. Start it to let Claude Code or Antigravity turn the knobs.")
+                        : shown.asksAgain
+                        ? juce::String ("Every agent set up so far is cut off until you paste its new line. Go on?")
+                        : "Serving " + endpoint (shown.port) + ". Paste a line below into a terminal, once.",
                     juce::dontSendNotification);
 
-    claudeCode.setText (running ? claudeCodeLine (server.getPort(), processor.getMcpToken()) : juce::String(), false);
-    antigravity.setText (running ? antigravityLine (server.getPort(), processor.getMcpToken()) : juce::String(), false);
+    claudeCode.setText (running ? claudeCodeLine (shown.port, shown.token) : juce::String(), false);
+    antigravity.setText (running ? antigravityLine (shown.port, shown.token) : juce::String(), false);
     claudeCode.setEnabled (running);
     antigravity.setEnabled (running);
 }
@@ -105,7 +125,10 @@ void McpPanel::paint (juce::Graphics& g)
 void McpPanel::resized()
 {
     auto area = getLocalBounds().reduced (padding);
-    toggleButton.setBounds (area.removeFromTop (row).removeFromRight (100)); // the title is left of it
+    auto top = area.removeFromTop (row); // the title is left of the buttons
+    toggleButton.setBounds (top.removeFromRight (100));
+    top.removeFromRight (gap);
+    newTokenButton.setBounds (top.removeFromRight (120));
 
     area.removeFromTop (gap);
     status.setBounds (area.removeFromTop (18));
