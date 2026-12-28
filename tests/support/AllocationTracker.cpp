@@ -164,8 +164,14 @@ void operator delete[] (void* p) noexcept
 {
     release (p);
 }
-// Sized forms exist only where the compiler calls them (Clang before 19 does not by default).
-#if defined(__cpp_sized_deallocation)
+// The sized forms too, always: Clang before 19 does not call them in our code, but the C++ library built with
+// another compiler does (std::filesystem::path in libstdc++). <new> does not declare them there.
+#if ! defined(__cpp_sized_deallocation)
+void operator delete (void* p, std::size_t) noexcept;
+void operator delete[] (void* p, std::size_t) noexcept;
+void operator delete (void* p, std::size_t, std::align_val_t) noexcept;
+void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept;
+#endif
 void operator delete (void* p, std::size_t) noexcept
 {
     release (p);
@@ -174,7 +180,6 @@ void operator delete[] (void* p, std::size_t) noexcept
 {
     release (p);
 }
-#endif
 void* operator new (std::size_t size, std::align_val_t alignment)
 {
     return orThrow (tryAllocateAligned (size, alignment));
@@ -191,7 +196,6 @@ void operator delete[] (void* p, std::align_val_t) noexcept
 {
     releaseAligned (p);
 }
-#if defined(__cpp_sized_deallocation)
 void operator delete (void* p, std::size_t, std::align_val_t) noexcept
 {
     releaseAligned (p);
@@ -200,7 +204,6 @@ void operator delete[] (void* p, std::size_t, std::align_val_t) noexcept
 {
     releaseAligned (p);
 }
-#endif
 void* operator new (std::size_t size, const std::nothrow_t&) noexcept
 {
     return tryAllocate (size);

@@ -27,6 +27,10 @@ Paste your provider's API key once in the chat's provider settings and press Sav
 Windows Credential Manager or your Linux keyring (through libsecret), never in a project, preset or log. macOS may ask
 before another DAW can use it. An environment variable such as `OPENROUTER_API_KEY` works too; a saved key goes first.
 
+Agents such as Claude Code connect with the line in the **Connect** panel, once: SYNOMBIE keeps its token in a file only
+your user account can read. **New token** there cuts off every agent set up before. Nothing outside your computer can
+reach this connection, and it is off until you switch it on; from then on it opens with the plugin.
+
 Each chat message goes to the AI provider you chose, with the current sound. If you have liked or
 disliked similar sounds before, up to three of each go with it: what you asked for, your notes, what
 you changed by hand and, for a liked preset, its name and settings. The chat names them under your

@@ -11,6 +11,7 @@
 #include "synombie/engine/PatchBinding.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/render/VoiceMapping.h"
+#include "synombie/storage/McpToken.h"
 #include "synombie/storage/TurnLog.h"
 #include "synombie/storage/UserSettings.h"
 
@@ -43,20 +44,29 @@ inline std::shared_ptr<const storage::TasteMemory> userTaste()
                                                          storage::TurnLog::defaultFolder());
 }
 
+/** The secret agents show the MCP endpoint (NFR-07), one object for every instance in the process. */
+inline std::shared_ptr<storage::McpToken> sharedMcpToken()
+{
+    return storage::McpToken::shared();
+}
+
 /** The headless instrument. The plugin target subclasses it only to add an editor, so tests
     exercise exactly the audio path that ships.
 
     Sound: the signal path (the voices, drive, delay and reverb, RDD ENG-01 to
     ENG-06, ENG-15) through the master volume and the output limiter (ENG-16). */
-class SynthProcessor : public juce::AudioProcessor
+class SynthProcessor
+    : public juce::AudioProcessor
+    , private juce::AsyncUpdater
 {
 public:
-    /** The plugin passes sharedUserSettings(), userTurnLog(), userTaste() and KeyRing::shared(); without them the
-        user's own files and keychain are never touched. */
+    /** The plugin passes sharedUserSettings(), userTurnLog(), userTaste(), KeyRing::shared() and sharedMcpToken();
+       without them the user's own files and keychain are never touched. */
     explicit SynthProcessor (
         std::shared_ptr<storage::UserSettings> userSettings = std::make_shared<storage::UserSettings>(),
         std::shared_ptr<agent::ITurnLog> turnLog = nullptr, std::shared_ptr<const storage::TasteMemory> taste = nullptr,
-        std::shared_ptr<KeyRing> keys = std::make_shared<KeyRing>());
+        std::shared_ptr<KeyRing> keys = std::make_shared<KeyRing>(),
+        std::shared_ptr<storage::McpToken> mcpToken = std::make_shared<storage::McpToken>());
     ~SynthProcessor() override;
 
     void prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock) override;
@@ -105,15 +115,24 @@ public:
     /** The user's choices, for the editor's size. Message thread. */
     storage::UserSettings& getUserSettings() noexcept { return *choices; }
 
-    /** The local MCP endpoint serving McpTools, off until started (RDD MCP-01, MCP-06). The
-        token comes from SYNOMBIE_MCP_TOKEN when it is set, else it is new each run. Message
-        thread. */
-    bool startMcp();
-    void stopMcp();
+    /** The user's switch for the local MCP endpoint, which serves McpTools (RDD MCP-01, MCP-06). It is off until the
+        user turns it on, and then remembered: an instance made later starts it by itself, soon after it is made.
+        Message thread. */
+    void switchMcp (bool on);
+
+    /** Lets no agent in that was set up before (NFR-07). Message thread. */
+    void renewMcpToken();
+
     const net::McpServer& getMcpServer() const noexcept { return mcpServer; }
-    const juce::String& getMcpToken() const noexcept { return mcpToken; }
+    std::string getMcpToken() const { return mcpToken->current(); }
+
+    /** Why the last switchMcp() or renewMcpToken() failed, for the user; empty when it went well. */
+    const juce::String& getMcpProblem() const noexcept { return mcpProblem; }
 
 private:
+    void handleAsyncUpdate() override; // starts the endpoint the user left on
+    void startMcp();
+    void stopMcp();
     void readSong() noexcept;
     void placeFreeLfos() noexcept;
     void handleMidi (const juce::MidiMessage& message) noexcept;
@@ -140,7 +159,8 @@ private:
     ChatWorker chat; // composition root: its HTTPS client is built here
     McpTools mcpTools { patchBinding };
     net::McpServer mcpServer { mcpTools, SYNOMBIE_PLUGIN_VERSION }; // stopped before mcpTools goes
-    juce::String mcpToken;
+    std::shared_ptr<storage::McpToken> mcpToken;
+    juce::String mcpProblem;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthProcessor)
 };

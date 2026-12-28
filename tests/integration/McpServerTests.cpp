@@ -8,6 +8,7 @@
 #include "synombie/net/McpProtocol.h"
 #include "synombie/net/McpServer.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/storage/McpToken.h"
 
 #include <juce_core/juce_core.h>
 #include <nlohmann/json.hpp>
@@ -186,13 +187,18 @@ TEST_CASE ("The endpoint serves MCP on 127.0.0.1 and refuses what NFR-07 refuses
 {
     FakeTools tools;
     net::McpServer server (tools, "0.1.0");
-    const auto token = net::McpServer::makeToken();
-    CHECK (token.size() == 64);
-    CHECK (token != net::McpServer::makeToken());
+    storage::McpToken secret;
+    const auto expected = [&secret] { return secret.current(); };
 
-    REQUIRE (server.start (token, testFirstPort, testLastPort));
+    REQUIRE (server.start (expected, testFirstPort, testLastPort));
     const auto port = server.getPort();
     REQUIRE (server.isRunning());
+
+    // Before there is a token nobody gets in, least of all without one.
+    CHECK_THAT (post (port, {}, rpc ("tools/list")), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK_THAT (post (port, {}, rpc ("tools/list"), "Authorization: Bearer \r\n"), ContainsSubstring ("HTTP/1.1 401"));
+    REQUIRE (secret.prepare().empty());
+    const auto token = secret.current();
 
     const auto good = post (port, token, rpc ("initialize", { { "protocolVersion", "2025-06-18" } }));
     CHECK_THAT (good, ContainsSubstring ("HTTP/1.1 200"));
@@ -207,6 +213,12 @@ TEST_CASE ("The endpoint serves MCP on 127.0.0.1 and refuses what NFR-07 refuses
         CHECK_THAT (post (port, {}, rpc ("tools/list")), ContainsSubstring ("HTTP/1.1 401"));
         CHECK_THAT (post (port, std::string (token.size(), '0'), rpc ("tools/list")),
                     ContainsSubstring ("HTTP/1.1 401"));
+    }
+    SECTION ("the old one, once there is a new one")
+    {
+        REQUIRE (secret.renew().empty());
+        CHECK_THAT (post (port, token, rpc ("tools/list")), ContainsSubstring ("HTTP/1.1 401"));
+        CHECK_THAT (post (port, secret.current(), rpc ("tools/list")), ContainsSubstring ("HTTP/1.1 200"));
     }
     SECTION ("a web page, or a name that resolves here (DNS rebinding)")
     {
@@ -231,7 +243,7 @@ TEST_CASE ("The endpoint serves MCP on 127.0.0.1 and refuses what NFR-07 refuses
     SECTION ("a second server takes the next free port")
     {
         net::McpServer second (tools, "0.1.0");
-        REQUIRE (second.start (token, port, testLastPort));
+        REQUIRE (second.start (expected, port, testLastPort));
         CHECK (second.getPort() > port);
     }
 
@@ -418,11 +430,12 @@ TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", 
     auto p = std::make_unique<engine::SynthProcessor>();
     CHECK_FALSE (p->getMcpServer().isRunning()); // MCP-06
 
-    if (! p->startMcp())
+    p->switchMcp (true);
+    if (! p->getMcpServer().isRunning())
         SKIP ("ports 47800 to 47809 are all taken here");
     const auto port = p->getMcpServer().getPort();
-    const auto token = p->getMcpToken().toStdString();
-    CHECK (token.size() >= 16);
+    const auto token = p->getMcpToken();
+    CHECK (token.size() == 64);
 
     // A real call through the socket, the worker and the message thread.
     std::string response; // written by the client thread, read here only after `done`
@@ -448,8 +461,9 @@ TEST_CASE ("The processor's endpoint is off until started, and closes cleanly", 
     CHECK (json::parse (bodyOf (response))["result"]["isError"] == false);
     CHECK_THAT (valueOf (*p, "master.volume_db"), Catch::Matchers::WithinAbs (-6.0, 0.01));
 
-    p->stopMcp();
+    p->switchMcp (false);
     CHECK_FALSE (p->getMcpServer().isRunning());
-    REQUIRE (p->startMcp()); // starts again after a stop
-    p.reset();               // and the destructor stops it
+    p->switchMcp (true); // starts again after a stop
+    REQUIRE (p->getMcpServer().isRunning());
+    p.reset(); // and the destructor stops it
 }

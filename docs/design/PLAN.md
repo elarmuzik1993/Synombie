@@ -84,7 +84,7 @@ Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instance
 - [x] All the chat's tools over Streamable HTTP, with its instructions (MCP-01, MCP-02)
 - [x] list\_presets and load\_preset beside save\_preset, in the chat and over MCP (LIB-08)
 - [x] undo tool for an agent's own last edit (MCP-07)
-- [ ] Origin check, per-install token, off by default (MCP-06, NFR-07)
+- [x] Origin check, per-install token, off by default (MCP-06, NFR-07)
 - [ ] One endpoint per process with list\_instances (MCP-03, HST-04)
 - [ ] Connect panel with copy-ready lines and a self-test (MCP-05)
 - [ ] Live feed of MCP edits, each undoable (MCP-04)

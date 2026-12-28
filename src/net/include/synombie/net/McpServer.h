@@ -5,6 +5,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -30,8 +31,12 @@ public:
     McpServer (IMcpTools& toolsToServe, std::string serverVersion);
     ~McpServer() override;
 
+    /** The token a request must show. Asked on the server's thread for each one, so a new token counts at once;
+        while it is empty every request is refused. */
+    using Token = std::function<std::string()>;
+
     /** Listens on the first free port from `from` to `to`; false if none is free. Message thread. */
-    bool start (std::string bearerToken, int from = firstPort, int to = lastPort);
+    bool start (Token expectedToken, int from = firstPort, int to = lastPort);
 
     /** Stops listening and waits for the worker. A call in progress is dropped. Message thread. */
     void stop();
@@ -41,16 +46,13 @@ public:
     /** The port in use, or 0 when stopped. */
     int getPort() const noexcept { return port.load(); }
 
-    /** 32 random bytes as hex, from the OS's random source: a new token. */
-    static std::string makeToken();
-
 private:
     void run() override;
     void serve (juce::StreamingSocket& client);
 
     IMcpTools& tools;
     const std::string version;
-    std::string token; // set before the worker starts, read only by it
+    Token token; // set before the worker starts, read only by it
     std::unique_ptr<juce::StreamingSocket> listener;
     std::atomic<int> port { 0 };
 

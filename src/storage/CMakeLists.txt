@@ -6,6 +6,7 @@ add_library(synombie::storage ALIAS synombie_storage)
 
 target_sources(synombie_storage INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/IoWorker.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/McpToken.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/PresetLibrary.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SystemKeyStoreLinux.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SystemKeyStoreMac.cpp"
@@ -13,7 +14,7 @@ target_sources(synombie_storage INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/TasteMemory.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/TurnLog.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/UserSettings.cpp")
-synombie_add_own_sources(IoWorker.cpp PresetLibrary.cpp SystemKeyStoreLinux.cpp SystemKeyStoreMac.cpp
+synombie_add_own_sources(IoWorker.cpp McpToken.cpp PresetLibrary.cpp SystemKeyStoreLinux.cpp SystemKeyStoreMac.cpp
     SystemKeyStoreWindows.cpp TasteMemory.cpp TurnLog.cpp UserSettings.cpp)   # warnings as errors where it is compiled
 target_include_directories(synombie_storage INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_storage INTERFACE

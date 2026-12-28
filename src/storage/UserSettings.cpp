@@ -12,6 +12,7 @@ namespace
 using json = nlohmann::json;
 
 constexpr const char* chatKey = "chat";
+constexpr const char* mcpKey = "mcp";
 constexpr const char* windowScaleKey = "windowScale";
 
 /** What the file holds; an empty object when there is none or it cannot be read. */
@@ -30,6 +31,8 @@ UserSettings::UserSettings (juce::File settingsFile)
     const auto content = read (file);
     if (const auto chat = content.find (chatKey); chat != content.end() && chat->is_boolean())
         chatOn = chat->get<bool>();
+    if (const auto mcp = content.find (mcpKey); mcp != content.end() && mcp->is_boolean())
+        mcpOn = mcp->get<bool>();
     if (const auto scale = content.find (windowScaleKey); scale != content.end() && scale->is_number())
         windowScale = scale->get<double>();
 }
@@ -62,6 +65,12 @@ bool UserSettings::setChatOn (bool on)
 {
     chatOn = on;
     return write (chatKey, on);
+}
+
+bool UserSettings::setMcpOn (bool on)
+{
+    mcpOn = on;
+    return write (mcpKey, on);
 }
 
 bool UserSettings::setWindowScale (double scale)

@@ -9,7 +9,8 @@ class PluginProcessor final : public synombie::engine::SynthProcessor
 public:
     PluginProcessor()
         : SynthProcessor (synombie::engine::sharedUserSettings(), synombie::engine::userTurnLog(),
-                          synombie::engine::userTaste(), synombie::engine::KeyRing::shared())
+                          synombie::engine::userTaste(), synombie::engine::KeyRing::shared(),
+                          synombie::engine::sharedMcpToken())
     {
     }
 

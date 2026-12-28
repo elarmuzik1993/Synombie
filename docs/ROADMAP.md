@@ -148,11 +148,13 @@ result here as a dated line.
   - [x] Ahead of M3: save_preset, list_presets and load_preset (LIB-08, LIB-04) over the library
         folder, in the new `storage` module. Audio previews, auto-tags and the prompt
         come with sounds saved from History (LIB-03)
+  - [x] The token kept (NFR-07) and the switch remembered (MCP-06): `storage::McpToken`, and New token in
+        `ui::McpPanel`; the first of nine steps ([plan](plans/2026-12-28-mcp-for-agents.md))
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
   chat turn, updates to a second version with an old project intact, and uninstalls it.
-  - [ ] Before anything is packed: M2's keys in the OS keychain (NFR-06; built), as testers cannot set environment
-        variables for a DAW, and M3's per-install MCP token (NFR-07; still to come)
+  - [x] Before anything is packed: M2's keys in the OS keychain (NFR-06), as testers cannot set environment
+        variables for a DAW, and M3's per-install MCP token (NFR-07)
   - [ ] Manufacturer and plugin code settled for good, and states saved by this version kept as fixtures that every
         later one must load (REL-06)
   - [ ] Mac builds for Apple silicon and Intel (NFR-09), with `lipo -archs` checking both in CI; the build's lowest macOS
