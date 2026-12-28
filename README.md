@@ -23,9 +23,9 @@ to your own preset library.
 
 ## What the chat keeps and sends
 
-On a Mac, paste your provider's API key once in the chat's provider settings and press Save. It is kept in your
-keychain, never in a project, preset or log, and macOS may ask before another DAW can use it. On Windows and Linux,
-set it as an environment variable for now, such as `OPENROUTER_API_KEY`.
+Paste your provider's API key once in the chat's provider settings and press Save. It is kept in your Mac's keychain,
+Windows Credential Manager or your Linux keyring (through libsecret), never in a project, preset or log. macOS may ask
+before another DAW can use it. An environment variable such as `OPENROUTER_API_KEY` works too; a saved key goes first.
 
 Each chat message goes to the AI provider you chose, with the current sound. If you have liked or
 disliked similar sounds before, up to three of each go with it: what you asked for, your notes, what

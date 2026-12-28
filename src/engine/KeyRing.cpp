@@ -56,15 +56,23 @@ void KeyRing::unlock (agent::Connection& connection, const std::atomic<bool>& ca
             }
 
         auto found = coming.get();
+        const auto fromVariable =
+            found.unavailable ? environment (std::string (connection.preset->keyVariable)) : std::string();
+        if (! fromVariable.empty())
+        {
+            connection.apiKey = fromVariable;
+            return;
+        }
         connection.keyProblem = std::move (found.problem);
         connection.apiKey = std::move (found.key);
         connection.keyWasSaved = ! connection.apiKey.empty();
         change (std::string (connection.preset->id),
-                [&connection] (Status& s)
+                [&connection, isThere = ! found.unavailable] (Status& s)
                 {
                     if (s.doing == Status::Doing::nothing) // else what is being done knows better
-                        s.key = connection.keyWasSaved || ! connection.keyProblem.empty() ? Status::Key::saved
-                                                                                          : Status::Key::none;
+                        s.key = isThere && (connection.keyWasSaved || ! connection.keyProblem.empty())
+                            ? Status::Key::saved
+                            : Status::Key::none;
                 });
         if (connection.keyWasSaved || ! connection.keyProblem.empty())
             return; // never another account's key in place of the one the user chose

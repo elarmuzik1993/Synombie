@@ -94,6 +94,28 @@ jobs:
       - name: Unit, integration and offline-render tests
         run: ctest --preset release
 
+      # A made-up key in the runner's real store: the tests above only use a fake. On Linux also with
+      # no keyring at all, and the plugin must not need libsecret to load.
+      - name: Key store (Windows)
+        if: runner.os == 'Windows'
+        run: build/release/tests/synombie_engine_tests_artefacts/Release/synombie_engine_tests "[.keychain]"
+
+      - name: Key store (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q --no-install-recommends dbus gnome-keyring libsecret-1-0
+          tests=build/release/tests/synombie_engine_tests_artefacts/Release/synombie_engine_tests
+          libraries=$(find "$PLUGIN_VST3" -name '*.so' -exec ldd {} +)
+          if grep -q libsecret <<< "$libraries"; then echo "the plugin links libsecret"; exit 1; fi
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent "$tests" "[.nokeyring]"
+          dbus-run-session -- bash -c '
+            printf made-up | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            "$0" "[.keychain]"' "$tests"
+          # ctest has no display here, so its run leaves out the window that confirms Remove.
+          window="removed once the user confirms"
+          xvfb-run -a "$tests" "a key is pasted once*" -c "$window" -s > window.log || { cat window.log; exit 1; }
+          grep -q "^  $window" window.log || { echo "the window was not tested"; exit 1; }
+
       # ctest shows a passing test's output only in its log; these figures are worth comparing.
       - name: Timing figures
         if: success() || failure()

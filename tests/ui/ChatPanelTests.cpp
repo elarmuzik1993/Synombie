@@ -484,10 +484,10 @@ TEST_CASE ("a key is pasted once, then replaced or removed, and never shown agai
     CHECK (field.isEmpty());
     CHECK_FALSE (field.undo()); // nor does undo bring it back
     CHECK (field.isEmpty());
-    until ([&] { return shows ("replaceKey"); });
+    // A quick store has saved it before the click returns, and the other window hears of it at its next refresh.
+    until ([&] { return shows ("replaceKey") && label (other, "key") == "Key saved"; });
     CHECK (kept->keys["openrouter"] == secret);
     CHECK (label (panel, "key") == "Key saved");
-    CHECK (label (other, "key") == "Key saved");
     CHECK_FALSE (shows ("newKey"));
     checkNothingOverlaps (panel);
     isHidden();
@@ -518,23 +518,28 @@ TEST_CASE ("a key is pasted once, then replaced or removed, and never shown agai
         CHECK (shows ("newKey"));
         CHECK (kept->keys["openrouter"] == secret);
     }
-    SECTION ("removed once the user confirms")
+    // The only test that opens a window, which JUCE on Linux cannot survive without a display: CI gives it one.
+    const bool hasDisplay = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay() != nullptr;
+    if (hasDisplay)
     {
-        for (const auto answer : { 0, 1 })
+        SECTION ("removed once the user confirms")
         {
-            click ("removeKey");
-            auto* window = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
-            REQUIRE (window != nullptr);
-            window->exitModalState (answer);
-            if (answer == 0)
+            for (const auto answer : { 0, 1 })
             {
-                juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
-                CHECK (shows ("removeKey"));
-                CHECK (kept->keys.contains ("openrouter"));
+                click ("removeKey");
+                auto* window = dynamic_cast<juce::AlertWindow*> (juce::Component::getCurrentlyModalComponent());
+                REQUIRE (window != nullptr);
+                window->exitModalState (answer);
+                if (answer == 0)
+                {
+                    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+                    CHECK (shows ("removeKey"));
+                    CHECK (kept->keys.contains ("openrouter"));
+                }
             }
+            until ([&] { return shows ("newKey"); });
+            CHECK_FALSE (kept->keys.contains ("openrouter"));
         }
-        until ([&] { return shows ("newKey"); });
-        CHECK_FALSE (kept->keys.contains ("openrouter"));
     }
     SECTION ("what is typed for one provider never goes to another")
     {

@@ -23,6 +23,7 @@ public:
         std::mutex mutex;
         std::map<std::string, std::string, std::less<>> keys;
         std::string problem;                     // what every call but has() answers, when set
+        bool unavailable = false;                // with the problem
         std::atomic<bool> asksTheUser { false }; // read() waits while this is set, as for the system's question
         std::atomic<int> reads { 0 };
     };
@@ -47,7 +48,7 @@ public:
             std::this_thread::sleep_for (std::chrono::milliseconds (2));
         const std::scoped_lock lock (state->mutex);
         if (! state->problem.empty())
-            return { {}, state->problem };
+            return { {}, state->problem, state->unavailable };
         const auto found = state->keys.find (id);
         return { found == state->keys.end() ? std::string() : found->second, {} };
     }
