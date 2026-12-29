@@ -30,6 +30,19 @@ if [ "${1:-}" = --quick ]; then
     exit 0
 fi
 
+# The files as they are now, as one git tree hash: tracked and new ones, not ignored ones, and not
+# the state note. A full pass is noted under it in the git folder, so the workflow plugin's merge
+# gate, which works out the same hash for a commit, need not repeat it.
+content() {
+    local index hash
+    index=$(mktemp "${TMPDIR:-/tmp}/verify-index.XXXXXX") || return 1
+    hash=$(cd "$root" && cp "$(git rev-parse --git-path index)" "$index" && export GIT_INDEX_FILE="$index" &&
+        git add -A && git rm -q --cached --ignore-unmatch .agents/STATE.md && git write-tree)
+    rm -f "$index"
+    [ -n "$hash" ] && echo "content:$hash"
+}
+before=$(content 2>/dev/null)
+
 failed=0
 step() {    # name, command...
     local name=$1; shift
@@ -88,5 +101,9 @@ vst3=$(sed -n 's/^PLUGIN_VST3=//p' "$build/plugin-info.env" 2>/dev/null)
 
 [ "$unformatted" = 0 ] || failed=1
 [ "$misplaced" = 0 ] || failed=1
+# Only if nothing was edited meanwhile: otherwise no one version of the files passed it all.
+if [ "$failed" = 0 ] && [ -n "$before" ] && [ "$(content 2>/dev/null)" = "$before" ]; then
+    echo "$before" >>"$(git rev-parse --git-common-dir)/workflow-verified"
+fi
 [ "$failed" = 0 ] && echo "verify: all checks passed" || echo "verify: FAILED"
 exit "$failed"

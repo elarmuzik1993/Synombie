@@ -217,14 +217,17 @@ jobs:
           .venv/bin/python -m pytest -q
 
   sanitizers:
-    name: Ubuntu (Clang, ${{ matrix.name }})
+    name: Ubuntu (Clang, ${{ matrix.name }}${{ matrix.part && format(' {0}/3', matrix.part) }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: ASan + UBSan, preset: asan }
-          - { name: TSan, preset: tsan }
+          # The slowest by far, so its tests are shared out over three jobs (every third test each).
+          - { name: TSan, preset: tsan, part: 1 }
+          - { name: TSan, preset: tsan, part: 2 }
+          - { name: TSan, preset: tsan, part: 3 }
           - { name: RTSan, preset: rtsan }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,7 +265,8 @@ jobs:
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
 
-      # Four at once, one per core; the tests that measure time run alone (tests/CMakeLists.txt).
+      # Four at once (the preset), one per core; the tests that measure time run alone
+      # (tests/CMakeLists.txt).
       - name: Tests
-        run: ctest --preset ${{ matrix.preset }} -j 4
+        run: ctest --preset ${{ matrix.preset }} ${{ matrix.part && format('-I {0},,3', matrix.part) }}
 

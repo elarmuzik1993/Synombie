@@ -36,7 +36,7 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then step 4 of `doc
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up; they play with the mod wheel at rest.
 - Apple's Clang accepts `==` on floats (tests: `Catch::Approx`) and missing standard includes; GCC and MSVC do not.
 - Windows PC: builds, `verify.sh` and pushes run inside `vcvars64`; its `python3` is the Store stub: `python -m pytest`
-  from `reference/` in a venv. `scripts/test-checks.sh` takes ~35 min there: split it.
+  from `reference/` in a venv. `scripts/test-checks.sh` took ~35 min there before its speed-up: not measured since.
 - macOS `asan` has no leak check: `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
 - The wobble bass's sound guide is 8 characters under its limit (`SoundGuideTests.cpp`): shorten it before adding.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.

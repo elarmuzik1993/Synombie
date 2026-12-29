@@ -3,6 +3,7 @@
 # checked parts of the repo to a temporary folder, plants one violation at a time and expects
 # scripts/check-boundaries.sh or scripts/check-cmake.sh to refuse it. The clean copy must pass.
 # Needs no build; run by verify.sh. A new rule in a check gets a case here, in the same commit.
+# The cases are shared out over a few workers, each with a copy of its own.
 #
 #   bash scripts/test-checks.sh
 set -u
@@ -11,30 +12,42 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/synombie-checks.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 failed=0
 cases=0
+ran=0
+
+workers=4
+worker=0    # which of them this process is; 0 until the workers start
 
 # One copy, made once; each case starts from its committed state (check-cmake.sh reads git ls-files).
-mkdir -p "$work/repo"
+mkdir -p "$work/clean"
 (cd "$root" && tar cf - docs/ARCHITECTURE.md scripts src tests/unit tests/CMakeLists.txt cmake CMakeLists.txt) |
-    (cd "$work/repo" && tar xf -)
-git -C "$work/repo" init -q &&
-    git -C "$work/repo" add -A &&
-    git -C "$work/repo" -c user.name=check -c user.email=check@localhost commit -qm clean ||
+    (cd "$work/clean" && tar xf -)
+git -C "$work/clean" init -q &&
+    git -C "$work/clean" add -A &&
+    git -C "$work/clean" -c user.name=check -c user.email=check@localhost commit -qm clean ||
     { echo "FAIL  could not set up the copy in $work"; exit 1; }
+repo="$work/clean"
 fresh() {
-    git -C "$work/repo" reset -q --hard && git -C "$work/repo" clean -qfdx
+    git -C "$repo" reset -q --hard && git -C "$repo" clean -qfdx
+}
+
+# mine: counts the case, and says whether this worker is the one to run it.
+mine() {
+    cases=$((cases + 1))
+    [ $((cases % workers + 1)) = "$worker" ] || return 1
+    ran=$((ran + 1))
 }
 
 checks_pass() {
-    (cd "$work/repo" && git add -A >/dev/null 2>&1 &&
+    (cd "$repo" && git add -A >/dev/null 2>&1 &&
         bash scripts/check-boundaries.sh >/dev/null 2>&1 && bash scripts/check-cmake.sh >/dev/null 2>&1)
 }
 
 # plant <what> <file> <text>: append <text> to <file> (made if missing) and expect a failure.
 plant() {
-    cases=$((cases + 1))
+    mine || return 0
     fresh
-    mkdir -p "$work/repo/$(dirname "$2")"
-    printf '%s\n' "$3" >>"$work/repo/$2"
+    mkdir -p "$repo/$(dirname "$2")"
+    printf '%s\n' "$3" >>"$repo/$2"
     if checks_pass; then
         echo "FAIL  not caught: $1 ($2)"
         failed=1
@@ -43,9 +56,9 @@ plant() {
 
 # into_process_block <what> <code>: put <code> at the top of SynthProcessor::processBlock.
 into_process_block() {
-    cases=$((cases + 1))
+    mine || return 0
     fresh
-    local f="$work/repo/src/engine/SynthProcessor.cpp"
+    local f="$repo/src/engine/SynthProcessor.cpp"
     # The code goes through the environment, not -v: BSD awk (macOS) refuses a newline in a -v
     # value, and every awk unescapes one.
     code="$2" awk '{ print } /::processBlock[[:space:]]*\(/ { want = 1 } want && /^\{/ { print ENVIRON["code"]; want = 0 }' \
@@ -60,6 +73,7 @@ fresh
 checks_pass || { echo "FAIL  the clean repo does not pass its own checks"; exit 1; }
 
 dsp=src/dsp/Gain.cpp
+all_cases() {
 # Module boundaries.
 plant "unlisted module folder" src/foo/Foo.cpp 'int foo;'
 plant "pure module includes a module outside May use" src/dsp/Gain.cpp '#include "synombie/engine/SynthProcessor.h"'
@@ -124,6 +138,31 @@ plant "directory-wide include_directories" CMakeLists.txt 'include_directories(f
 plant "directory-wide compile options" src/dsp/CMakeLists.txt 'add_compile_options(-O3)'
 plant "CMAKE_CXX_FLAGS assignment" src/dsp/CMakeLists.txt 'set(CMAKE_CXX_FLAGS "-O3")'
 plant "target_* without visibility" src/dsp/CMakeLists.txt 'target_link_libraries(synombie_dsp m)'
+}
+
+for worker in $(seq "$workers"); do
+    (
+        repo="$work/$worker"
+        cp -R "$work/clean" "$repo" || exit 1
+        all_cases
+        echo "$cases $ran $failed" >"$work/$worker.done"
+    ) >"$work/$worker.log" 2>&1 &
+done
+wait
+
+# Every worker must have finished, and together they must have run every case.
+total=0
+for worker in $(seq "$workers"); do
+    cat "$work/$worker.log"
+    if read -r cases ran bad 2>/dev/null <"$work/$worker.done"; then
+        total=$((total + ran))
+        [ "$bad" = 0 ] || failed=1
+    else
+        echo "FAIL  worker $worker did not finish"
+        failed=1
+    fi
+done
+[ "$total" = "$cases" ] && [ "$total" -gt 0 ] || { echo "FAIL  ran $total of $cases cases"; failed=1; }
 
 if [ "$failed" = 0 ]; then
     echo "checks: ok ($cases planted violations caught)"
