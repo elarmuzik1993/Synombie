@@ -37,6 +37,7 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
 | `src/plugin/` | `juce_add_plugin` target: engine processor + editor, Standalone and VST3 (and AU on macOS) |
 | `tests/unit/<module>/` | unit tests of the pure modules, no JUCE (`synombie_unit_tests`); today `dsp/`, `ears/`, `schema/`, `patch/`, `render/`, `tools/`, `providers/`, `agent/` |
 | `tests/integration/`, `tests/audio/`, `tests/ui/` | processor, offline-render regression and editor tests (`synombie_engine_tests`) |
+| `tests/host/` | the built VST3 loaded as a DAW does (`synombie_host_tests`) |
 | `tests/fakes/` | fakes for contracts (`FakeHttpClient.h`); live provider calls are hidden tests: `synombie_engine_tests "[.live]"` |
 | `tests/support/` | offline renderer, allocation counter, WAV IO, test signals |
 | `tests/fixtures/` | reference renders (32-bit float WAV) |

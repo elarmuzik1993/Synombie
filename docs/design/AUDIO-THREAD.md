@@ -16,6 +16,7 @@ matrix, and offline renders for the AI's ears._
 | Message | JUCE | Patch model (the only writer of patch state), knob page, chat panel, diff card, History, preset load | Knob atomics (R10), structure hand-overs (R21) |
 | Chat worker | One per instance | Agent loop, provider HTTP | Nothing. Tool calls are marshalled to the message thread |
 | MCP worker | One per process (singleton) | Streamable HTTP server, `list_instances`, forwards tool calls | Nothing. Same marshalling as the chat |
+| Host's workers | The DAW, when it serves agents itself | `engine::HostTools::call` through `IAgentTools`: tools that measure or save, from a copy of the patch (R60) | Nothing. Same marshalling as the chat |
 | Build worker | One per instance | `set_wavetable` sandbox and table rendering, preset wavetables (WT-03) | Hands its result to the message thread, which publishes it (R22) |
 | Analysis worker | One per instance | `render_and_analyze`, eval renders | Nothing. It has its own engine (R60) |
 | I/O worker | One per process | Library, with the 4 s preview and measurements of a saved sound (R60), turn log, session log | Nothing |

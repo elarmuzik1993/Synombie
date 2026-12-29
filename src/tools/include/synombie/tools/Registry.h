@@ -10,12 +10,26 @@
 namespace synombie::tools
 {
 
-/** Who is asking. Both get the same tools; MCP adds undo, which the chat's diff card does (MCP-07). */
+/** Who is asking. All get the same tools; MCP adds undo (MCP-07), which the chat's diff card does for the chat and
+    the DAW's own history for a DAW that serves agents itself. */
 enum class Client
 {
     chat,
-    mcp
+    mcp,
+    host
 };
+
+/** What a tool does to the sound and how long it takes, for a host that decides who may use it and where it runs. */
+enum class Kind
+{
+    reads,    // quick, changes nothing
+    measures, // takes seconds, changes nothing
+    edits,    // quick, changes the sound
+    saves     // writes to the user's library and may take a second; the sound stays
+};
+
+/** A tool's kind; one not known to be harmless counts as an edit. Any thread. */
+Kind kindOf (std::string_view tool);
 
 /** How much JSON Schema the model's provider takes (PRV-04). */
 enum class SchemaLevel

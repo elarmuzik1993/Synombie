@@ -60,6 +60,7 @@ SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSetti
         parameterValues.push_back (&rawParameter (state, spec.id));
     blockValues.assign (parameterValues.size(), 0.0);
     hubId = hub->join (mcpTools, [this] { return describe(); });
+    hostTools = std::make_shared<HostTools> (patchBinding, [this] { hub->leave (hubId); });
 }
 
 double SynthProcessor::getTailLengthSeconds() const
@@ -88,7 +89,8 @@ double SynthProcessor::getTailLengthSeconds() const
 
 SynthProcessor::~SynthProcessor()
 {
-    closing.emplace();  // no timer or posted call runs while the members go
+    closing.emplace(); // no timer or posted call runs while the members go
+    hostTools->close();
     hub->leave (hubId); // no agent's call is in this instance from here on
 }
 
