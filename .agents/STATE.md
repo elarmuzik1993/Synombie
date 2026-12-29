@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-28_
+_Updated 2026-12-29_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
@@ -8,11 +8,11 @@ _Updated 2026-12-28_
   and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
-- MCP: one endpoint for all instances in a DAW, each with a name; tested without a DAW or a real agent. Its edits are in
+- MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script, never with a real agent. Its edits are in
   no log or History (in memory only). Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then step 4 of `docs/plans/2026-12-28-mcp-for-agents.md` (M3): SYNOMBIE tried in Protyv, the user's own DAW, each fault written into that plan; any change in Protyv's code needs the user's yes first. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
+Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
