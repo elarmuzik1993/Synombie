@@ -152,7 +152,9 @@ result here as a dated line.
         `ui::McpPanel`; the first of nine steps ([plan](plans/2026-12-28-mcp-for-agents.md))
   - [x] The host told of a changed route, drawn LFO or preset, so that it offers to save the project (HST-03)
   - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each in the window's
-        header, list_instances, and `instance` on the tools. Not yet tried in a DAW
+        header, list_instances, and `instance` on the tools. Tried in Protyv by script
+  - [x] A host's own agents use an instance's tools (step 5a of the plan): `plugin::IAgentTools`, a VST3 interface on
+        `engine::HostTools`, tried with the built VST3 in a test host
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
   chat turn, updates to a second version with an old project intact, and uninstalls it.

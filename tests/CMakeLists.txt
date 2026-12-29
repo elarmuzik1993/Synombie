@@ -70,6 +70,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/HandOverStressTests.cpp
     integration/HandOverTests.cpp
     integration/HostThreadTests.cpp
+    integration/HostToolsTests.cpp
     integration/HttpClientTests.cpp
     integration/KeyStoreTests.cpp
     integration/LiveProviderTests.cpp
@@ -116,6 +117,28 @@ catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "
 # Tests that measure time run with nothing beside them, so `ctest -j` is safe.
 catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: " TEST_SPEC "[timing]"
     PROPERTIES RUN_SERIAL TRUE)
+
+# The built VST3 in a small host, as a DAW loads it: what only the finished plugin can show.
+if(TARGET ${SYNOMBIE_PLUGIN_TARGET}_VST3)
+    juce_add_console_app(synombie_host_tests PRODUCT_NAME "synombie_host_tests")
+    target_sources(synombie_host_tests PRIVATE support/JuceTestListener.cpp host/AgentToolsTests.cpp)
+    target_include_directories(synombie_host_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/plugin/include")
+    target_compile_definitions(synombie_host_tests PRIVATE
+        SYNOMBIE_PLUGIN_INFO="${CMAKE_BINARY_DIR}/plugin-info.env"
+        JUCE_PLUGINHOST_VST3=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_MODAL_LOOPS_PERMITTED=1)
+    target_link_libraries(synombie_host_tests PRIVATE
+        juce::juce_audio_processors
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+        nlohmann_json::nlohmann_json
+        Catch2::Catch2WithMain)
+    synombie_set_juce_warnings(synombie_host_tests)
+    add_dependencies(synombie_host_tests ${SYNOMBIE_PLUGIN_TARGET}_VST3)
+    catch_discover_tests(synombie_host_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "host: ")
+endif()
 
 # Real-time handoff stress test from the reference prototype (NFR-01, NFR-02): 10 s with the audio
 # thread paced at 128 frames, 48 kHz, while another thread hammers parameters and swaps

@@ -206,7 +206,7 @@ const std::vector<Tool>& allTools()
 std::vector<Tool> toolsFor (Client client, SchemaLevel level)
 {
     auto offered = allTools();
-    if (client == Client::chat)
+    if (client != Client::mcp)
         std::erase_if (offered, [] (const Tool& tool) { return tool.name == "undo"; });
     if (level == SchemaLevel::basic)
         for (auto& tool : offered)
@@ -219,6 +219,15 @@ const Tool* findTool (std::string_view name)
     const auto& all = allTools();
     const auto found = std::find_if (all.begin(), all.end(), [name] (const Tool& tool) { return tool.name == name; });
     return found == all.end() ? nullptr : &*found;
+}
+
+Kind kindOf (std::string_view tool)
+{
+    if (tool == "get_patch" || tool == "get_sound_guide" || tool == "list_presets")
+        return Kind::reads;
+    if (tool == "render_and_analyze" || tool == "make_variations")
+        return Kind::measures;
+    return tool == "save_preset" ? Kind::saves : Kind::edits;
 }
 
 bool needsInstance (std::string_view tool)

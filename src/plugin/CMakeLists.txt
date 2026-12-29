@@ -24,7 +24,8 @@ juce_add_plugin(${SYNOMBIE_PLUGIN_TARGET}
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     VST3_CATEGORIES Instrument Synth)
 
-target_sources(${SYNOMBIE_PLUGIN_TARGET} PRIVATE PluginEntry.cpp)
+target_sources(${SYNOMBIE_PLUGIN_TARGET} PRIVATE PluginEntry.cpp Vst3AgentTools.cpp)
+target_include_directories(${SYNOMBIE_PLUGIN_TARGET} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 target_link_libraries(${SYNOMBIE_PLUGIN_TARGET}
     PRIVATE

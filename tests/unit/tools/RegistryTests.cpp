@@ -7,6 +7,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -36,6 +37,28 @@ TEST_CASE ("the chat and MCP get the same tools, and MCP undo too", "[tools]")
         CHECK (tools::findTool (chat[i].name)->inputSchema == chat[i].inputSchema);
     }
     CHECK (tools::findTool ("explode") == nullptr);
+}
+
+TEST_CASE ("a host gets the chat's tools, and each has a kind", "[tools]")
+{
+    using tools::Kind;
+    CHECK (tools::toolsFor (tools::Client::host).size() == tools::toolsFor (tools::Client::chat).size());
+    // Every tool by hand: a new one is put in a kind on purpose, never by leaving it out.
+    const std::map<std::string, Kind> kinds {
+        { "get_patch", Kind::reads },          { "get_sound_guide", Kind::reads },
+        { "list_presets", Kind::reads },       { "render_and_analyze", Kind::measures },
+        { "make_variations", Kind::measures }, { "save_preset", Kind::saves },
+        { "set_params", Kind::edits },         { "add_modulation", Kind::edits },
+        { "remove_modulation", Kind::edits },  { "draw_lfo", Kind::edits },
+        { "apply_variation", Kind::edits },    { "load_preset", Kind::edits }
+    };
+    for (const auto& tool : tools::toolsFor (tools::Client::host))
+    {
+        CAPTURE (tool.name);
+        REQUIRE (kinds.contains (tool.name));
+        CHECK (tools::kindOf (tool.name) == kinds.at (tool.name));
+    }
+    CHECK (tools::kindOf ("explode") == Kind::edits);
 }
 
 TEST_CASE ("every required argument is one the schema describes", "[tools]")

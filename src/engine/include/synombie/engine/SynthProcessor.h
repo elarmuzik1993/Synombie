@@ -6,6 +6,7 @@
 #include "synombie/dsp/SignalPath.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/HostCallLock.h"
+#include "synombie/engine/HostTools.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
@@ -110,6 +111,9 @@ public:
     /** The local MCP endpoint this instance shares with every other in the process (RDD MCP-01, MCP-03, MCP-06). */
     McpHub& getMcpHub() noexcept { return *hub; }
 
+    /** This instance's tools for a host that serves agents itself; they outlive the instance and then refuse. */
+    std::shared_ptr<HostTools> getHostTools() const noexcept { return hostTools; }
+
     /** What this instance is called, in its window and by agents (HST-04): the name the user typed, else the DAW's
         track name, else the patch's, else the product's; numbered when another has it. Message thread. */
     std::string getInstanceName();
@@ -154,6 +158,7 @@ private:
     McpTools mcpTools { patchBinding };
     std::shared_ptr<McpHub> hub;
     std::string hubId; // from the constructor's end to the destructor's start
+    std::shared_ptr<HostTools> hostTools;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthProcessor)
 };

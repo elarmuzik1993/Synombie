@@ -51,7 +51,7 @@ comma-separated list of modules in backticks, or `-` for none.
 | `storage` | juce | `patch`, `tools`, `agent` | Everything on disk or in the keychain: the library folder (LIB-01 to LIB-04) behind `IPresetStore`, what is remembered of the user's taste (SND-05), the turn and session logs behind `ITurnLog`, API keys behind `IKeyStore` (NFR-06), the user settings file (chat on or off, CHT-06; MCP on or off, MCP-06), the MCP token (NFR-07) | I/O worker; key worker | - |
 | `engine` | juce | `dsp`, `schema`, `patch`, `render`, `ears`, `tools`, `providers`, `agent`, `net`, `storage` | One instance, headless: the `AudioProcessor` (thin `processBlock`), host parameters made from the schema, plugin state, the real-time hand-over, the patch publisher, the build and analysis workers; the process-wide MCP hub with its list of instances (MCP-03); the composition root that builds every concrete collaborator | audio (`processBlock`), message, its workers | - |
 | `ui` | juce | `engine`, `schema`, `patch` | The editor: knob page generated from the schema (SCH-06), chat panel, diff card, chat on/off toggle (CHT-06), History, Connect panel. Shows state and passes actions on | message | - |
-| `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor | - | - |
+| `plugin` | juce | `engine`, `ui` | Wiring: `juce_add_plugin`, formats, identity, the factory that makes the processor and editor; the VST3 interface through which a host's agents use the tools (`IAgentTools.h`, on `engine::HostTools`) | - | - |
 <!-- modules:end -->
 
 A row may name a module that does not exist yet: it is the plan, and the place a new module's
@@ -209,7 +209,8 @@ value never changes representation between modules.
    its collaborators faked; `engine` through the offline renderer (`tests/integration`,
    `tests/audio`); `ui` against the engine's processor with no window, in `tests/ui/` (built into
    `synombie_engine_tests`). A test that must open one runs only where there is a display, as JUCE on
-   Linux crashes without; CI runs it under `xvfb-run`.
+   Linux crashes without; CI runs it under `xvfb-run`. `plugin` is tested as built, loaded by a small host
+   (`tests/host/`).
    A fix gets a test at the level of the module it fixes.
 7. **Ports match the prototype.** A module with a prototype file passes that file's test cases.
    When the C++ and the Python disagree, the wrong one is fixed and the case added to both
