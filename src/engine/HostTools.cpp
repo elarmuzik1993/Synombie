@@ -32,10 +32,14 @@ const char* nameOf (tools::Kind kind)
 {
     switch (kind)
     {
-        case tools::Kind::reads: return "reads";
-        case tools::Kind::measures: return "measures";
-        case tools::Kind::saves: return "saves";
-        case tools::Kind::edits: break;
+        case tools::Kind::reads:
+            return "reads";
+        case tools::Kind::measures:
+            return "measures";
+        case tools::Kind::saves:
+            return "saves";
+        case tools::Kind::edits:
+            break;
     }
     return "edits";
 }
@@ -72,7 +76,8 @@ std::string HostTools::call (const std::string& name, const std::string& argumen
     const auto kind = tools::kindOf (name);
     if (kind == tools::Kind::measures || kind == tools::Kind::saves)
         if (juce::MessageManager::existsAndIsCurrentThread())
-            return answer ({ true, name + " takes too long for the message thread: the host must call it on a worker." });
+            return answer (
+                { true, name + " takes too long for the message thread: the host must call it on a worker." });
     if (kind != tools::Kind::edits)
         return answer (tools.call (name, arguments));
 

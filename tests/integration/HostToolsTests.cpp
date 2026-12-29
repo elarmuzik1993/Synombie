@@ -86,11 +86,21 @@ TEST_CASE ("an edit says whether the sound changed and how", "[agents][engine]")
     CHECK_THAT (done["change"].get<std::string>(), ! ContainsSubstring ("fx.drive"));
 
     // The chat's open changes come first.
-    binding.edit ([] (patch::Patch& patch) { patch.begin ("a turn"); return true; });
+    binding.edit (
+        [] (patch::Patch& patch)
+        {
+            patch.begin ("a turn");
+            return true;
+        });
     done = call ("set_params", cutoff700);
     CHECK (done["isError"] == true);
     CHECK_THAT (done["text"].get<std::string>(), ContainsSubstring ("chat"));
-    binding.edit ([] (patch::Patch& patch) { patch.reject(); return true; });
+    binding.edit (
+        [] (patch::Patch& patch)
+        {
+            patch.reject();
+            return true;
+        });
 
     // From a worker too, in one go on the message thread.
     onWorker ([&] { done = call ("set_params", cutoff700); });

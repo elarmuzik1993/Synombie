@@ -15,7 +15,10 @@ using namespace Steinberg;
 class Vst3AgentTools::Interface final : public IAgentTools
 {
 public:
-    explicit Interface (std::shared_ptr<engine::HostTools> hostTools) : tools (std::move (hostTools)) {}
+    explicit Interface (std::shared_ptr<engine::HostTools> hostTools)
+        : tools (std::move (hostTools))
+    {
+    }
     virtual ~Interface() = default;
 
     tresult PLUGIN_API queryInterface (const TUID iid, void** object) override
@@ -81,7 +84,8 @@ private:
     std::atomic<uint32> references { 1 };
 };
 
-Vst3AgentTools::Vst3AgentTools (std::shared_ptr<engine::HostTools> tools) : offered (new Interface (std::move (tools)))
+Vst3AgentTools::Vst3AgentTools (std::shared_ptr<engine::HostTools> tools)
+    : offered (new Interface (std::move (tools)))
 {
 }
 

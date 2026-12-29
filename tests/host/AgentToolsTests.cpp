@@ -1,5 +1,6 @@
-// The built VST3 as a DAW with agents of its own uses it: the tools interface found through JUCE's hosting, on the right
-// instance, in step with what the host knows, and gone safely (docs/plans/2026-12-29-agents-through-protyv.md, 5a).
+// The built VST3 as a DAW with agents of its own uses it: the tools interface found through JUCE's hosting, on the
+// right instance, in step with what the host knows, and gone safely (docs/plans/2026-12-29-agents-through-protyv.md,
+// 5a).
 #include "synombie/plugin/IAgentTools.h"
 
 #include <pluginterfaces/vst/ivstcomponent.h>
@@ -56,7 +57,8 @@ ToolsPointer toolsOf (const juce::AudioPluginInstance& plugin)
     const auto* client = plugin.getVST3Client();
     REQUIRE (client != nullptr);
     void* object = nullptr;
-    REQUIRE (client->getIComponentPtr()->queryInterface (synombie::plugin::IAgentTools_iid, &object) == Steinberg::kResultOk);
+    REQUIRE (client->getIComponentPtr()->queryInterface (synombie::plugin::IAgentTools_iid, &object)
+             == Steinberg::kResultOk);
     return ToolsPointer (static_cast<IAgentTools*> (object));
 }
 
@@ -80,7 +82,8 @@ json cutoffTo (double hz)
 
 double cutoffIn (IAgentTools& tools)
 {
-    return json::parse (use (tools, "get_patch")["text"].get<std::string>())["non_default_values"].value ("filter.cutoff_hz", -1.0);
+    return json::parse (use (tools, "get_patch")["text"].get<std::string>())["non_default_values"].value (
+        "filter.cutoff_hz", -1.0);
 }
 
 juce::AudioProcessorParameter& hostsCutoff (juce::AudioPluginInstance& plugin)

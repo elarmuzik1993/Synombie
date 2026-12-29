@@ -9,7 +9,7 @@ _Updated 2026-12-29_
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
 - MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script, never with a real agent. Its edits are in
-  no log or History (in memory only). A DAW's own agents can use an instance's tools through a VST3 interface (`IAgentTools.h`, step 5a): tried in a test host, no DAW has it yet. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
+  no log or History (in memory only). A DAW's own agents can use an instance's tools (`IAgentTools.h`, step 5a): tried in a test host, no DAW has it yet. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
 Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3), step 5: agents through Protyv, the user's own DAW (its code: only with the user's yes). Its design, `docs/plans/2026-12-29-agents-through-protyv.md`, is approved and 5a built. Next 5b, in Protyv: ask the user's yes first, and check that the fixes of faults 1 to 3 (`fix/plugin-state`) are on its `main`: not on 2026-12-29. 5c is small, SYNOMBIE only. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
@@ -27,12 +27,11 @@ Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/20
 ## Decisions
 - Codes Mbds and Synb change only before the first build a tester gets (hosts save them).
 - Installers and a test release (R1) come after M3, before M4: the user asked for them, 2026-12-27; the order is a proposal.
-- Through Protyv, both sides stay in sync (user, 2026-12-29); its other three decisions are in that design.
-- Agents: Claude Code, Antigravity; chat: Claude, Gemini (user). A Reese is clean, no resonance or drive; experimental is not a wah (user, by ear).
+- Through Protyv, both sides stay in sync, and three more in that design (user). Agents: Claude Code, Antigravity; chat: Claude, Gemini (user). A Reese is clean, no resonance or drive; experimental is not a wah (user, by ear).
 
 ## Known issues
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
-- CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first.
+- CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first: `verify.sh` and `format.sh` skip untracked ones.
 - JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up; they play with the mod wheel at rest.
 - Apple's Clang accepts `==` on floats (tests: `Catch::Approx`) and missing standard includes; GCC and MSVC do not.
