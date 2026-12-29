@@ -94,9 +94,8 @@ Read in Protyv's documents and code on that day:
 | It can save and load a plugin's whole state as one undo step | Fits, as a SYNOMBIE state is the whole patch, once faults 2 and 3 below are fixed |
 
 **Agents go through Protyv** (decision 5): set up once, with Protyv, which passes calls about a sound on to the right
-SYNOMBIE. The direct connection stays, for every other DAW. How the two find each other, and how a call is undone
-or proposed, is a design of its own for both projects, written before any code. For it, the hub lets a host say which
-instance it means, not only an agent.
+SYNOMBIE. The direct connection stays, for every other DAW. How the two find each other, and how a call is undone,
+is in [a design of its own](2026-12-29-agents-through-protyv.md) for both projects.
 
 Changes in Protyv's code need the user's yes, piece by piece.
 
@@ -117,7 +116,8 @@ of a 32-bit export.
 | Two instances | One port; a call with no name is refused with the list; each keeps its own patch after reopening |
 | A track renamed | SYNOMBIE is not told: "SYNOMBIE" and "SYNOMBIE 2" |
 
-Faults, all in Protyv, none changed yet:
+Faults, all in Protyv but the last. Fixes for 1 to 3 (its `fix/plugin-state`) and 4 (`feat/track-names`) were tried with SYNOMBIE
+in the real app on the same day and work; they count from the moment they are on Protyv's `main`:
 
 1. **A change made in SYNOMBIE does not mark the song as changed**, not even a knob's value. Opening another song with
    "refuse if unsaved" went ahead and lost the edits. `audioProcessorChanged` (`EngineExternalDevice.cpp`) ignores
@@ -129,10 +129,11 @@ Faults, all in Protyv, none changed yet:
 3. **The same load is skipped as "unchanged" if only the plugin changed since**: `commitPresetState`
    (`device_api_live.cpp`) compares with a copy of the state from before those edits. Follows from fault 1.
 4. **A track's name is not passed on** (`updateTrackProperties`), as read before.
-5. Seen on the way: with an audio interface that also has inputs as the default output, a fresh Protyv does not finish
-   starting until macOS's microphone question is answered.
+5. Seen on the way: Protyv started from VS Code hangs when it plays through an interface that also has inputs. Not
+   Protyv's own fault, as first thought: VS Code is refused the microphone on that Mac, and macOS then blocks any
+   program started from it, even one that only opens the interface.
 
-Step 5's design relies on "save and load a plugin's whole state as one undo step": faults 2 and 3 come first.
+Step 5 has [a design of its own](2026-12-29-agents-through-protyv.md). It relies on the fixes of faults 1 to 3.
 Left for the user: the window in Protyv, turning knobs by hand, and listening.
 
 ## The Connect panel (MCP-05)
