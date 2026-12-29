@@ -84,14 +84,14 @@ one line would reach only some of the instances. So:
 ## In Protyv, the user's own DAW
 
 SYNOMBIE is to be its native synth, a VST3 (its requirement F22), and must work there seamlessly (user, 2026-12-28).
-Read in Protyv's documents and code on that day, nothing tried yet:
+Read in Protyv's documents and code on that day:
 
 | Fact | What it means here |
 |---|---|
 | It runs plugins in its own process | One hub covers every SYNOMBIE of a song |
 | It does not pass a track's name to plugins | Names come from the user or the patch until it does; a change in Protyv |
 | It has its own MCP server, with rights per agent and a Stop; proposals to hear and keep in part are planned | An agent working straight on SYNOMBIE would go round all of them |
-| It can save and load a plugin's whole state as one undo step | Fits: a SYNOMBIE state is the whole patch |
+| It can save and load a plugin's whole state as one undo step | Fits, as a SYNOMBIE state is the whole patch, once faults 2 and 3 below are fixed |
 
 **Agents go through Protyv** (decision 5): set up once, with Protyv, which passes calls about a sound on to the right
 SYNOMBIE. The direct connection stays, for every other DAW. How the two find each other, and how a call is undone
@@ -99,6 +99,41 @@ or proposed, is a design of its own for both projects, written before any code. 
 instance it means, not only an agent.
 
 Changes in Protyv's code need the user's yes, piece by piece.
+
+### Tried in Protyv (step 4, 2026-12-29)
+
+Protyv `276032a3` (0.1.0-20) on the M1 Mac, a second copy in a home folder of its own, driven through its MCP server;
+SYNOMBIE's edits came through its own. No person, ear, editor window or AI model took part. "Same" means every sample
+of a 32-bit export.
+
+| Tried | Result |
+|---|---|
+| Save, quit, start, open: the starting patch | Same |
+| Save, open again: a route, a drawn LFO and two knobs changed by an agent | Patch and export same |
+| Export twice | Same |
+| 206 agent edits in 12 s on two instances while the song loops | No dropout; the slowest answered in 14 ms |
+| Protyv's Undo and Redo of a knob it set itself | Work, and leave an agent's route alone |
+| SYNOMBIE deleted, then Undo | The same patch is back, edits not saved to the song included |
+| Two instances | One port; a call with no name is refused with the list; each keeps its own patch after reopening |
+| A track renamed | SYNOMBIE is not told: "SYNOMBIE" and "SYNOMBIE 2" |
+
+Faults, all in Protyv, none changed yet:
+
+1. **A change made in SYNOMBIE does not mark the song as changed**, not even a knob's value. Opening another song with
+   "refuse if unsaved" went ahead and lost the edits. `audioProcessorChanged` (`EngineExternalDevice.cpp`) ignores
+   `nonParameterStateChanged`, which step 2 sends, and a value the plugin reports marks nothing. Whether its window
+   asks before closing was not tried; it reads the same flag.
+2. **Loading a state file or preset into a VST3 does nothing once Protyv has read that plugin's state**, and nor does
+   undoing such a load. `prepareDevicePresetState` (`TrackManagerDevices.cpp`) takes the file's `pluginState` but keeps
+   the old `vst3Preset`, which `applySavedPluginState` applies first. By the code, any VST3; tried with SYNOMBIE only.
+3. **The same load is skipped as "unchanged" if only the plugin changed since**: `commitPresetState`
+   (`device_api_live.cpp`) compares with a copy of the state from before those edits. Follows from fault 1.
+4. **A track's name is not passed on** (`updateTrackProperties`), as read before.
+5. Seen on the way: with an audio interface that also has inputs as the default output, a fresh Protyv does not finish
+   starting until macOS's microphone question is answered.
+
+Step 5's design relies on "save and load a plugin's whole state as one undo step": faults 2 and 3 come first.
+Left for the user: the window in Protyv, turning knobs by hand, and listening.
 
 ## The Connect panel (MCP-05)
 
@@ -128,7 +163,7 @@ Each is its own PR with its tests.
 | 1 | The token kept, New token, the switch remembered (built) | A line copied before a restart works after it; the file is this user's only; two starts at once give one token; the old token is refused after New token; a fresh install opens no port; projects, presets and logs are searched for the token |
 | 2 | The DAW is told when a route, a drawn LFO or a preset changes the patch, not only a knob (built) | Each such edit, by hand, by the chat or by an agent, marks the project as changed; loading a project does not |
 | 3 | The hub, names, `list_instances`, `instance` (built) | Two instances are edited separately by name through one port; no name with two open is refused with the list; a typed name comes back with the project and survives a preset; closing one during a call harms nothing, under `tsan` too; four instances on four threads each match their solo render (R98) |
-| 4 | SYNOMBIE tried in Protyv | A song reopens with the same sound; Protyv's undo, export and AI edits while playing are tried, and each fault is written down |
+| 4 | SYNOMBIE tried in Protyv (done, by machine) | A song reopens with the same sound; Protyv's undo, export and AI edits while playing are tried, and each fault is written down |
 | 5 | Agents through Protyv: the design, then its parts in both projects | The user has approved the design; one agent, set up with Protyv only, changes the right SYNOMBIE, and Protyv's Undo takes it back |
 | 6 | One address for every DAW | Two hubs as two real processes: both show in one list and are edited through 47800; closing the first leaves the second reachable there; a stranger on the port harms nothing |
 | 7 | The Connect panel: Codex, Copy, Test, hidden token | Test passes through the real socket, and says what is wrong for a stopped server and a wrong token; it fits at 60 to 150% |
