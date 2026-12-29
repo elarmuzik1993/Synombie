@@ -47,8 +47,7 @@ code_in() {
     local files
     files=$(sources "$1" | grep -vE '(CMakeLists\.txt|\.cmake)$')
     [ -n "$files" ] || return 0
-    printf '%s\n' "$files" | while IFS= read -r f; do
-        awk -v f="$f" '
+    printf '%s\n' "$files" | xargs awk '
             FNR == 1 { inComment = 0 }
             {
                 line = $0; out = ""
@@ -68,9 +67,8 @@ code_in() {
                     if (i == 0) { line = ""; break }
                     out = out tok tok; line = substr(line, i + 1)
                 }
-                print f ":" FNR ":" out
-            }' "$f"
-    done | grep -E -e "$2"
+                print FILENAME ":" FNR ":" out
+            }' | grep -E -e "$2"
 }
 
 # Every module folder has a row; a row's kind is pure or juce.
@@ -84,28 +82,26 @@ for dir in src/*/; do
     esac
 done
 
-# allowed <module> <used>: is <used> the module itself or in its May use list?
-allowed() {
-    [ "$1" = "$2" ] && return 0
-    case " $(uses_of "$1") " in *" $2 "*) return 0 ;; esac
-    return 1
-}
-
 # check_uses <module> <dir>: every synombie/<x>/ include, synombie::<x> link and synombie_<x>
-# target named in <dir> is allowed. Names that are not modules (synombie::test,
+# target named in <dir> is the module itself or in its May use list. Names that are not modules (synombie::test,
 # synombie_set_warnings, synombie_unit_tests) are skipped.
 check_uses() {
-    local m=$1 dir=$2 hits bad="" line used
-    hits=$(grep_in "$dir" '(include *[<"]synombie/[a-z0-9_]+/|synombie(::|_)[a-z0-9]+)')
-    while IFS= read -r line; do
-        [ -n "$line" ] || continue
-        for used in $(printf '%s\n' "$line" | grep -oE '(synombie/[a-z0-9_]+/|synombie(::|_)[a-z0-9]+)' |
-                      sed -E 's#synombie(/|::|_)##; s#/$##' | sort -u); do
-            [ -n "$(row "$used")" ] || continue    # a namespace, not a module (synombie::test)
-            allowed "$m" "$used" || bad="$bad$line   [$m may not use $used]"$'\n'
-        done
-    done <<<"$hits"
-    [ -z "$bad" ] || fail "$dir: uses a module outside its May use list ($doc)" "${bad%$'\n'}"
+    local m=$1 dir=$2 bad
+    bad=$(grep_in "$dir" '(include *[<"]synombie/[a-z0-9_]+/|synombie(::|_)[a-z0-9]+)' |
+        awk -v m="$m" -v uses="$m $(uses_of "$m")" -v names="$(printf '%s\n' "$table" | cut -d' ' -f1 | tr '\n' ' ')" '
+            BEGIN {
+                n = split(uses, u, " "); for (i = 1; i <= n; i++) may[u[i]] = 1
+                n = split(names, u, " "); for (i = 1; i <= n; i++) known[u[i]] = 1
+            }
+            {
+                rest = $0
+                while (match(rest, /synombie\/[a-z0-9_]+\/|synombie(::|_)[a-z0-9]+/)) {
+                    used = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
+                    sub(/^synombie(\/|::|_)/, "", used); sub(/\/$/, "", used)
+                    if ((used in known) && !(used in may)) print $0 "   [" m " may not use " used "]"
+                }
+            }')
+    [ -z "$bad" ] || fail "$dir: uses a module outside its May use list ($doc)" "$bad"
 }
 
 # Includes name a module's public header, never a path: no ../, no src/ (ARCHITECTURE.md, Names).
@@ -196,7 +192,7 @@ while IFS= read -r -d '' file; do
     never=$(printf '%s\n' "$out" | sed -n 's/^NEVER //p')
     [ -z "$long" ] || fail "processBlock: keep it a thin orchestrator (AUDIO-THREAD.md R39)" "$long"
     [ -z "$never" ] || fail "processBlock: nothing from the never list (AUDIO-THREAD.md R01 to R06, R10)" "$never"
-done < <(find src \( -name '*.cpp' -o -name '*.h' \) -print0)
+done < <(find src \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 grep -l processBlock --null)
 
 # Test tools stay in tests/.
 hits=$(grep_in src '(Catch2|include *[<"]catch2/|include *[<"](support|fakes)/|synombie_[a-z0-9_]*tests)')
