@@ -48,7 +48,7 @@ Pull requests #86 and #87 merge after the `v0.2.0` tag, so that no tester's buil
   (`settings.json`, `mcp-token`).
 - Every download the workflow makes is pinned; Actions by commit SHA, the same ones as `ci.yml`.
 - Code taken from Distortion (GPLv3) is listed in `NOTICE` in the same commit.
-- Each task is one branch and one PR. Tasks 2 to 6 change the build or scripts, so CI runs by hand before each merges.
+- Each task is one branch and one PR. CI runs on each by itself and must be green before the merge.
 
 ## What could bite a tester
 

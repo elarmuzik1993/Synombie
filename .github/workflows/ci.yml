@@ -5,7 +5,8 @@
 # that changes the build or a pin, and later branches start warm.
 name: CI
 
-# Every job runs on every pull request, and by hand on any branch (Actions -> CI -> Run workflow).
+# Runs on every pull request, and by hand on any branch (Actions -> CI -> Run workflow). A pull
+# request that changes only documents skips the builds and tests; a run by hand never does.
 # AGENTS.md says when a run by hand is needed. Before a push, `bash scripts/verify.sh` is the check.
 on:
   pull_request:
@@ -27,7 +28,33 @@ env:
   CMAKE_CXX_COMPILER_LAUNCHER: sccache
 
 jobs:
+  # Are there changes that a build or a test can notice? scripts/docs-only.sh decides.
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      # A pull request is checked out as its merge into the base branch: the first parent is the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Changed files
+        id: files
+        shell: bash
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            printf '%s\n' "$files"
+            if printf '%s\n' "$files" | bash scripts/docs-only.sh; then code=false; fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   build-test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -205,6 +232,8 @@ jobs:
 
   # The Python reference prototype (reference/): the behaviour the C++ ports must match.
   reference:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Reference prototype (Python)
     runs-on: ubuntu-24.04
     steps:
@@ -218,6 +247,8 @@ jobs:
           .venv/bin/python -m pytest -q
 
   sanitizers:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Ubuntu (Clang, ${{ matrix.name }}${{ matrix.part && format(' {0}/3', matrix.part) }})
     runs-on: ubuntu-24.04
     strategy:
@@ -271,3 +302,22 @@ jobs:
       - name: Tests
         run: ctest --preset ${{ matrix.preset }} ${{ matrix.part && format('-I {0},,3', matrix.part) }}
 
+  # The one check a merge into main needs: green when every job passed, or was skipped because
+  # only documents changed. A new job goes into `needs` here.
+  passed:
+    name: CI passed
+    needs: [changes, build-test, format, reference, sanitizers]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Results of the other jobs
+        shell: bash
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          ALWAYS: ${{ needs.changes.result }} ${{ needs.format.result }}
+          CODE_ONLY: ${{ needs.build-test.result }} ${{ needs.reference.result }} ${{ needs.sanitizers.result }}
+        run: |
+          echo "code changed: $CODE; changes, format: $ALWAYS; builds and tests: $CODE_ONLY"
+          expected="success success success"
+          if [ "$CODE" = false ]; then expected="skipped skipped skipped"; fi
+          [ "$ALWAYS" = "success success" ] && [ "$CODE_ONLY" = "$expected" ]

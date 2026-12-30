@@ -75,8 +75,9 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   only in `patch`, the patch-to-sound mapping only in `render`. Test tools stay in `tests/`.
 - **Target-based CMake**: no directory-wide flags, includes or links; every `target_*` call has
   `PUBLIC`, `PRIVATE` or `INTERFACE` (`scripts/check-cmake.sh`; `cmake/Sanitizers.cmake` exempt).
-- **CI runs on every pull request**, all jobs, and again on each push to it; a newer push cancels
-  the older run. Merge only when it is green. `bash scripts/verify.sh` stays the check before a push:
+- **CI runs on every pull request**, and again on each push to it; a newer push cancels the older
+  run. One that changes only documents (`scripts/docs-only.sh`) skips the builds and tests. Merge
+  only when the job `CI passed` is green: it stands for all the others. `bash scripts/verify.sh` stays the check before a push:
   CI adds the other platforms and the sanitizers, since MSVC and Apple Clang warn where GCC and
   Clang on Linux do not (warnings are errors; the `getenv` fix in PR 6 was found that way).
   Run CI by hand (Actions → CI → Run workflow, or ask) only: on a Pins PR, because GitHub starts
