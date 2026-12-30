@@ -262,7 +262,7 @@ Six decisions are open and four are decided (PO-01, PO-02, PO-03, PO-06); none b
 | PO-07 | Business model: own backend with credits, or bring-your-own key only | Own backend with credits | Go/no-go |
 | PO-08 | Reuse Sledge Distortion clip types in the drive module | Yes, in P2 | Before P2 |
 | PO-09 | Product name: SYNOMBIE | Keep as working name; check trademark before beta | Before P3 |
-| PO-10 | Signing: whose Apple Developer account, and which Windows certificate | Monolit Beatz's Apple account for R1; Windows unsigned for testers, signed for the public release | macOS: before R1. Windows: before P3 |
+| PO-10 | Signing: whose Apple Developer account, and which Windows certificate | No Apple account yet: the first test release is unsigned on both (user, 2026-12-30). Monolit Beatz's account later; both signed for the public release | macOS: before R1 closes. Windows: before P3 |
 
 ## Document set
 

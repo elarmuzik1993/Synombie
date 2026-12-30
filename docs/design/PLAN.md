@@ -92,7 +92,7 @@ Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instance
 
 ### R1 · Installers and test release
 
-Added on 2026-12-27 (user); not in the estimates above. After M3, so that testers' builds hold their keys and their MCP port safely, and before M4. Its gate and tasks are in the [roadmap](../ROADMAP.md) (REL-04 to REL-06).
+Added on 2026-12-27 (user); not in the estimates above. Ahead of the rest of M3 since 2026-12-30 (user): testers' builds already hold their keys and their MCP token safely. Its gate and tasks are in the [roadmap](../ROADMAP.md) (REL-04 to REL-06).
 
 ### M4 · Wavetables and evaluation (1 to 2 weeks)
 
