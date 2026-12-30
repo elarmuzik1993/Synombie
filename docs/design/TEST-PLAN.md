@@ -6,7 +6,7 @@ _Design document, last exported 2026-12-15. Requirement IDs are defined in [RDD.
 
 Engineering correctness is checked automatically on every commit; sound quality is checked by ear, blind, at the end of M4. Requirement IDs refer to the RDD.
 
-"Every commit" means `bash scripts/verify.sh` on the machine that made the commit: it runs the C++ suites, the Python reference tests, the real-time stress test and pluginval on Linux, macOS or Windows. CI starts by hand (AGENTS.md) and runs the same checks on all three platforms plus the sanitizer builds; run it at each phase gate and before merging anything that changes the build, a pin or platform code.
+"Every commit" means `bash scripts/verify.sh` on the machine that made the commit: it runs the C++ suites, the Python reference tests, the real-time stress test and pluginval on Linux, macOS or Windows. CI runs the same checks on all three platforms, plus the sanitizer builds, on every pull request that changes more than documents (AGENTS.md); run it by hand at each phase gate.
 
 | Level | What it checks | Where it runs | When |
 | --- | --- | --- | --- |

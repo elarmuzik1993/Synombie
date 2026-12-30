@@ -75,17 +75,16 @@ builds are clean. Current milestone progress is in `docs/ROADMAP.md`.
   only in `patch`, the patch-to-sound mapping only in `render`. Test tools stay in `tests/`.
 - **Target-based CMake**: no directory-wide flags, includes or links; every `target_*` call has
   `PUBLIC`, `PRIVATE` or `INTERFACE` (`scripts/check-cmake.sh`; `cmake/Sanitizers.cmake` exempt).
-- **CI is manual, for rare important occasions**: it costs minutes, so it never runs on push or
-  PR. `bash scripts/verify.sh` is the everyday check. Run CI by hand (Actions → CI → Run
-  workflow, or ask) only: before sharing or releasing a binary; after a dependency or pin bump
-  (JUCE always); after changes to the build, CMake, CI, scripts or anything platform-specific;
-  on a new plugin's first commit; and before merging a PR that changes any of those.
-  Doc-only and DSP-only changes merge on a passing `verify.sh`; on a day DSP changes were
-  merged, CI runs once on `main` afterwards, since MSVC and Apple Clang warn where GCC and Clang
-  on Linux do not (warnings are errors; the `getenv` fix in PR 6 was found that way). Only two automations run on
-  their own, and neither builds: Dependabot (Actions pins) and the weekly Pins workflow, each
-  opening a PR that needs a CI run by hand before merging. Run CI on `main` after merging a
-  build or pin change: its compiler cache is what every branch starts from.
+- **CI runs on every pull request**, and again on each push to it; a newer push cancels the older
+  run. One that changes only documents (`scripts/docs-only.sh`) skips the builds and tests. Merge
+  only when the job `CI passed` is green: it stands for all the others. `bash scripts/verify.sh` stays the check before a push:
+  CI adds the other platforms and the sanitizers, since MSVC and Apple Clang warn where GCC and
+  Clang on Linux do not (warnings are errors; the `getenv` fix in PR 6 was found that way).
+  Run CI by hand (Actions → CI → Run workflow, or ask) only: on a Pins PR, because GitHub starts
+  no CI for a PR that a workflow opened; before sharing or releasing a binary; on a new plugin's
+  first commit; and on `main` after merging a build or pin change, because its compiler cache is
+  what every branch starts from. Two more automations run on their own, and neither builds:
+  Dependabot (Actions pins) and the weekly Pins workflow, each opening a PR.
 - **Always install after a build**: on the user's own machines (never cloud or CI), once a
   `release` build passes `verify.sh`, copy its VST3 over the installed one without asking (Windows:
   `C:\Program Files\Common Files\VST3\`; macOS: `~/Library/Audio/Plug-Ins/VST3/`), check that the

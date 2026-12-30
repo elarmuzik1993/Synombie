@@ -164,6 +164,22 @@ for worker in $(seq "$workers"); do
 done
 [ "$total" = "$cases" ] && [ "$total" -gt 0 ] || { echo "FAIL  ran $total of $cases cases"; failed=1; }
 
+# scripts/docs-only.sh: which changes let CI skip its builds. kind <docs|code> <file>...
+kind() {
+    local want=$1 got=code; shift
+    printf '%s\n' "$@" | bash "$root/scripts/docs-only.sh" && got=docs
+    [ "$got" = "$want" ] || { echo "FAIL  docs-only.sh says $got, not $want: $*"; failed=1; }
+}
+kind docs docs/plans/a.md docs/design/img/a.png .agents/STATE.md README.md reference/README.md
+kind code docs/ROADMAP.md src/dsp/Gain.cpp
+kind code src/dsp/Gain.cpp docs/ROADMAP.md
+kind code .agents/bootstrap.sh
+kind code .github/workflows/ci.yml
+kind code CMakeLists.txt
+kind code src/agent/guide.md
+kind code tests/fixtures/README.md
+kind code ""
+
 if [ "$failed" = 0 ]; then
     echo "checks: ok ($cases planted violations caught)"
 fi
