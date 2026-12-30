@@ -51,7 +51,7 @@ The template's presets are the only build commands: dev, release, asan, tsan and
 | Format | bash scripts/format.sh |
 | Reference prototype | in reference/: pip install numpy scipy pytest mcp, then python -m pytest -q (52 tests) |
 
-**CI is manual** (Actions, CI, Run workflow) to save minutes. It builds and tests on Windows (MSVC), Ubuntu (GCC) and macOS (AppleClang), runs pluginval on VST3 everywhere, AU with auval on macOS, and ASan plus UBSan on Ubuntu, and uploads the built plugins. Run it at every phase gate, before giving a build to anyone, and after any build, pin or platform change. Tester builds come from CI artifacts, so each one matches a commit.
+**CI runs on every pull request**, and by hand (Actions, CI, Run workflow). It builds and tests on Windows (MSVC), Ubuntu (GCC) and macOS (AppleClang), runs pluginval on VST3 everywhere, AU with auval on macOS, and ASan plus UBSan on Ubuntu, and uploads the built plugins. Run it by hand at every phase gate, before giving a build to anyone, and on `main` after a build or pin change. Tester builds come from CI artifacts, so each one matches a commit.
 
 ## Test setups
 

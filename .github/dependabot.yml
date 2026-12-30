@@ -1,5 +1,5 @@
 # Bumps the GitHub Actions in .github/workflows/, which are pinned by commit SHA (the version is
-# the comment after it). One grouped PR a week at most; run CI on it by hand before merging.
+# the comment after it). One grouped PR a week at most; CI runs on it by itself.
 # Every other pin (JUCE, Catch2, CPM, pluginval, sccache) is scripts/update-pins.sh's, through
 # the Pins workflow.
 version: 2
