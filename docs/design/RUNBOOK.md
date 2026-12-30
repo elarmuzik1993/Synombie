@@ -98,9 +98,9 @@ Planned for R1 ([roadmap](../ROADMAP.md)); nothing here is built yet. The comman
 | --- | --- | --- |
 | For | Named testers, sent the files | Everyone, from the release's page |
 | Version | 0.x, tag like `v0.2.0` | 1.0 and on |
-| macOS | Signed and notarised | The same |
+| macOS | Ad hoc signature only until there is an Apple account (PO-10): the tester notes say how to open it | Signed and notarised |
 | Windows | Unsigned: SmartScreen warns, so the tester notes say what to click | Signed (PO-10) |
-| Needs first | M3's gate | Go decision, trademark check (PO-09), REL-02 and REL-03 |
+| Needs first | NFR-06 and NFR-07 (built) | Go decision, trademark check (PO-09), REL-02 and REL-03 |
 
 **What each installer holds**
 
