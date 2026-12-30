@@ -153,7 +153,8 @@ result here as a dated line.
   - [x] The host told of a changed route, drawn LFO or preset, so that it offers to save the project (HST-03)
   - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each in the window's
         header, list_instances, and `instance` on the tools. Not yet tried in a DAW
-- [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases))
+- [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
+  now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
   chat turn, updates to a second version with an old project intact, and uninstalls it.
   - [x] Before anything is packed: M2's keys in the OS keychain (NFR-06), as testers cannot set environment
