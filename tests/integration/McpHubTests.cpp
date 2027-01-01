@@ -324,7 +324,7 @@ TEST_CASE ("the hub knows which AI app reached it, until a new token (MCP-05, NF
         std::make_unique<test::FakeCommandRunner> (std::make_shared<test::FakeCommandRunner::State>()));
     engine::McpHub hub (std::make_shared<storage::UserSettings>(), std::make_shared<storage::McpToken>(), apps);
     CHECK (&hub.getApps() == apps.get());
-    apps->look ({});
+    apps->look ({}, false);
     const auto state = [&] { return apps->status (engine::AgentApp::claudeCode).state; };
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
     while (state() == State::looking && std::chrono::steady_clock::now() < until)

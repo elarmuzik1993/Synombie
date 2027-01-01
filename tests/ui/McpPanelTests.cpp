@@ -82,6 +82,16 @@ struct Panel
 
     bool isOn() const { return hub->getServer().isRunning(); }
 
+    /** The commands that change an app's settings; the others only ask. */
+    std::vector<engine::Command> changes() const
+    {
+        std::vector<engine::Command> found;
+        for (const auto& command : runner->commands())
+            if (command[2] == "add" || command[2] == "remove")
+                found.push_back (command);
+        return found;
+    }
+
     const int port = freePort();
     std::shared_ptr<test::FakeCommandRunner::State> runner = std::make_shared<test::FakeCommandRunner::State>();
     std::shared_ptr<engine::McpHub> hub = std::make_shared<engine::McpHub> (
@@ -120,7 +130,7 @@ TEST_CASE ("opening the Connect panel looks for the apps and changes nothing (MC
     CHECK (p.button ("antigravityConnect").isVisible());
     CHECK_FALSE (p.button ("antigravityTest").isVisible());
     CHECK_FALSE (p.isOn());
-    CHECK (p.runner->commands().empty());
+    CHECK (p.changes().empty());
 
     p.runner->hasAntigravity = false;
     p.open();
@@ -142,7 +152,7 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     connect.onClick();
     p.button ("claudeCodeConnect").onClick(); // one question at a time
     CHECK (connect.getButtonText() == "Connect");
-    CHECK (p.runner->commands().empty());
+    CHECK (p.changes().empty());
 
     connect.onClick();
     connect.onClick();
@@ -150,7 +160,7 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     REQUIRE (p.isOn());
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
-    CHECK (p.runner->commands()
+    CHECK (p.changes()
            == std::vector<engine::Command> { engine::addCommand (AgentApp::antigravity, "/fake/agy",
                                                                  engine::endpointUrl (p.port), p.hub->getToken()) });
     CHECK (p.text ("antigravityState") == "Added. Open a new chat in Antigravity.");

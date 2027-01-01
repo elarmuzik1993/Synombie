@@ -71,8 +71,8 @@ public:
     /** The user's AI apps, and which of them have reached this endpoint (MCP-05). */
     AgentApps& getApps() const noexcept { return *apps; }
 
-    /** Looks for the apps, and asks each whether it has this endpoint when that is on. Message thread, as the next
-        four. */
+    /** Looks for the apps, and asks each whether anyone is signed in and whether it has this endpoint, which may be
+        off. Message thread, as the next four. */
     void lookForApps();
 
     /** Switches the endpoint on and has the app's own command add it. Returns why not, for the user, and then

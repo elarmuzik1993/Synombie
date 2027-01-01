@@ -12,6 +12,7 @@ namespace
 using State = AgentApps::Status::State;
 
 constexpr int timeoutMs = 20000;
+constexpr int signInTimeoutMs = 5 * 60 * 1000; // a person types a password, maybe a second code
 
 std::size_t indexOf (AgentApp app)
 {
@@ -26,7 +27,8 @@ AgentApps::AgentApps (std::unique_ptr<ICommandRunner> commandRunner)
 
 AgentApps::~AgentApps()
 {
-    stop = true; // the worker, destroyed next, skips what is left
+    stop = true; // the workers, destroyed next, skip what is left
+    stopSignIn = true;
 }
 
 AgentApps::Status AgentApps::status (AgentApp app) const
@@ -47,7 +49,13 @@ void AgentApps::change (AgentApp app, const Change& how)
     how (apps[indexOf (app)]);
 }
 
-void AgentApps::look (const std::string& url)
+SignIn AgentApps::askSignIn (AgentApp app, const std::string& program)
+{
+    const auto answer = runner->run (signInCheckCommand (app, program), timeoutMs, stop);
+    return answer.started && ! answer.timedOut ? signInFrom (app, answer.exitCode, answer.output) : SignIn::unknown;
+}
+
+void AgentApps::look (const std::string& url, bool isOn)
 {
     if (runner == nullptr)
         return;
@@ -60,29 +68,37 @@ void AgentApps::look (const std::string& url)
                         a.status.state = State::looking;
                 });
         worker.post (
-            [this, app, url]
+            [this, app, url, isOn]
             {
                 if (stop)
                     return;
                 const auto program = runner->find (programsFor (app, thisPlatform));
+                int signInsBefore = 0;
+                change (app, [&signInsBefore] (App& a) { signInsBefore = a.signIns; });
+                const auto signedIn = program.empty() ? SignIn::unknown : askSignIn (app, program);
                 bool has = false;
                 if (! program.empty() && ! url.empty())
                 {
                     const auto answer = runner->run (lookCommand (app, program), timeoutMs, stop);
                     has =
-                        answer.started && ! answer.timedOut && isSetUp (app, answer.exitCode, answer.output, url, true);
+                        answer.started && ! answer.timedOut && isSetUp (app, answer.exitCode, answer.output, url, isOn);
                 }
                 change (app,
                         [&] (App& a)
                         {
                             a.program = program;
+                            if (a.signIns == signInsBefore)
+                                a.status.signIn = signedIn;
                             auto& state = a.status.state;
                             if (state == State::working || (state == State::connected && ! program.empty()))
                                 return;
                             if (program.empty())
                                 state = State::notFound;
                             else if (has && ! a.outdated) // it may list the address with the old token
-                                a.status = { State::setUp, {} };
+                            {
+                                state = State::setUp;
+                                a.status.problem.clear();
+                            }
                             else if (state != State::setUp || ! url.empty())
                                 state = State::found;
                         });
@@ -132,8 +148,9 @@ void AgentApps::connect (AgentApp app, const std::string& url, const std::string
                 if (a.program.empty() || state == State::working || state == State::looking)
                     return;
                 program = a.program;
-                a.status = { State::working, {} };
-                a.heard = a.outdated = false;
+                a.status.state = State::working;
+                a.status.problem.clear();
+                a.status.expired = a.heard = a.outdated = false;
             });
     if (program.empty() || runner == nullptr)
         return;
@@ -146,13 +163,63 @@ void AgentApps::connect (AgentApp app, const std::string& url, const std::string
             change (app,
                     [&outcome] (App& a)
                     {
-                        a.status = std::move (outcome);
+                        a.status.state = outcome.state;
+                        a.status.problem = std::move (outcome.problem);
                         if (a.status.state == State::setUp && a.outdated)
+                        {
                             a.status.state = State::found;
+                            a.status.expired = true;
+                        }
                         else if (a.status.state == State::setUp && a.heard)
                             a.status.state = State::connected;
                     });
         });
+}
+
+void AgentApps::signIn (AgentApp app)
+{
+    if (runner == nullptr)
+        return;
+    std::string program;
+    {
+        const std::scoped_lock lock (mutex);
+        for (const auto& one : apps)
+            if (one.status.signingIn)
+                return;
+        auto& a = apps[indexOf (app)];
+        if (a.program.empty() || a.status.state == State::working)
+            return;
+        program = a.program;
+        a.status.signingIn = true;
+        a.status.problem.clear();
+        ++a.signIns;
+        stopSignIn = false; // no other sign-in is there to miss it
+    }
+    signInWorker.post (
+        [this, app, program]
+        {
+            if (stop)
+                return;
+            runner->run (signInCommand (app, program), signInTimeoutMs, stopSignIn);
+            if (stop)
+                return;
+            const bool isIn = askSignIn (app, program) == SignIn::yes; // however it ended: the app knows
+            change (app,
+                    [&] (App& a)
+                    {
+                        a.status.signingIn = false;
+                        a.status.signIn = isIn ? SignIn::yes : SignIn::no;
+                        ++a.signIns;
+                        if (! isIn && ! stopSignIn && a.status.state != State::connected)
+                            a.status.problem = "Sign-in did not finish. Try again, or sign in inside "
+                                + std::string (nameOf (app)) + ".";
+                    });
+        });
+}
+
+void AgentApps::cancelSignIn()
+{
+    stopSignIn = true;
 }
 
 void AgentApps::heardFrom (std::string_view clientName)
@@ -163,8 +230,11 @@ void AgentApps::heardFrom (std::string_view clientName)
                 {
                     a.heard = true;
                     a.outdated = false;
-                    if (a.status.state != State::working)
-                        a.status = { State::connected, {} };
+                    a.status.expired = false;
+                    if (a.status.state == State::working)
+                        return;
+                    a.status.state = State::connected;
+                    a.status.problem.clear();
                 });
 }
 
@@ -199,7 +269,10 @@ void AgentApps::forget()
                 {
                     a.outdated = true;
                     if (a.status.state == State::setUp || a.status.state == State::connected)
+                    {
                         a.status.state = a.program.empty() ? State::notFound : State::found;
+                        a.status.expired = true;
+                    }
                 });
 }
 
