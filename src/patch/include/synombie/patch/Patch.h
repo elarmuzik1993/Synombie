@@ -99,6 +99,9 @@ public:
         undo step like any other edit (LIB-08). */
     void replace (PatchState state) { current = std::move (state); }
 
+    /** Names the sound (SND-06). No undo step; inside a transaction reject() takes it back. */
+    void setName (std::string name);
+
     /** Takes a value that moved outside the patch model (a knob, host automation), in
         ParamSpec's representation, snapped to the parameter. It records no undo step. It stands
         whatever happens to the turns around it: an open transaction keeps it on reject and leaves

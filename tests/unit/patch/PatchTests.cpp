@@ -301,3 +301,56 @@ TEST_CASE ("undo steps are numbered, and the oldest go after a hundred", "[patch
         ++steps;
     CHECK (steps == Patch::maxUndoSteps);
 }
+
+TEST_CASE ("a sound is named without an undo step, and remembers what it grew from (SND-06)", "[patch][name]")
+{
+    Patch p;
+    CHECK (nameOf (p.state()).empty());
+    CHECK (originOf (p.state()).empty());
+
+    SECTION ("a new sound")
+    {
+        p.setName ("Midnight Reese");
+        CHECK (nameOf (p.state()) == "Midnight Reese");
+        CHECK (originOf (p.state()).empty());
+        CHECK_FALSE (p.newestStep().has_value());
+    }
+    SECTION ("a loaded preset, named twice")
+    {
+        auto preset = PatchState();
+        preset.meta = { { "name", "Warm Pad" }, { "tags", Json::array() } };
+        p.replace (preset);
+        CHECK (originOf (p.state()) == "Warm Pad");
+        p.setName ("Glass Pad");
+        p.setName ("Ice Pad");
+        CHECK (nameOf (p.state()) == "Ice Pad");
+        CHECK (originOf (p.state()) == "Warm Pad");
+    }
+    SECTION ("reject and undo bring the earlier name back")
+    {
+        p.begin ("one");
+        p.setName ("Rejected");
+        p.reject();
+        CHECK (nameOf (p.state()).empty());
+
+        p.begin ("two");
+        const std::vector<ParamEdit> edits { { "fx.drive", 0.3 } };
+        REQUIRE (p.setParams (edits).ok());
+        p.setName ("Kept");
+        p.commit();
+        CHECK (nameOf (p.state()) == "Kept");
+        p.undo();
+        CHECK (nameOf (p.state()).empty());
+    }
+    SECTION ("a meta that is no object, or a name that is no string, is no name")
+    {
+        auto odd = PatchState();
+        odd.meta = Json::array();
+        CHECK (nameOf (odd).empty());
+        odd.meta = { { "name", 7 } };
+        CHECK (nameOf (odd).empty());
+        p.replace (odd);
+        p.setName ("Fine");
+        CHECK (nameOf (p.state()) == "Fine");
+    }
+}

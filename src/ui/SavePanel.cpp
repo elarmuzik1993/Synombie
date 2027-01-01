@@ -68,13 +68,12 @@ void SavePanel::open()
         setStage (Stage::typing);
         say ({});
     }
-    // A loaded preset's name stays with the patch through later edits.
-    const auto grewFrom = binding.patch().state().meta.value ("name", std::string());
-    const auto isStale = name.getText() == filledIn && grewFrom != filledFor;
+    // The AI's name for the sound, or a loaded preset's, which stays with the patch through later edits.
+    const auto soundName = patch::nameOf (binding.patch().state());
+    const auto isStale = name.getText() == filledIn && soundName != filledFor;
     if (stage == Stage::typing && (name.isEmpty() || isStale))
     {
-        fillIn (grewFrom == patch::PatchState().meta.value ("name", std::string()) ? juce::String()
-                                                                                   : readable (grewFrom));
+        fillIn (readable (soundName));
         if (isStale)
             say ({});
     }
@@ -84,7 +83,7 @@ void SavePanel::open()
 void SavePanel::fillIn (const juce::String& suggestion)
 {
     filledIn = suggestion;
-    filledFor = binding.patch().state().meta.value ("name", std::string());
+    filledFor = patch::nameOf (binding.patch().state());
     name.setText (suggestion, false);
 }
 

@@ -8,9 +8,22 @@
 
 namespace synombie::patch
 {
+namespace
+{
+constexpr const char* unnamed = "Init"; // what every new patch is called
+
+/** The text under this key of a patch's meta, nothing when there is none. */
+std::optional<std::string> textIn (const nlohmann::json& meta, const char* key)
+{
+    if (meta.is_object())
+        if (const auto it = meta.find (key); it != meta.end() && it->is_string())
+            return it->get<std::string>();
+    return std::nullopt;
+}
+} // namespace
 
 PatchState::PatchState()
-    : meta ({ { "name", "Init" }, { "tags", nlohmann::json::array() } })
+    : meta ({ { "name", unnamed }, { "tags", nlohmann::json::array() } })
 {
     for (const auto& spec : schema::parameters())
         values.push_back (spec.defaultValue);
@@ -21,6 +34,18 @@ double PatchState::value (std::string_view id) const noexcept
     if (const auto index = indexOf (id))
         return values[*index];
     return std::numeric_limits<double>::quiet_NaN();
+}
+
+std::string nameOf (const PatchState& state)
+{
+    auto name = textIn (state.meta, "name").value_or (std::string());
+    return name == unnamed ? std::string() : name;
+}
+
+std::string originOf (const PatchState& state)
+{
+    const auto origin = textIn (state.meta, originKey);
+    return origin ? *origin : nameOf (state);
 }
 
 std::optional<std::size_t> indexOf (std::string_view id) noexcept

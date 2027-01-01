@@ -221,6 +221,15 @@ EditResult Patch::removeModulation (std::string_view source, std::string_view ta
     return result;
 }
 
+void Patch::setName (std::string name)
+{
+    auto origin = originOf (current);
+    if (! current.meta.is_object())
+        current.meta = nlohmann::json::object();
+    current.meta[originKey] = std::move (origin);
+    current.meta["name"] = std::move (name);
+}
+
 bool Patch::follow (std::size_t index, double value)
 {
     const auto specs = schema::parameters();
