@@ -84,3 +84,12 @@ what `Connect anyway` is for.
 - Each row is two lines high, so that the long sentence fits; the panel grows by 32 pixels.
 - After a new token and a restart of the DAW, Antigravity can show `Almost done` instead of `Connection expired`: it lists
   the address but not whether the token is still good. `Connect again` is beside it.
+
+## Known faults, all small
+
+- Windows: a setup command that prints more than the pipe holds runs into the 20 s limit. Where `agy` lives is a guess.
+- Linux: a helper that the app leaves running can keep the MCP port. Cancel, or closing the plugin, during a sign-in may
+  close a browser that the app itself started, and that browser may keep the port too.
+- A copied line breaks when the home folder's name has a `'` or `&`.
+- `Connected` stays after SYNOMBIE is removed in the other app.
+- Opening the panel many times quickly delays Connect and Test.
