@@ -1,6 +1,7 @@
 // Saving the sound that is heard now, whoever made it (RDD LIB-09): by hand, by an agent or by the chat.
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/engine/ResultSaver.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -10,7 +11,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <array>
 #include <chrono>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -48,6 +51,10 @@ struct Synth
         std::optional<engine::SavedResult> saved;
         chat->saveSound ({ name, tags }, [&saved] (const engine::SavedResult& s) { saved = s; });
         waitFor ([&saved] { return saved.has_value(); });
+        // What the chat knows of the user's taste is written after that, over the same info.json.
+        std::promise<void> written;
+        disk->post ([&written] { written.set_value(); });
+        written.get_future().wait();
         return *saved;
     }
 
@@ -93,6 +100,8 @@ TEST_CASE ("a sound made by hand is saved as it is heard (LIB-09)", "[save][engi
     Synth s;
     REQUIRE (s.chat->setOn (GENERATE (true, false)));
     REQUIRE (s.binding.addModulation ("lfo1", "filter.cutoff_hz", 0.3).ok());
+    REQUIRE (
+        s.binding.setLfoPoints ("lfo1", std::array<patch::LfoPoint, 3> { { { 0, 0 }, { 0.3, 1 }, { 1, 0 } } }).ok());
     s.turnCutoff (620.0f);
     const auto step = s.binding.patch().newestStep();
 
@@ -107,6 +116,7 @@ TEST_CASE ("a sound made by hand is saved as it is heard (LIB-09)", "[save][engi
     CHECK (loaded.state.values == s.binding.patch().state().values);
     CHECK (loaded.state.mods == s.binding.patch().state().mods);
     CHECK (loaded.state.mods.size() == 1);
+    CHECK (loaded.state.lfoPoints == s.binding.patch().state().lfoPoints);
     CHECK (s.library.list().at (0).tags == std::vector<std::string> { "bass", "dark" });
 
     const auto info = Synth::infoOf (saved.folder);
@@ -190,4 +200,61 @@ TEST_CASE ("closing the synth during a save finishes it (LIB-09)", "[save][engin
     juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
     CHECK_FALSE (told);
     CHECK (s.library.load ("Last one").ok());
+}
+
+TEST_CASE ("a sound an agent made is saved as it is heard, without the chat's prompt (LIB-09)", "[save][engine][mcp]")
+{
+    Synth s;
+    s.turn ("dark bass"); // the chat's sound was there before it
+    s.chat->accept();
+    engine::McpTools agent (s.binding);
+    REQUIRE_FALSE (agent.call ("set_params", R"({"changes":[{"id":"osc2.enabled","value":true}]})").isError);
+
+    const auto saved = s.save ("Agent's");
+    REQUIRE (saved.error.empty());
+    CHECK (s.library.load ("Agent's").state.values == s.binding.patch().state().values);
+    const auto info = Synth::infoOf (saved.folder);
+    CHECK_FALSE (info.contains ("prompt"));
+    CHECK_FALSE (info.contains ("taste"));
+    CHECK (s.chat->getHistory().entries().at (0).savedAs.isEmpty());
+}
+
+TEST_CASE ("while the chat works, the sound at the press is saved (LIB-09)", "[save][engine]")
+{
+    Synth s;
+    s.turnCutoff (5000.0f);
+    s.binding.pullFromHost();
+    const auto heard = s.binding.patch().state().values;
+    REQUIRE (s.chat->send ("ollama", "http://localhost:11434/v1", "test-model", "dark bass", {}));
+    REQUIRE (s.save ("Before").error.empty());
+    Synth::waitFor ([&s] { return ! s.chat->isBusy(); });
+    CHECK (s.library.load ("Before").state.values == heard);
+    CHECK (s.binding.patch().state().values != heard);
+}
+
+TEST_CASE ("a change the user took back is not saved as their taste (LIB-09, SND-04)", "[save][engine]")
+{
+    Synth s;
+    s.turn ("dark bass");
+    auto& drive = *s.processor.getState().getParameter (engine::params::idFor ("fx.drive").getParamID());
+    const auto models = drive.getValue();
+    drive.setValueNotifyingHost (0.5f);
+    s.binding.pullFromHost();
+    s.chat->accept();
+    REQUIRE_FALSE (s.chat->getHistory().entries().at (0).tweaks.empty());
+    drive.setValueNotifyingHost (models);
+
+    const auto saved = s.save ("Mine");
+    REQUIRE (saved.error.empty());
+    CHECK (s.chat->getHistory().entries().at (0).tweaks.empty());
+    CHECK (Synth::infoOf (saved.folder)["taste"]["tweaks"] == patch::describeDiff ({}));
+}
+
+TEST_CASE ("the free name for a numbered one counts on (LIB-09)", "[save][engine]")
+{
+    Synth s;
+    for (const auto* name : { "Reese", "Reese 2", "Bass 808" })
+        REQUIRE (s.save (name).error.empty());
+    CHECK (s.save ("Reese 2").freeName == "Reese 3");
+    CHECK (s.save ("Bass 808").freeName == "Bass 808 2"); // a number of its own: there is no "Bass"
 }

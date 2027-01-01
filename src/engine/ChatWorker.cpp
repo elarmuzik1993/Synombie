@@ -378,9 +378,7 @@ bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedRe
     if (currentResult() == id) // as it is heard now
     {
         binding.pullFromHost();
-        entry->tweaked.reset();
-        entry->tweaks.clear();
-        noteTweaks();
+        noteTweaksAfresh (*entry);
     }
 
     writeToLibrary (id, *entry, {}, std::move (done));
@@ -393,7 +391,7 @@ void ChatWorker::saveSound (PresetLabel label, std::function<void (const SavedRe
     binding.pullFromHost();
     const auto& now = binding.patch().state();
     const auto id = currentResult();
-    const auto* entry = id ? history.find (*id) : nullptr;
+    auto* entry = id ? history.find (*id) : nullptr;
     if (entry == nullptr)
     {
         History::Entry byHand;
@@ -403,11 +401,12 @@ void ChatWorker::saveSound (PresetLabel label, std::function<void (const SavedRe
         return;
     }
 
-    noteTweaks();
+    const auto isNew = entry->saving == History::Entry::Saving::no;
+    if (isNew)
+        noteTweaksAfresh (*entry);
     auto copy = *entry; // as it is heard now: once saved, an entry no longer follows the user's tweaks
     copy.tweaks = patch::diff (copy.patch, now);
     copy.tweaked = copy.tweaks.empty() ? std::nullopt : std::optional (now);
-    const auto isNew = entry->saving == History::Entry::Saving::no;
     writeToLibrary (isNew ? id : std::nullopt, std::move (copy), std::move (label), std::move (done));
 }
 
@@ -511,6 +510,13 @@ void ChatWorker::noteTweaks()
     entry->tweaked = now;
     entry->tweaks = std::move (changes);
     noteTaste (*entry, agent::TasteSignal::Kind::tweaked, toString (patch::describeDiff (entry->tweaks)));
+}
+
+void ChatWorker::noteTweaksAfresh (History::Entry& current)
+{
+    current.tweaked.reset();
+    current.tweaks.clear();
+    noteTweaks();
 }
 
 bool ChatWorker::canUndo() const noexcept

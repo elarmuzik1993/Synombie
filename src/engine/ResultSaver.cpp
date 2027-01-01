@@ -48,11 +48,19 @@ juce::String unusedName (const storage::PresetLibrary& library, const juce::Stri
     for (const auto& preset : library.list())
         taken.add (toJuce (preset.name));
 
+    // "Reese 2" counts on to "Reese 3" when there is a "Reese"; the number in "Bass 808" is its own.
+    auto stem = wanted;
+    if (const auto number = wanted.fromLastOccurrenceOf (" ", false, false);
+        number.isNotEmpty() && number.containsOnly ("0123456789"))
+        if (const auto before = wanted.upToLastOccurrenceOf (" ", false, false).trimEnd();
+            taken.contains (before, true))
+            stem = before;
+
     auto name = wanted;
     for (int i = 2; taken.contains (name, true) && i <= numbersTried; ++i)
     {
         const auto number = " " + juce::String (i);
-        name = wanted.substring (0, longestName - number.length()).trimEnd() + number;
+        name = stem.substring (0, longestName - number.length()).trimEnd() + number;
     }
     return name; // still taken after that many: save() refuses it
 }

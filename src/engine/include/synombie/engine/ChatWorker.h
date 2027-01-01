@@ -224,6 +224,9 @@ private:
     /** Keeps what the user changed by hand in the current result, before the sound changes or is saved. */
     void noteTweaks();
 
+    /** The same, those it had before forgotten: the user may have taken them back. */
+    void noteTweaksAfresh (History::Entry& current);
+
     /** Has the I/O worker save a copy of an entry. With `id` that History entry, if it is not saved yet, then counts
         as saved, and as liked. */
     void writeToLibrary (std::optional<std::uint64_t> id, History::Entry copy, std::optional<PresetLabel> label,

@@ -52,6 +52,7 @@ SavePanel::SavePanel (engine::ChatWorker& chatWorker, engine::PatchBinding& patc
     }
     saveButton.onClick = [this] { save(); };
     cancelButton.onClick = [this] { cancel(); };
+    setWantsKeyboardFocus (true); // the fields give it up while it saves
 }
 
 SavePanel::~SavePanel()
@@ -67,18 +68,43 @@ void SavePanel::open()
         setStage (Stage::typing);
         say ({});
     }
-    if (stage == Stage::typing && name.isEmpty())
+    // A loaded preset's name stays with the patch through later edits.
+    const auto grewFrom = binding.patch().state().meta.value ("name", std::string());
+    const auto isStale = name.getText() == filledIn && grewFrom != filledFor;
+    if (stage == Stage::typing && (name.isEmpty() || isStale))
     {
-        // A loaded preset's name stays with the patch through later edits.
-        const auto grewFrom = binding.patch().state().meta.value ("name", std::string());
-        if (grewFrom != patch::PatchState().meta.value ("name", std::string()))
-            name.setText (readable (grewFrom), false);
+        fillIn (grewFrom == patch::PatchState().meta.value ("name", std::string()) ? juce::String()
+                                                                                   : readable (grewFrom));
+        if (isStale)
+            say ({});
     }
-    if (name.isShowing())
-    {
-        name.grabKeyboardFocus();
-        name.selectAll();
-    }
+    focusName();
+}
+
+void SavePanel::fillIn (const juce::String& suggestion)
+{
+    filledIn = suggestion;
+    filledFor = binding.patch().state().meta.value ("name", std::string());
+    name.setText (suggestion, false);
+}
+
+void SavePanel::focusName()
+{
+    if (! name.isShowing())
+        return;
+    name.grabKeyboardFocus();
+    name.selectAll();
+}
+
+bool SavePanel::keyPressed (const juce::KeyPress& key)
+{
+    if (key == juce::KeyPress::escapeKey)
+        cancel();
+    else if (key == juce::KeyPress::returnKey)
+        save();
+    else
+        return false;
+    return true;
 }
 
 void SavePanel::save()
@@ -97,6 +123,9 @@ void SavePanel::save()
 
 void SavePanel::hear (const engine::SavedResult& result)
 {
+    if (! isVisible() && onMessage)
+        onMessage (result.error.empty() ? "Saved to your library as \"" + readable (result.name) + "\"."
+                                        : "Not saved. " + readable (result.error));
     if (result.error.empty())
     {
         setStage (Stage::saved);
@@ -108,14 +137,14 @@ void SavePanel::hear (const engine::SavedResult& result)
     }
 
     setStage (Stage::typing);
-    say (readable (result.error) + (result.freeName.empty() ? "" : " Press Save to use this one."));
-    if (! result.freeName.empty())
-        name.setText (readable (result.freeName), false);
-    if (name.isShowing())
+    if (result.freeName.empty())
+        say (readable (result.error));
+    else
     {
-        name.grabKeyboardFocus();
-        name.selectAll();
+        say ("That name is taken. Press Save to use this one.");
+        fillIn (readable (result.freeName));
     }
+    focusName();
 }
 
 void SavePanel::cancel()
@@ -139,6 +168,8 @@ void SavePanel::close()
 void SavePanel::setStage (Stage next)
 {
     stage = next;
+    if (stage != Stage::typing && hasKeyboardFocus (true))
+        grabKeyboardFocus(); // else a second Return would go to the DAW
     for (auto* component : std::initializer_list<juce::Component*> { &name, &tags, &saveButton })
         component->setEnabled (stage == Stage::typing);
     cancelButton.setButtonText (stage == Stage::typing ? "Cancel" : "Close");
@@ -147,6 +178,7 @@ void SavePanel::setStage (Stage next)
 void SavePanel::say (const juce::String& what)
 {
     status.setText (what, juce::dontSendNotification);
+    status.setTooltip (what); // a folder's path may not fit
 }
 
 void SavePanel::paint (juce::Graphics& g)

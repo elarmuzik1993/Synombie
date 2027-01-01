@@ -92,7 +92,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (connectButton);
     historyButton.setComponentID ("history");
     libraryButton.setComponentID ("library");
-    historyButton.onMessage = libraryButton.onMessage = [this] (const juce::String& message)
+    historyButton.onMessage = libraryButton.onMessage = savePanel.onMessage = [this] (const juce::String& message)
     { hint.setText (message, juce::dontSendNotification); };
     content.addAndMakeVisible (historyButton);
     content.addAndMakeVisible (saveButton);

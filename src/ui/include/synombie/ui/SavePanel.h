@@ -6,6 +6,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <string>
 
 namespace synombie::ui
 {
@@ -33,8 +34,12 @@ public:
     /** It is done: after a save, Cancel or Escape. */
     std::function<void()> onClose;
 
+    /** What came of a save, when the box was closed before it was done. */
+    std::function<void (const juce::String&)> onMessage;
+
     void paint (juce::Graphics& g) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress& key) override; // while no field has the keys
 
 private:
     enum class Stage
@@ -51,6 +56,10 @@ private:
     void close();
     void setStage (Stage next);
     void say (const juce::String& what);
+    void focusName();
+
+    /** Puts a name in for the user, and remembers that it was not they who typed it. */
+    void fillIn (const juce::String& suggestion);
 
     engine::ChatWorker& chat;
     engine::PatchBinding& binding;
@@ -58,6 +67,8 @@ private:
     juce::TextEditor name, tags;
     juce::TextButton saveButton { "Save" }, cancelButton { "Cancel" };
     Stage stage = Stage::typing;
+    juce::String filledIn; // the last name put in for the user
+    std::string filledFor; // the patch's own name at the time
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SavePanel)
 };

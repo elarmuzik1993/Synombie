@@ -41,7 +41,18 @@ struct Box
             storage::PresetLibrary (libraryFolder));
         panel = std::make_unique<ui::SavePanel> (*chat, processor.getPatchBinding());
         panel->setSize (ui::SavePanel::preferredWidth, ui::SavePanel::preferredHeight);
-        panel->onClose = [this] { ++closed; };
+        panel->onClose = [this]
+        {
+            ++closed;
+            panel->setVisible (false);
+        };
+        panel->onMessage = [this] (const juce::String& message) { told = message; };
+        open();
+    }
+
+    void open() const
+    {
+        panel->setVisible (true);
         panel->open();
     }
 
@@ -75,6 +86,7 @@ struct Box
     std::unique_ptr<engine::ChatWorker> chat;
     std::unique_ptr<ui::SavePanel> panel;
     int closed = 0;
+    juce::String told; // in the editor's header
 };
 } // namespace
 
@@ -99,7 +111,7 @@ TEST_CASE ("the Save box saves under the name typed, and closes (LIB-09)", "[sav
     CHECK (b.closed == 0); // time to read it
     b.waitFor ([&b] { return b.closed > 0; });
 
-    b.panel->open();
+    b.open();
     CHECK (b.field ("name").isEmpty());
     CHECK (b.field ("tags").isEmpty());
     CHECK (b.status().isEmpty());
@@ -122,10 +134,10 @@ TEST_CASE ("a taken name is offered with a number, and a second press takes it (
 {
     Box b;
     b.save ("Dark Reese");
-    b.panel->open();
+    b.open();
     b.field ("tags").setText ("bass");
     b.save ("Dark Reese");
-    CHECK (b.status() == "There is a sound named \"Dark Reese\" already. Press Save to use this one.");
+    CHECK (b.status() == "That name is taken. Press Save to use this one.");
     CHECK (b.field ("name").getText() == "Dark Reese 2");
     CHECK (b.field ("tags").getText() == "bass");
     b.save (b.field ("name").getText());
@@ -159,10 +171,10 @@ TEST_CASE ("the Save box starts with the name of the preset the sound grew from 
     auto preset = patch::PatchState();
     preset.meta = { { "name", "Warm Pad" }, { "tags", nlohmann::json::array() } };
     REQUIRE (b.processor.getPatchBinding().loadPresetJson (patch::toPresetJson (preset)).ok());
-    b.panel->open();
+    b.open();
     CHECK (b.field ("name").getText() == "Warm Pad");
     b.field ("name").setText ("Mine");
-    b.panel->open();
+    b.open();
     CHECK (b.field ("name").getText() == "Mine");
 }
 
@@ -190,4 +202,58 @@ TEST_CASE ("closing the window while it saves is safe, and the sound is saved (L
     b.waitFor ([&b] { return b.library.list().size() == 1; });
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50); // what is told to the box that is gone
     CHECK (b.closed == 0);
+}
+
+TEST_CASE ("what came of a save is told in the header when the box was closed meanwhile (LIB-09)", "[save][ui]")
+{
+    Box b;
+    b.save ("Dark Reese");
+    CHECK (b.told.isEmpty()); // the box said it
+    b.open();
+    b.field ("name").setText (GENERATE (true, false) ? "Dark Reese" : "Other");
+    const auto isTaken = b.field ("name").getText() == "Dark Reese";
+    b.button ("save").onClick();
+    b.panel->setVisible (false); // a click on a knob
+    b.waitFor ([&b] { return b.told.isNotEmpty(); });
+    CHECK (b.told
+           == (isTaken ? "Not saved. There is a sound named \"Dark Reese\" already."
+                       : "Saved to your library as \"Other\"."));
+}
+
+TEST_CASE ("a name the box put in itself goes when another preset is loaded (LIB-09)", "[save][ui]")
+{
+    Box b;
+    const auto load = [&b] (const char* name)
+    {
+        auto preset = patch::PatchState();
+        preset.meta = { { "name", name }, { "tags", nlohmann::json::array() } };
+        REQUIRE (b.processor.getPatchBinding().loadPresetJson (patch::toPresetJson (preset)).ok());
+        b.open();
+    };
+    load ("Warm Pad");
+    load ("Dark Reese");
+    CHECK (b.field ("name").getText() == "Dark Reese");
+
+    b.save ("Dark Reese");
+    b.open();
+    b.save ("Dark Reese");
+    REQUIRE (b.field ("name").getText() == "Dark Reese 2");
+    b.open(); // the same sound: the offer stays
+    CHECK (b.field ("name").getText() == "Dark Reese 2");
+    load ("Init");
+    CHECK (b.field ("name").isEmpty());
+    CHECK (b.status().isEmpty());
+}
+
+TEST_CASE ("keys stay in the Save box while it saves (LIB-09)", "[save][ui]")
+{
+    Box b;
+    CHECK (b.panel->getWantsKeyboardFocus());
+    b.field ("name").setText ("Once");
+    b.button ("save").onClick();
+    CHECK (b.panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey))); // not the DAW's
+    b.waitFor ([&b] { return b.status() != "Saving..."; });
+    CHECK (b.panel->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK (b.closed == 1);
+    CHECK (b.library.list().size() == 1);
 }
