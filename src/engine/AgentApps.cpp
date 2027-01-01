@@ -13,15 +13,6 @@ using State = AgentApps::Status::State;
 
 constexpr int timeoutMs = 20000;
 
-constexpr Platform platform =
-#if JUCE_MAC
-    Platform::macOS;
-#elif JUCE_WINDOWS
-    Platform::windows;
-#else
-    Platform::other;
-#endif
-
 std::size_t indexOf (AgentApp app)
 {
     return static_cast<std::size_t> (app);
@@ -73,7 +64,7 @@ void AgentApps::look (const std::string& url)
             {
                 if (stop)
                     return;
-                const auto program = runner->find (programsFor (app, platform));
+                const auto program = runner->find (programsFor (app, thisPlatform));
                 bool has = false;
                 if (! program.empty() && ! url.empty())
                 {
@@ -90,7 +81,7 @@ void AgentApps::look (const std::string& url)
                             if (program.empty())
                                 state = State::notFound;
                             else if (has)
-                                state = State::setUp;
+                                a.status = { State::setUp, {} };
                             else if (state != State::setUp || ! url.empty())
                                 state = State::found;
                         });
@@ -173,6 +164,29 @@ void AgentApps::heardFrom (std::string_view clientName)
                     if (a.status.state != State::working)
                         a.status = { State::connected, {} };
                 });
+}
+
+void AgentApps::test (std::function<std::string()> check)
+{
+    {
+        const std::scoped_lock lock (mutex);
+        tested = "Testing...";
+    }
+    worker.post (
+        [this, asked = std::move (check)]
+        {
+            if (stop)
+                return;
+            auto answer = asked();
+            const std::scoped_lock lock (mutex);
+            tested = std::move (answer);
+        });
+}
+
+std::string AgentApps::testResult() const
+{
+    const std::scoped_lock lock (mutex);
+    return tested;
 }
 
 void AgentApps::forget()

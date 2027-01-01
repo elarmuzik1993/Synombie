@@ -34,7 +34,8 @@ public:
     /** Without the user's own settings, token and apps, none of them is ever touched. */
     explicit McpHub (std::shared_ptr<storage::UserSettings> settings = std::make_shared<storage::UserSettings>(),
                      std::shared_ptr<storage::McpToken> secret = std::make_shared<storage::McpToken>(),
-                     std::shared_ptr<AgentApps> usersApps = std::make_shared<AgentApps>());
+                     std::shared_ptr<AgentApps> usersApps = std::make_shared<AgentApps>(),
+                     int usualPort = net::McpServer::firstPort);
     ~McpHub() override;
 
     /** The one every instance in this process shares, on the user's settings and token. */
@@ -69,6 +70,25 @@ public:
 
     /** The user's AI apps, and which of them have reached this endpoint (MCP-05). */
     AgentApps& getApps() const noexcept { return *apps; }
+
+    /** Looks for the apps, and asks each whether it has this endpoint when that is on. Message thread, as the next
+        four. */
+    void lookForApps();
+
+    /** Switches the endpoint on and has the app's own command add it. Returns why not, for the user, and then
+        leaves everything as it was; how the command went is in getApps(). */
+    juce::String connectApp (AgentApp app);
+
+    /** The line that does the same in a terminal, with the token: for the clipboard only. Empty, with the reason in
+        `why`, when there is no endpoint to connect to. */
+    juce::String lineFor (AgentApp app, juce::String& why) const;
+
+    /** Tries the connection as an app would; the answer comes to getApps().testResult(). */
+    void testConnection();
+
+    /** Whether the endpoint is where apps are told to look, and not on a port that it took because another DAW had
+        that one. */
+    bool hasUsualPort() const noexcept { return server.getPort() == firstPort; }
 
     /** Why the last switchOn() or renewToken() failed, for the user; empty when it went well. */
     const juce::String& getProblem() const noexcept { return problem; }
@@ -108,6 +128,7 @@ private:
     const std::shared_ptr<storage::UserSettings> choices;
     const std::shared_ptr<storage::McpToken> token;
     const std::shared_ptr<AgentApps> apps;
+    const int firstPort;
     juce::String problem;
 
     mutable std::mutex mutex; // held for moments only, never while an instance works or the message thread is awaited

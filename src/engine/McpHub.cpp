@@ -1,6 +1,7 @@
 #include "synombie/engine/McpHub.h"
 
 #include "synombie/engine/SystemCommandRunner.h"
+#include "synombie/net/LocalHttpClient.h"
 #include "synombie/tools/Registry.h"
 
 #include <nlohmann/json.hpp>
@@ -15,6 +16,8 @@ namespace
 {
 using json = nlohmann::json;
 
+constexpr auto addressTaken = "Another DAW already uses SYNOMBIE's address. Close SYNOMBIE there, then connect again.";
+
 juce::String readable (const std::string& text)
 {
     return juce::String::fromUTF8 (text.c_str());
@@ -22,10 +25,11 @@ juce::String readable (const std::string& text)
 } // namespace
 
 McpHub::McpHub (std::shared_ptr<storage::UserSettings> settings, std::shared_ptr<storage::McpToken> secret,
-                std::shared_ptr<AgentApps> usersApps)
+                std::shared_ptr<AgentApps> usersApps, int usualPort)
     : choices (std::move (settings)),
       token (std::move (secret)),
-      apps (std::move (usersApps))
+      apps (std::move (usersApps)),
+      firstPort (usualPort)
 {
 }
 
@@ -147,10 +151,10 @@ void McpHub::start()
 {
     if (server.isRunning())
         return;
+    const auto lastPort = firstPort + net::McpServer::lastPort - net::McpServer::firstPort;
     problem = juce::String (token->prepare());
-    if (problem.isEmpty() && ! server.start ([secret = token] { return secret->current(); }))
-        problem = "No free port from " + juce::String (net::McpServer::firstPort) + " to "
-            + juce::String (net::McpServer::lastPort) + ".";
+    if (problem.isEmpty() && ! server.start ([secret = token] { return secret->current(); }, firstPort, lastPort))
+        problem = "No free port from " + juce::String (firstPort) + " to " + juce::String (lastPort) + ".";
 }
 
 void McpHub::stop()
@@ -166,6 +170,47 @@ void McpHub::stop()
     stopping = false;
     for (const auto& instance : instances)
         instance->tools->resume();
+}
+
+void McpHub::lookForApps()
+{
+    apps->look (server.isRunning() ? endpointUrl (server.getPort()) : std::string());
+}
+
+juce::String McpHub::connectApp (AgentApp app)
+{
+    const bool wasOn = server.isRunning();
+    if (! wasOn)
+        switchOn (true);
+    if (! server.isRunning())
+        return problem;
+    if (! hasUsualPort())
+    {
+        if (! wasOn)
+            switchOn (false);
+        return addressTaken;
+    }
+    apps->connect (app, endpointUrl (server.getPort()), token->current());
+    return {};
+}
+
+juce::String McpHub::lineFor (AgentApp app, juce::String& why) const
+{
+    why = ! server.isRunning() ? "Turn SYNOMBIE's connection on first." : ! hasUsualPort() ? addressTaken : "";
+    if (why.isNotEmpty())
+        return {};
+    return readable (
+        lineToCopy (app, apps->programOf (app), thisPlatform, endpointUrl (server.getPort()), token->current()));
+}
+
+void McpHub::testConnection()
+{
+    apps->test (
+        [port = server.getPort(), secret = token->current()]
+        {
+            net::LocalHttpClient http;
+            return testEndpoint (http, port, secret);
+        });
 }
 
 std::string McpHub::instructions() const

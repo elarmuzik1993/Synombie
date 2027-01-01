@@ -4,6 +4,8 @@
 #include "synombie/engine/ICommandRunner.h"
 #include "synombie/storage/IoWorker.h"
 
+#include <juce_core/juce_core.h>
+
 #include <array>
 #include <atomic>
 #include <functional>
@@ -14,6 +16,15 @@
 
 namespace synombie::engine
 {
+
+inline constexpr Platform thisPlatform =
+#if JUCE_MAC
+    Platform::macOS;
+#elif JUCE_WINDOWS
+    Platform::windows;
+#else
+    Platform::other;
+#endif
 
 /** The AI apps on this computer and whether each is connected to SYNOMBIE (MCP-05). It connects one by running the
     app's own setup command, on a thread of its own, since that can take seconds. McpHub owns the one of the process.
@@ -58,6 +69,10 @@ public:
     /** There is a new token: what was connected no longer is. */
     void forget();
 
+    /** Runs a check of the connection on the worker; testResult() is "Testing..." until its answer is there. */
+    void test (std::function<std::string()> check);
+    std::string testResult() const;
+
 private:
     struct App
     {
@@ -72,6 +87,7 @@ private:
 
     mutable std::mutex mutex;
     std::array<App, agentApps.size()> apps; // by AgentApp, under the mutex
+    std::string tested;                     // under the mutex
     const std::unique_ptr<ICommandRunner> runner;
     std::atomic<bool> stop { false };
     storage::IoWorker worker; // last, so that it ends before what its jobs use
