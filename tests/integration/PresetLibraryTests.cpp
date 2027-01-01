@@ -1,15 +1,20 @@
 // Saved presets (LIB-04, LIB-08): the library folder, and save_preset, list_presets and
 // load_preset over it. Always in a temporary folder, never the user's library.
+#include "fakes/FakeTrash.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/patch/Patch.h"
 #include "synombie/storage/PresetLibrary.h"
+#include "synombie/storage/SystemTrash.h"
+#include "synombie/storage/TasteMemory.h"
 
 #include <nlohmann/json.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -119,6 +124,109 @@ TEST_CASE ("folders that hold no preset are left out, broken ones refused", "[st
         names.push_back (e.name);
     CHECK (names == std::vector<std::string> { "Bad value", "Good", "Odd meta" });
     CHECK_FALSE (library.load ("Bad value").ok());
+}
+
+TEST_CASE ("a deleted preset goes to the trash whole, and only that one (LIB-10)", "[storage][delete]")
+{
+    const TemporaryFolder temp;
+    const auto trash = std::make_shared<test::FakeTrash> (temp.parent.getChildFile ("Bin"));
+    const storage::PresetLibrary library (temp.library, trash);
+    for (const auto* name : { "Ice", "Pad" })
+        REQUIRE (library.save (named (name), json::object()).error.empty());
+    const auto copy = temp.library.getChildFile ("Ice copy"); // as one put back from the trash: two share a name
+    REQUIRE (temp.library.getChildFile ("Ice").copyDirectoryTo (copy));
+    const auto ice = library.list().at (0);
+    REQUIRE (ice.folder == temp.library.getChildFile ("Ice"));
+    CHECK (library.holds (ice.folder));
+
+    CHECK (library.remove (ice).empty());
+    CHECK (trash->asked == juce::Array<juce::File> { ice.folder });
+    for (const auto* file : { "preset.json", "info.json" })
+        CHECK (trash->bin.getChildFile ("Ice").getChildFile (file).existsAsFile());
+    CHECK_FALSE (library.holds (ice.folder));
+    REQUIRE (library.list().size() == 2);
+    CHECK (library.list().at (0).folder == copy);
+
+    CHECK (library.remove (ice) == "'Ice' is no longer in the library.");
+    CHECK (trash->asked.size() == 1);
+}
+
+TEST_CASE ("what is no preset of this library is never deleted (LIB-10)", "[storage][delete]")
+{
+    const TemporaryFolder temp;
+    const auto trash = std::make_shared<test::FakeTrash> (temp.parent.getChildFile ("Bin"));
+    const storage::PresetLibrary library (temp.library, trash);
+    REQUIRE (library.save (named ("Ice"), json::object()).error.empty());
+    const auto ice = library.list().at (0).folder;
+    const auto outside = temp.parent.getChildFile ("Outside");
+    const auto deeper = temp.library.getChildFile ("Group").getChildFile ("Ice");
+    REQUIRE (ice.copyDirectoryTo (outside));
+    REQUIRE (ice.copyDirectoryTo (deeper));
+    temp.library.getChildFile ("Notes").createDirectory();
+
+    for (const auto& folder : { outside, temp.library, temp.library.getChildFile ("Notes"), deeper,
+                                deeper.getParentDirectory(), juce::File() })
+    {
+        INFO (folder.getFullPathName());
+        CHECK (library.remove ({ "Ice", {}, folder }) == "'Ice' is no longer in the library.");
+    }
+
+    // Another sound took its folder after the list was read.
+    REQUIRE (ice.deleteRecursively());
+    REQUIRE (library.save (named ("Ice?"), json::object()).folder == ice);
+    CHECK (library.remove ({ "Ice", {}, ice }) == "'Ice' is no longer in the library.");
+
+#if ! JUCE_WINDOWS
+    const auto link = temp.library.getChildFile ("Link");
+    REQUIRE (outside.createSymbolicLink (link, false));
+    CHECK (library.remove ({ "Ice", {}, link }) == "'Ice' is a link to a folder elsewhere. Delete it by hand.");
+#endif
+    CHECK (trash->asked.isEmpty());
+    CHECK (outside.isDirectory());
+}
+
+TEST_CASE ("a trash that refuses deletes nothing (LIB-10)", "[storage][delete]")
+{
+    using Moved = storage::ITrash::Moved;
+    const TemporaryFolder temp;
+    const auto trash = std::make_shared<test::FakeTrash> (temp.parent.getChildFile ("Bin"));
+    REQUIRE (storage::PresetLibrary (temp.library).save (named ("Ice"), json::object()).error.empty());
+    const auto ice = storage::PresetLibrary (temp.library).list().at (0);
+
+    trash->answer = Moved::wouldDelete;
+    CHECK (storage::PresetLibrary (temp.library, trash).remove (ice)
+           == "There is no Recycle Bin for this drive, so it would be gone for good. Delete its folder by hand: "
+               + ice.folder.getFullPathName().toStdString());
+
+    const auto failed = "The system could not move it to the " + std::string (storage::trashName) + ".";
+    trash->answer = Moved::failed;
+    CHECK (storage::PresetLibrary (temp.library, trash).remove (ice) == failed);
+    CHECK (storage::PresetLibrary (temp.library).remove (ice) == failed); // without a trash
+    CHECK (storage::PresetLibrary (temp.library).load ("Ice").state == named ("Ice"));
+}
+
+TEST_CASE ("a deleted sound is no example of the user's taste any more (LIB-10, SND-05)", "[storage][delete][taste]")
+{
+    const TemporaryFolder temp;
+    const storage::PresetLibrary library (temp.library,
+                                          std::make_shared<test::FakeTrash> (temp.parent.getChildFile ("Bin")));
+    const auto now = juce::Time::getCurrentTime().toISO8601 (true).toStdString();
+    REQUIRE (library.save (named ("Ice"), { { "taste", { { "liked", true }, { "at", now } } } }).error.empty());
+    const storage::TasteMemory memory (temp.library, temp.parent.getChildFile ("Logs"));
+    REQUIRE (memory.sounds().size() == 1);
+    REQUIRE (library.remove (library.list().at (0)).empty());
+    CHECK (memory.sounds().empty());
+}
+
+TEST_CASE ("the system's own trash takes a folder", "[.trash]") // by hand: it leaves the folder in the user's trash
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+                            .getChildFile ("SYNOMBIE test, safe to delete")
+                            .getNonexistentSibling();
+    REQUIRE (folder.createDirectory().wasOk());
+    REQUIRE (folder.getChildFile ("preset.json").replaceWithText ("{}"));
+    CHECK (storage::systemTrash()->move (folder) == storage::ITrash::Moved::yes);
+    CHECK_FALSE (folder.exists());
 }
 
 TEST_CASE ("agents save, list and load presets; a load is one undo step (LIB-08)", "[mcp][engine][storage]")
