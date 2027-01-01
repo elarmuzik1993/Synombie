@@ -18,8 +18,15 @@ to your own preset library.
 - A chat panel inside the plugin, with a readable diff and Accept, Reject and Undo for every AI turn
 - "Ears" for the AI: it renders a test note and measures brightness, attack, width and movement
 - A local MCP endpoint (off by default) so agents can design sounds while you play
-- History of every generated sound, and one-click saving with the prompt and measurements
+- History of every sound the chat made, and a Save button for whatever you hear, whoever made it
 - An evaluation harness: 20 golden prompts and a blind listening sheet to compare models
+
+## Saving a sound
+
+Press **Save**, type a name and press Return. It saves the sound you hear now, made by you, the chat or an AI app, and
+**Library** lists it in every project. Tags are optional. A name you have used before is never replaced: SYNOMBIE offers a
+free one. The library is a folder of plain files: `Music/SYNOMBIE/Library` on a Mac, `Documents\SYNOMBIE\Library` on
+Windows, `~/SYNOMBIE/Library` on Linux.
 
 ## What the chat keeps and sends
 

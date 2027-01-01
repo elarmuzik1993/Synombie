@@ -378,27 +378,58 @@ bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedRe
     if (currentResult() == id) // as it is heard now
     {
         binding.pullFromHost();
-        entry->tweaked.reset();
-        entry->tweaks.clear();
-        noteTweaks();
+        noteTweaksAfresh (*entry);
     }
 
-    // The job has copies only: this chat may be gone before it runs.
-    auto copy = *entry;
+    writeToLibrary (id, *entry, {}, std::move (done));
+    return true;
+}
+
+void ChatWorker::saveSound (PresetLabel label, std::function<void (const SavedResult&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    binding.pullFromHost();
+    const auto& now = binding.patch().state();
+    const auto id = currentResult();
+    auto* entry = id ? history.find (*id) : nullptr;
+    if (entry == nullptr)
+    {
+        History::Entry byHand;
+        byHand.made = juce::Time::getCurrentTime();
+        byHand.patch = now;
+        writeToLibrary ({}, std::move (byHand), std::move (label), std::move (done));
+        return;
+    }
+
+    const auto isNew = entry->saving == History::Entry::Saving::no;
+    if (isNew)
+        noteTweaksAfresh (*entry);
+    auto copy = *entry; // as it is heard now: once saved, an entry no longer follows the user's tweaks
+    copy.tweaks = patch::diff (copy.patch, now);
+    copy.tweaked = copy.tweaks.empty() ? std::nullopt : std::optional (now);
+    writeToLibrary (isNew ? id : std::nullopt, std::move (copy), std::move (label), std::move (done));
+}
+
+void ChatWorker::writeToLibrary (std::optional<std::uint64_t> id, History::Entry copy, std::optional<PresetLabel> label,
+                                 std::function<void (const SavedResult&)> done)
+{
+    using Saving = History::Entry::Saving;
     copy.liked = true; // saving it says so
     copy.judged = juce::Time::getCurrentTime();
-    entry->saving = Saving::now;
+    if (auto* entry = id ? history.find (*id) : nullptr)
+        entry->saving = Saving::now;
+    // The job has copies only: this chat may be gone before it runs.
     disk->post (
-        [this, id, token = alive, to = library, result = std::move (copy), tempo = binding.songTempo(),
-         onDone = std::move (done)]
+        [this, id, token = alive, to = library, result = std::move (copy), named = std::move (label),
+         tempo = binding.songTempo(), onDone = std::move (done)]
         {
-            const auto saved = saveToLibrary (to, result, tempo);
+            const auto saved = saveToLibrary (to, result, tempo, named);
             juce::MessageManager::callAsync (
                 [this, id, token, saved, onDone]
                 {
                     if (! token->load())
                         return;
-                    if (auto* savedEntry = history.find (id))
+                    if (auto* savedEntry = id ? history.find (*id) : nullptr)
                     {
                         savedEntry->saving = saved.error.empty() ? Saving::done : Saving::no;
                         if (saved.error.empty())
@@ -412,7 +443,6 @@ bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedRe
                         onDone (saved);
                 });
         });
-    return true;
 }
 
 std::optional<std::uint64_t> ChatWorker::currentResult() const noexcept
@@ -480,6 +510,13 @@ void ChatWorker::noteTweaks()
     entry->tweaked = now;
     entry->tweaks = std::move (changes);
     noteTaste (*entry, agent::TasteSignal::Kind::tweaked, toString (patch::describeDiff (entry->tweaks)));
+}
+
+void ChatWorker::noteTweaksAfresh (History::Entry& current)
+{
+    current.tweaked.reset();
+    current.tweaks.clear();
+    noteTweaks();
 }
 
 bool ChatWorker::canUndo() const noexcept

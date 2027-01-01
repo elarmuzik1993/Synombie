@@ -6,7 +6,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 
 using namespace synombie;
@@ -102,4 +104,103 @@ TEST_CASE ("the header shows the instance's name, and typing one keeps it (HST-0
     name->setText ({}, juce::sendNotificationSync);
     CHECK (p.getInstanceName() == "SYNOMBIE");
     CHECK (name->getText() == "name it");
+}
+
+namespace
+{
+juce::Component& child (juce::Component& of, const char* id)
+{
+    auto* found = of.findChildWithID (id);
+    REQUIRE (found != nullptr);
+    return *found;
+}
+
+void press (juce::Component& button)
+{
+    dynamic_cast<juce::Button&> (button).onClick();
+}
+} // namespace
+
+TEST_CASE ("Save opens its box, and only one box is open (LIB-09)", "[save][ui][window]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    auto& box = editor.getSavePanel();
+    CHECK_FALSE (box.isVisible());
+
+    press (child (content, "saveSound"));
+    CHECK (box.isVisible());
+    CHECK (content.getLocalBounds().contains (box.getBounds()));
+    CHECK (box.getY() >= child (content, "saveSound").getBottom());
+
+    press (child (content, "connect"));
+    CHECK_FALSE (box.isVisible());
+    CHECK (editor.getMcpPanel().isVisible());
+
+    press (child (content, "saveSound"));
+    CHECK (box.isVisible());
+    CHECK_FALSE (editor.getMcpPanel().isVisible());
+
+    press (child (box, "cancel"));
+    CHECK_FALSE (box.isVisible());
+    press (child (content, "saveSound"));
+    press (child (content, "saveSound"));
+    CHECK_FALSE (box.isVisible());
+}
+
+TEST_CASE ("a click on a knob closes the Save box and keeps its text (LIB-09)", "[save][ui][window]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& box = editor.getSavePanel();
+    press (child (editor.getContent(), "saveSound"));
+    auto& name = dynamic_cast<juce::TextEditor&> (child (box, "name"));
+    name.setText ("Dark");
+
+    const auto clickOn = [&editor] (juce::Component& at)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        editor.mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(),
+                            {},
+                            {},
+                            0.0f,
+                            0.0f,
+                            0.0f,
+                            0.0f,
+                            0.0f,
+                            &at,
+                            &at,
+                            now,
+                            {},
+                            now,
+                            1,
+                            false });
+    };
+    clickOn (name);
+    CHECK (box.isVisible());
+    clickOn (editor.getKnobPage());
+    CHECK_FALSE (box.isVisible());
+
+    press (child (editor.getContent(), "saveSound"));
+    CHECK (box.isVisible());
+    CHECK (name.getText() == "Dark");
+}
+
+TEST_CASE ("Save is there with the chat off, and the header has room for it (LIB-09)", "[save][ui][window]")
+{
+    engine::SynthProcessor p;
+    REQUIRE (p.getChat().setOn (GENERATE (true, false)));
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    press (child (content, "saveSound"));
+    CHECK (editor.getSavePanel().isVisible());
+
+    const std::array ids { "instanceName", "connect", "history", "saveSound", "library", "chatSwitch" };
+    for (std::size_t i = 1; i < ids.size(); ++i)
+    {
+        INFO (ids[i]);
+        CHECK (child (content, ids[i]).isVisible());
+        CHECK (child (content, ids[i - 1]).getRight() <= child (content, ids[i]).getX());
+    }
 }

@@ -117,6 +117,8 @@ result here as a dated line.
   - [x] Save to library (LIB-03): any History entry, with its prompt, model, measurements, tags, parent preset
         and a 4 s preview, rendered and written on the I/O worker
   - [x] Library presets in the editor (LIB-04): `ui::LibraryButton` in the header lists and loads them
+  - [x] Save button (LIB-09): `ui::SavePanel` names and saves the sound heard now, also one made by an agent or by
+        hand ([plan](plans/2027-01-01-save-button.md)). Tried by the user in FL Studio on macOS
   - [x] Taste signals (SND-04): what the user does with a sound (`agent::TasteSignal`), and Like, Dislike and a
         note in the chat panel, kept in History, in the `taste` log and in saved presets
   - [x] Taste (SND-05): `agent::tasteFor` sends the closest liked presets and disliked sounds with a prompt; the

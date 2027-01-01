@@ -65,7 +65,7 @@ juce::PopupMenu LibraryButton::menu (const std::vector<storage::PresetLibrary::E
         result.addSeparator();
     }
     if (presets.empty())
-        result.addItem ("Nothing saved yet. Save a sound from History.", false, false, nullptr);
+        result.addItem ("Nothing saved yet. Press Save to keep the sound you hear.", false, false, nullptr);
     for (const auto& preset : presets)
         result.addItem (lineFor (preset),
                         [self, preset]

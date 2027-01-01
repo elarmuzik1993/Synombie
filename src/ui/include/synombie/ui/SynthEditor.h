@@ -8,6 +8,7 @@
 #include "synombie/ui/LibraryButton.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/ModulationPanel.h"
+#include "synombie/ui/SavePanel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -18,9 +19,10 @@ namespace synombie::ui
     knob page generated from the schema (RDD SCH-06), the mod routes
     beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
     chatSwitch) hides the chat, whose room the routes take; History (LIB-02, component id history),
-    Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Connect opens the MCP panel
-    over the knobs; a click elsewhere closes it. An LFO's Edit shape opens the drawing panel over the knobs
-    above the LFOs, whose own stay in reach; it follows the LFO tabs and stays until it is closed.
+    Save (LIB-09, saveSound), Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Save and
+    Connect each open a panel over the knobs, one at a time; a click elsewhere closes it. An LFO's Edit shape opens the
+   drawing panel over the knobs above the LFOs, whose own stay in reach; it follows the LFO tabs and stays until it is
+   closed.
 
     Everything lies on one component of a fixed size, which is scaled to the window: dragging the
     corner scales the whole editor, and the size is a user setting. Message thread. */
@@ -54,6 +56,7 @@ public:
     ChatPanel& getChatPanel() noexcept { return chatPanel; }
     ModulationPanel& getModulationPanel() noexcept { return modulation; }
     McpPanel& getMcpPanel() noexcept { return mcpPanel; }
+    SavePanel& getSavePanel() noexcept { return savePanel; }
     LfoDrawingPanel& getLfoDrawingPanel() noexcept { return drawing; }
 
     void paint (juce::Graphics& g) override;
@@ -64,6 +67,7 @@ private:
     void timerCallback() override;
     void layOut();
     void showConnect (bool open);
+    void showSave (bool open);
     void showName();
 
     engine::SynthProcessor& synth;
@@ -75,12 +79,14 @@ private:
     juce::ToggleButton chatSwitch { "Chat" };
     juce::TextButton connectButton { "Connect" };
     HistoryButton historyButton;
+    juce::TextButton saveButton { "Save" };
     LibraryButton libraryButton;
     KnobPage knobs;
     ModulationPanel modulation;
     ChatPanel chatPanel;
     LfoDrawingPanel drawing;
     McpPanel mcpPanel;
+    SavePanel savePanel;
     juce::TooltipWindow tooltips { &content };
     double rememberedScale = 1.0;
 

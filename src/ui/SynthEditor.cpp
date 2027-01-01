@@ -35,7 +35,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
       modulation (p.getPatchBinding()),
       chatPanel (p.getChat()),
       drawing (p.getPatchBinding()),
-      mcpPanel (p)
+      mcpPanel (p),
+      savePanel (p.getChat(), p.getPatchBinding())
 {
     title.setJustificationType (juce::Justification::centredLeft);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
@@ -78,6 +79,11 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     connectButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
 
+    saveButton.setComponentID ("saveSound");
+    saveButton.setTooltip ("Save the sound you hear now to your library.");
+    saveButton.onClick = [this] { showSave (! savePanel.isVisible()); };
+    savePanel.onClose = [this] { showSave (false); };
+
     addAndMakeVisible (content);
     content.addAndMakeVisible (title);
     content.addAndMakeVisible (instanceName);
@@ -86,15 +92,17 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (connectButton);
     historyButton.setComponentID ("history");
     libraryButton.setComponentID ("library");
-    historyButton.onMessage = libraryButton.onMessage = [this] (const juce::String& message)
+    historyButton.onMessage = libraryButton.onMessage = savePanel.onMessage = [this] (const juce::String& message)
     { hint.setText (message, juce::dontSendNotification); };
     content.addAndMakeVisible (historyButton);
+    content.addAndMakeVisible (saveButton);
     content.addAndMakeVisible (libraryButton);
     content.addAndMakeVisible (knobs);
     content.addAndMakeVisible (modulation);
     content.addChildComponent (chatPanel);
     content.addChildComponent (drawing);
-    content.addChildComponent (mcpPanel); // last: over the others
+    content.addChildComponent (mcpPanel); // these two last: over the others
+    content.addChildComponent (savePanel);
     content.addMouseListener (this, true);
 
     knobs.onEditShape = [this] (const juce::String& lfo)
@@ -185,16 +193,32 @@ void SynthEditor::showName()
 void SynthEditor::showConnect (bool open)
 {
     if (open)
+    {
+        showSave (false);
         mcpPanel.reopen();
+    }
     mcpPanel.setVisible (open);
+}
+
+void SynthEditor::showSave (bool open)
+{
+    if (open)
+        showConnect (false);
+    savePanel.setVisible (open);
+    if (open)
+        savePanel.open();
 }
 
 void SynthEditor::mouseDown (const juce::MouseEvent& event)
 {
     synth.windowUsed();
     const auto* at = event.eventComponent;
-    if (mcpPanel.isVisible() && at != &mcpPanel && ! mcpPanel.isParentOf (at) && at != &connectButton)
+    const auto isOutside = [at] (const juce::Component& panel, const juce::Component& button)
+    { return panel.isVisible() && at != &panel && ! panel.isParentOf (at) && at != &button; };
+    if (isOutside (mcpPanel, connectButton))
         showConnect (false);
+    if (isOutside (savePanel, saveButton))
+        showSave (false);
 }
 
 void SynthEditor::followChatSwitch()
@@ -224,7 +248,8 @@ void SynthEditor::layOut()
     auto area = content.getLocalBounds().reduced (margin);
     auto header = area.removeFromTop (headerHeight);
     chatSwitch.setBounds (header.removeFromRight (switchWidth).removeFromTop (30));
-    for (auto* button : std::initializer_list<juce::Component*> { &libraryButton, &historyButton, &connectButton })
+    for (auto* button :
+         std::initializer_list<juce::Component*> { &libraryButton, &saveButton, &historyButton, &connectButton })
     {
         header.removeFromRight (gap);
         button->setBounds (header.removeFromRight (buttonWidth).removeFromTop (26));
@@ -235,6 +260,8 @@ void SynthEditor::layOut()
     hint.setBounds (header.removeFromTop (20));
     mcpPanel.setBounds (connectButton.getRight() - McpPanel::preferredWidth, connectButton.getBottom() + 4,
                         McpPanel::preferredWidth, McpPanel::preferredHeight);
+    savePanel.setBounds (saveButton.getRight() - SavePanel::preferredWidth, saveButton.getBottom() + 4,
+                         SavePanel::preferredWidth, SavePanel::preferredHeight);
 
     auto column = area.removeFromRight (ModulationPanel::preferredWidth);
     area.removeFromRight (gap);
