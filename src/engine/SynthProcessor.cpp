@@ -105,6 +105,14 @@ std::string SynthProcessor::getInstanceName()
     return hub->nameFor (hubId, describe().name);
 }
 
+std::string SynthProcessor::getSoundName() const
+{
+    const auto now = describe();
+    const auto isSaid =
+        juce::String::fromUTF8 (now.name.c_str()).equalsIgnoreCase (juce::String::fromUTF8 (now.patch.c_str()));
+    return isSaid ? std::string() : now.patch;
+}
+
 void SynthProcessor::renameInstance (const juce::String& name)
 {
     const auto clean = cleanName (name);

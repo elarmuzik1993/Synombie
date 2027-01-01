@@ -1,5 +1,6 @@
 // The window (docs/plans/2026-12-26-usability-pass.md): it fits a laptop, scales as a whole, and
 // keeps the size the user gave it. No window is opened.
+#include "synombie/engine/McpTools.h"
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_approx.hpp>
@@ -101,6 +102,7 @@ TEST_CASE ("the header shows the instance's name, and typing one keeps it (HST-0
     name->setText ("Wobble", juce::sendNotificationSync);
     CHECK (p.getInstanceName() == "Wobble");
     CHECK (name->getText() == "Wobble");
+    CHECK (name->getAlpha() == Catch::Approx (1.0f)); // no longer dimmed, as "name it" is
     name->setText ({}, juce::sendNotificationSync);
     CHECK (p.getInstanceName() == "SYNOMBIE");
     CHECK (name->getText() == "name it");
@@ -203,4 +205,52 @@ TEST_CASE ("Save is there with the chat off, and the header has room for it (LIB
         CHECK (child (content, ids[i]).isVisible());
         CHECK (child (content, ids[i - 1]).getRight() <= child (content, ids[i]).getX());
     }
+}
+
+TEST_CASE ("the header shows the sound's name, beside the user's own (SND-06)", "[ui][mcp][name]")
+{
+    engine::SynthProcessor p;
+    engine::McpTools tools (p.getPatchBinding());
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    auto& own = dynamic_cast<juce::Label&> (child (content, "instanceName"));
+    auto& sound = dynamic_cast<juce::Label&> (child (content, "soundName"));
+    CHECK_FALSE (sound.isVisible());
+
+    REQUIRE_FALSE (tools.call ("name_sound", R"({"name":"Midnight Reese"})").isError);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300); // the header's timer
+    CHECK (own.getText() == "Midnight Reese");
+    CHECK_FALSE (sound.isVisible());
+
+    juce::MemoryBlock project;
+    p.getStateInformation (project);
+    engine::SynthProcessor reopened;
+    reopened.setStateInformation (project.getData(), static_cast<int> (project.getSize()));
+    CHECK (reopened.getInstanceName() == "Midnight Reese");
+
+    own.setText ("Bass", juce::sendNotificationSync);
+    CHECK (own.getText() == "Bass");
+    CHECK (sound.isVisible());
+    CHECK (sound.getText().endsWith ("Midnight Reese"));
+
+    CHECK (own.getAlpha() == Catch::Approx (1.0f));
+    own.setText ("Bass of the second verse", juce::sendNotificationSync); // typed: the label has it already
+    const auto wide = own.getWidth();
+    own.setText ("Bass", juce::sendNotificationSync);
+    CHECK (own.getWidth() < wide);
+    const auto narrow = own.getWidth();
+    own.showEditor(); // room to type a longer one
+    CHECK (own.getWidth() > narrow);
+    CHECK_FALSE (sound.isVisible());
+    own.hideEditor (true);
+    CHECK (own.getWidth() == narrow);
+    CHECK (sound.isVisible());
+
+    own.setText (juce::String::repeatedString ("W", 64), juce::sendNotificationSync);
+    CHECK (own.getRight() <= sound.getX());
+    CHECK (sound.getWidth() > 0);
+    CHECK (sound.getRight() <= child (content, "connect").getX());
+
+    own.setText ("midnight reese", juce::sendNotificationSync);
+    CHECK_FALSE (sound.isVisible());
 }
