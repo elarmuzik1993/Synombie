@@ -88,9 +88,13 @@ void AgentApps::look (const std::string& url, bool isOn)
                         {
                             a.program = program;
                             if (a.signIns == signInsBefore)
+                            {
                                 a.status.signIn = signedIn;
+                                if (signedIn != SignIn::no)
+                                    a.status.signInProblem.clear();
+                            }
                             auto& state = a.status.state;
-                            if (state == State::working || (state == State::connected && ! program.empty()))
+                            if (state == State::working || state == State::connected)
                                 return;
                             if (program.empty())
                                 state = State::notFound;
@@ -142,14 +146,18 @@ void AgentApps::connect (AgentApp app, const std::string& url, const std::string
 {
     std::string program;
     change (app,
-            [&program] (App& a)
+            [&program, app] (App& a)
             {
                 const auto state = a.status.state;
+                if (a.program.empty() && state == State::connected) // from where SYNOMBIE does not look
+                    a.status.problem = "SYNOMBIE cannot find " + std::string (nameOf (app))
+                        + "'s command. Copy the line below into a terminal instead.";
                 if (a.program.empty() || state == State::working || state == State::looking)
                     return;
                 program = a.program;
                 a.status.state = State::working;
                 a.status.problem.clear();
+                a.status.signInProblem.clear();
                 a.status.expired = a.heard = a.outdated = false;
             });
     if (program.empty() || runner == nullptr)
@@ -192,6 +200,7 @@ void AgentApps::signIn (AgentApp app)
         program = a.program;
         a.status.signingIn = true;
         a.status.problem.clear();
+        a.status.signInProblem.clear();
         ++a.signIns;
         stopSignIn = false; // no other sign-in is there to miss it
     }
@@ -203,15 +212,15 @@ void AgentApps::signIn (AgentApp app)
             runner->run (signInCommand (app, program), signInTimeoutMs, stopSignIn);
             if (stop)
                 return;
-            const bool isIn = askSignIn (app, program) == SignIn::yes; // however it ended: the app knows
+            const auto now = askSignIn (app, program); // however it ended: the app knows
             change (app,
                     [&] (App& a)
                     {
                         a.status.signingIn = false;
-                        a.status.signIn = isIn ? SignIn::yes : SignIn::no;
+                        a.status.signIn = now;
                         ++a.signIns;
-                        if (! isIn && ! stopSignIn && a.status.state != State::connected)
-                            a.status.problem = "Sign-in did not finish. Try again, or sign in inside "
+                        if (now == SignIn::no && ! stopSignIn && a.status.state != State::connected)
+                            a.status.signInProblem = "Sign-in did not finish. Try again, or sign in inside "
                                 + std::string (nameOf (app)) + ".";
                     });
         });
@@ -235,6 +244,7 @@ void AgentApps::heardFrom (std::string_view clientName)
                         return;
                     a.status.state = State::connected;
                     a.status.problem.clear();
+                    a.status.signInProblem.clear();
                 });
 }
 

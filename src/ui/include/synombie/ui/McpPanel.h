@@ -76,6 +76,7 @@ private:
     bool asksForToken = false;             // New token was pressed once
     juce::String note;                     // what the last press came to
     bool showsTest = false;
+    bool waitsForSignIn = false; // Sign in was pressed while the other app signs in
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (McpPanel)
 };

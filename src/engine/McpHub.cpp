@@ -178,6 +178,11 @@ void McpHub::lookForApps()
     apps->look (endpointUrl (isOn ? server.getPort() : firstPort), isOn);
 }
 
+juce::String McpHub::getAddressProblem() const
+{
+    return server.isRunning() && ! hasUsualPort() ? addressTaken : "";
+}
+
 juce::String McpHub::connectApp (AgentApp app)
 {
     const bool wasOn = server.isRunning();

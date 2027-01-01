@@ -94,6 +94,7 @@ void McpPanel::startAfresh()
     asked.reset();
     asksForToken = false;
     showsTest = false;
+    waitsForSignIn = false;
     note.clear();
 }
 
@@ -147,10 +148,9 @@ void McpPanel::press (engine::AgentApp app, RowAction action)
             break;
         case RowAction::signIn:
             startAfresh();
-            for (const auto other : engine::agentApps) // one at a time
-                if (hub.getApps().status (other).signingIn)
-                    note = "Finish signing in to " + readable (engine::nameOf (other)) + " first, or cancel it.";
-            if (note.isEmpty())
+            waitsForSignIn = std::any_of (engine::agentApps.begin(), engine::agentApps.end(),
+                                          [&hub] (auto other) { return hub.getApps().status (other).signingIn; });
+            if (! waitsForSignIn) // one at a time
             {
                 last = app;
                 hub.getApps().signIn (app);
@@ -250,9 +250,24 @@ juce::String McpPanel::statusText() const
     if (hub.getProblem().isNotEmpty())
         return hub.getProblem();
 
-    if (last.has_value())
-        if (const auto now = hub.getApps().status (*last); ! now.problem.empty())
-            return readable (now.problem);
+    if (const auto taken = hub.getAddressProblem(); taken.isNotEmpty())
+        return taken;
+    if (waitsForSignIn)
+        for (const auto app : engine::agentApps)
+            if (hub.getApps().status (app).signingIn)
+                return "Finish signing in to " + readable (engine::nameOf (app)) + " first, or cancel it.";
+
+    const auto problemOf = [&hub] (engine::AgentApp app)
+    {
+        const auto now = hub.getApps().status (app);
+        return readable (now.problem.empty() ? now.signInProblem : now.problem);
+    };
+    if (last.has_value() && problemOf (*last).isNotEmpty())
+        return problemOf (*last);
+    if (! last.has_value() || hub.getApps().status (*last).state != State::setUp) // else what to ask it comes first
+        for (const auto app : engine::agentApps)
+            if (problemOf (app).isNotEmpty())
+                return problemOf (app);
 
     const auto any = [&hub] (std::initializer_list<State> states)
     {
@@ -266,8 +281,18 @@ juce::String McpPanel::statusText() const
     if (! hub.getServer().isRunning())
         return any ({ State::setUp, State::connected }) ? "Off. Press Turn on to let your AI apps reach SYNOMBIE."
                                                         : "Off. It turns on when you connect an app.";
-    if (any ({ State::setUp }))
-        return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart it.";
+    juce::String signedOut; // an app that is set up, and says so
+    for (const auto app : engine::agentApps)
+        if (const auto now = hub.getApps().status (app); now.state == State::setUp)
+        {
+            if (now.signIn != engine::SignIn::no)
+                return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart "
+                       "it.";
+            signedOut = readable (engine::nameOf (app));
+        }
+    if (signedOut.isNotEmpty())
+        return "SYNOMBIE is added to " + signedOut + ". Sign in, or if " + signedOut
+            + " already works, ask it for a sound.";
     return any ({ State::connected }) ? "On. Your AI apps can reach every open SYNOMBIE."
                                       : "On. The button beside your app is the next step.";
 }

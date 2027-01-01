@@ -17,14 +17,14 @@ The first row that fits is shown. "X" is the app's name.
 
 | | Line | When | Button | Second button |
 |---|---|---|---|---|
+| blue | `Finish signing in in your browser` | Sign in was pressed | `Cancel` | |
 | grey | `Checking...` | Looking for the app and its sign-in | | |
 | grey | `Not installed` | Its command is in none of the usual places | `Get X` | |
-| blue | `Finish signing in in your browser` | Sign in was pressed | `Cancel` | |
 | blue | `Connecting...` | Its setup command runs | | |
 | yellow | `Connection expired. Connect again` | There is a new token since it was connected | `Connect again` | |
 | yellow | `SYNOMBIE is turned off` | It is set up, and the endpoint is off | `Turn on` | |
 | green | `Connected` | It has reached SYNOMBIE since the plugin was loaded | `Test` | `Connect again` |
-| yellow | `Sign-in needed` | It says that nobody is signed in | `Sign in` | `Connect anyway` |
+| yellow | `Sign-in needed` | It says that nobody is signed in | `Sign in` | `Connect anyway`; once set up, `Connect again` |
 | yellow | `Almost done. Open a new chat in X and ask for a sound` | Set up, not heard from yet | `Test` | `Connect again` |
 | red | `Could not connect` | Setup failed; the line at the bottom says why | `Try again` | |
 | blue | `Ready. Press Connect (sign in to X first)` | It could not say whether anyone is signed in | `Connect` | |
@@ -79,6 +79,8 @@ what `Connect anyway` is for.
 - Found while building: the bottom line said that AI apps can reach SYNOMBIE when none was connected. It now says
   `Off. It turns on when you connect an app.` or `On. The button beside your app is the next step.` Pressing Sign in while
   the other app signs in says `Finish signing in to X first, or cancel it.`
+- From the review: after Connect anyway the bottom line says `SYNOMBIE is added to X. Sign in, or if X already works, ask it
+  for a sound.` It tells why an app is red in every window, and says at once when another DAW has SYNOMBIE's address.
 - Each row is two lines high, so that the long sentence fits; the panel grows by 32 pixels.
 - After a new token and a restart of the DAW, Antigravity can show `Almost done` instead of `Connection expired`: it lists
   the address but not whether the token is still good. `Connect again` is beside it.

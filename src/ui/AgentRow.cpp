@@ -11,6 +11,8 @@ AgentRow rowFor (const juce::String& appName, const engine::AgentApps::Status& s
     const RowButton again { RowAction::connect, "Connect again" };
 
     // The first that fits, as in the design's table: what has to happen first comes first.
+    if (status.signingIn)
+        return { "Finish signing in in your browser", Tone::next, { RowAction::cancelSignIn, "Cancel" }, {} };
     if (status.state == State::looking)
         return { "Checking...", Tone::idle, {}, {} };
     if (status.state == State::notFound)
@@ -19,8 +21,6 @@ AgentRow rowFor (const juce::String& appName, const engine::AgentApps::Status& s
                  gotPage ? RowButton { RowAction::checkAgain, "Check again" }
                          : RowButton { RowAction::get, "Get " + appName },
                  {} };
-    if (status.signingIn)
-        return { "Finish signing in in your browser", Tone::next, { RowAction::cancelSignIn, "Cancel" }, {} };
     if (status.state == State::working)
         return { "Connecting...", Tone::next, {}, {} };
     if (status.expired)
@@ -33,7 +33,9 @@ AgentRow rowFor (const juce::String& appName, const engine::AgentApps::Status& s
         return { "Sign-in needed",
                  Tone::attention,
                  { RowAction::signIn, "Sign in" },
-                 { RowAction::connect, "Connect anyway" } }; // the app may be wrong about it
+                 status.state == State::setUp
+                     ? again
+                     : RowButton { RowAction::connect, "Connect anyway" } }; // the app may be wrong about it
     if (status.state == State::setUp)
         return { "Almost done. Open a new chat in " + appName + " and ask for a sound", Tone::attention, test, again };
     if (! status.problem.empty())

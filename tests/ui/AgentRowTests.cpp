@@ -83,7 +83,13 @@ TEST_CASE ("each state of an app has its line and its next step (MCP-05)", "[ui]
 TEST_CASE ("where two lines fit an app, the one that helps first is shown (MCP-05)", "[ui][connect]")
 {
     check ({ { State::connected, {}, SignIn::no }, true, "Connected", Tone::good, test, connectAgain });
-    check ({ { State::setUp, {}, SignIn::no }, true, "Sign-in needed", Tone::attention, signIn, connectAnyway });
+    check ({ { State::setUp, {}, SignIn::no }, true, "Sign-in needed", Tone::attention, signIn, connectAgain });
+    check ({ { State::looking, {}, SignIn::no, true }, // the panel was opened again meanwhile
+             true,
+             "Finish signing in in your browser",
+             Tone::next,
+             { RowAction::cancelSignIn, "Cancel" },
+             none });
     check ({ { State::setUp, {}, SignIn::no }, false, "SYNOMBIE is turned off", Tone::attention, turnOn, none });
     check ({ { State::found, {}, SignIn::no, false, true }, false, expired, Tone::attention, connectAgain, none });
     check ({ { State::found, "Why.", SignIn::no }, true, "Sign-in needed", Tone::attention, signIn, connectAnyway });

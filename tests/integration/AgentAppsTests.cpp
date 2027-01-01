@@ -348,7 +348,8 @@ TEST_CASE ("signing in runs the app's own command, then asks the app (MCP-05)", 
     c.runner->signInHangs = false;
     auto now = settled (c.apps, app);
     CHECK (now.signIn == SignIn::no);
-    CHECK (now.problem == "Sign-in did not finish. Try again, or sign in inside " + std::string (nameOf (app)) + ".");
+    CHECK (now.signInProblem
+           == "Sign-in did not finish. Try again, or sign in inside " + std::string (nameOf (app)) + ".");
     CHECK (c.runner->signInCommands() == std::vector<Command> { signInCommand (app, program) });
 
     c.runner->signInEndsAs = SignIn::yes;
@@ -357,6 +358,47 @@ TEST_CASE ("signing in runs the app's own command, then asks the app (MCP-05)", 
     CHECK (now == AgentApps::Status { State::found, {}, SignIn::yes });
     CHECK (c.runner->signInCommands().size() == 2);
     CHECK (c.runner->commands().empty()); // nothing in its settings has changed
+}
+
+TEST_CASE ("a sign-in that did not finish is forgotten once the app says otherwise (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->claudeSignIn = c.runner->signInEndsAs = SignIn::no;
+    c.apps.signIn (AgentApp::claudeCode);
+    REQUIRE_FALSE (settled (c.apps, AgentApp::claudeCode).signInProblem.empty());
+    const auto later = GENERATE (SignIn::yes, SignIn::unknown); // signed in inside the app, as told
+    {
+        const std::scoped_lock lock (c.runner->mutex);
+        c.runner->claudeSignIn = later;
+    }
+    c.apps.look ({}, false);
+    CHECK (settled (c.apps, AgentApp::claudeCode) == AgentApps::Status { State::found, {}, later });
+}
+
+TEST_CASE ("after signing in, no clear answer is not taken for signed out (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->signInEndsAs = SignIn::unknown;
+    c.apps.signIn (AgentApp::antigravity);
+    CHECK (settled (c.apps, AgentApp::antigravity) == AgentApps::Status { State::found, {}, SignIn::unknown });
+}
+
+TEST_CASE ("an app that reached SYNOMBIE from an unusual place stays connected (MCP-05)", "[agents]")
+{
+    Connecting c;
+    {
+        const std::scoped_lock lock (c.runner->mutex);
+        c.runner->hasClaude = false;
+    }
+    c.apps.heardFrom ("claude-code");
+    c.apps.look ({}, false);
+    settled (c.apps, AgentApp::antigravity);
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::connected);
+    c.apps.connect (AgentApp::claudeCode, url, token);
+    const auto now = c.apps.status (AgentApp::claudeCode);
+    CHECK (now.state == State::connected);
+    CHECK (now.problem == "SYNOMBIE cannot find Claude Code's command. Copy the line below into a terminal instead.");
+    CHECK (c.runner->commands().empty());
 }
 
 TEST_CASE ("a sign-in can be given up, and begun again (MCP-05)", "[agents]")
@@ -389,6 +431,9 @@ TEST_CASE ("a sign-in holds up neither the other app nor closing the plugin (MCP
         std::this_thread::sleep_for (std::chrono::milliseconds (1));
     CHECK (c->apps.testResult() == "Works");
     CHECK (c->apps.status (AgentApp::claudeCode).signingIn);
+    while (c->runner->signInCommands().empty() && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    REQUIRE (c->runner->signInCommands().size() == 1); // it does run while the plugin closes
 
     const auto started = std::chrono::steady_clock::now();
     c.reset();

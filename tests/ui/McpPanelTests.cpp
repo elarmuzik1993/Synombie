@@ -405,6 +405,42 @@ TEST_CASE ("a second sign-in waits for the first, and the panel says so (MCP-05)
     p.button ("antigravityFirst").onClick();
     CHECK (p.text ("status") == "Finish signing in to Claude Code first, or cancel it.");
     CHECK (p.text ("antigravityState") == "Sign-in needed");
+
+    p.runner->signInHangs = false;
+    p.settle(); // Claude Code is signed in: nothing is left to wait for
+    CHECK (p.text ("status") == "Off. It turns on when you connect an app.");
+}
+
+TEST_CASE ("why an app is red is told in every window (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.button ("toggle").onClick();
+    p.settle();
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    p.runner->answers = { { false, false, -1, {} } };
+    p.button ("claudeCodeFirst").onClick();
+    p.button ("claudeCodeFirst").onClick();
+    p.settle();
+    REQUIRE (p.text ("claudeCodeState") == "Could not connect");
+
+    ui::McpPanel another (p.synth); // as in a window that is opened later
+    another.refresh();
+    const auto* status = dynamic_cast<juce::Label*> (another.findChildWithID ("status"));
+    REQUIRE (status != nullptr);
+    CHECK (status->getText().startsWith ("SYNOMBIE could not start Claude Code's setup."));
+}
+
+TEST_CASE ("with its address taken, SYNOMBIE says so when turned on (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    juce::StreamingSocket otherDaw;
+    REQUIRE (otherDaw.createListener (p.port, "127.0.0.1"));
+    p.button ("toggle").onClick();
+    p.settle();
+    REQUIRE (p.isOn());
+    CHECK (p.text ("status")
+           == "Another DAW already uses SYNOMBIE's address. Close SYNOMBIE there, then connect again.");
 }
 
 TEST_CASE ("with no app connected the status claims no connection (MCP-05)", "[ui][mcp][connect]")
@@ -432,6 +468,10 @@ TEST_CASE ("who seems not signed in can connect all the same (MCP-05)", "[ui][mc
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
     CHECK (p.changes().size() == 1);
+    CHECK (p.text ("antigravityState") == "Sign-in needed");
+    CHECK (p.button ("antigravitySecond").getButtonText() == "Connect again");
+    CHECK (p.text ("status")
+           == "SYNOMBIE is added to Antigravity. Sign in, or if Antigravity already works, ask it for a sound.");
 }
 
 TEST_CASE ("an app that is not there can be got, and is then looked for again (MCP-05)", "[ui][mcp][connect]")

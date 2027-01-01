@@ -90,6 +90,9 @@ public:
         that one. */
     bool hasUsualPort() const noexcept { return server.getPort() == firstPort; }
 
+    /** For the user, when the endpoint runs on another port; else empty. */
+    juce::String getAddressProblem() const;
+
     /** Why the last switchOn() or renewToken() failed, for the user; empty when it went well. */
     const juce::String& getProblem() const noexcept { return problem; }
 

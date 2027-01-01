@@ -49,10 +49,11 @@ public:
             connected // it has reached SYNOMBIE since the plugin was loaded
         };
         State state = State::notFound;
-        std::string problem; // why connecting or signing in failed, one plain sentence without the token
+        std::string problem; // why connecting failed, one plain sentence without the token
         SignIn signIn = SignIn::unknown;
-        bool signingIn = false; // its sign-in command runs: the browser waits for the user
-        bool expired = false;   // it was set up, and there has been a new token since
+        bool signingIn = false;       // its sign-in command runs: the browser waits for the user
+        bool expired = false;         // it was set up, and there has been a new token since
+        std::string signInProblem {}; // as `problem`, for signing in; gone once the app no longer says "signed out"
         bool operator== (const Status&) const = default;
     };
     Status status (AgentApp app) const;
