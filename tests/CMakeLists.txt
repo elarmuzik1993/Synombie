@@ -81,6 +81,7 @@ target_sources(synombie_engine_tests PRIVATE
     integration/PatchBindingTests.cpp
     integration/PresetLibraryTests.cpp
     integration/ProcessorTests.cpp
+    integration/SaveSoundTests.cpp
     integration/SoundCheckTests.cpp
     integration/TempoTests.cpp
     integration/SoundGuideTests.cpp

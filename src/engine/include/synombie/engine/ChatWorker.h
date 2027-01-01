@@ -140,6 +140,11 @@ public:
         runs. False for an entry that is gone, saved already or on its way. */
     bool saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done);
 
+    /** Saves what is heard now to the library under the user's own name for it (LIB-09), whoever made it, also with
+        the chat off or a turn running. Not an edit, and decides nothing that waits. The current result is saved as
+        saveResult() does. `done` hears what came of it, as saveResult()'s does. */
+    void saveSound (PresetLabel label, std::function<void (const SavedResult&)> done);
+
     /** The result whose sound plays now, with the user's own tweaks if any: what a thumb up or down is about.
         None while a turn runs, or once an agent, a preset or a project has changed the sound. */
     std::optional<std::uint64_t> currentResult() const noexcept;
@@ -218,6 +223,11 @@ private:
 
     /** Keeps what the user changed by hand in the current result, before the sound changes or is saved. */
     void noteTweaks();
+
+    /** Has the I/O worker save a copy of an entry. With `id` that History entry, if it is not saved yet, then counts
+        as saved, and as liked. */
+    void writeToLibrary (std::optional<std::uint64_t> id, History::Entry copy, std::optional<PresetLabel> label,
+                         std::function<void (const SavedResult&)> done);
 
     Reply finish();
 

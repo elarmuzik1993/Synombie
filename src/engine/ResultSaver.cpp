@@ -20,6 +20,8 @@ using json = nlohmann::json;
 
 constexpr int nameCharacters = 40;
 constexpr int numbersTried = 1000;
+constexpr int longestName = 64; // of a preset, in characters
+constexpr int mostTags = 8;
 
 juce::String toJuce (const std::string& text)
 {
@@ -48,7 +50,10 @@ juce::String unusedName (const storage::PresetLibrary& library, const juce::Stri
 
     auto name = wanted;
     for (int i = 2; taken.contains (name, true) && i <= numbersTried; ++i)
-        name = wanted + " " + juce::String (i);
+    {
+        const auto number = " " + juce::String (i);
+        name = wanted.substring (0, longestName - number.length()).trimEnd() + number;
+    }
     return name; // still taken after that many: save() refuses it
 }
 
@@ -73,6 +78,23 @@ storage::PresetLibrary::Preview previewOf (const patch::PatchState& state, const
 }
 } // namespace
 
+bool isPresetName (const juce::String& trimmed)
+{
+    for (auto c = trimmed.getCharPointer(); ! c.isEmpty(); ++c)
+        if (*c < 0x20 || *c == 0x7f)
+            return false;
+    return trimmed.isNotEmpty() && trimmed.length() <= longestName;
+}
+
+juce::StringArray tagsIn (const juce::String& typed)
+{
+    auto tags = juce::StringArray::fromTokens (typed, ",", {});
+    tags.trim();
+    tags.removeEmptyStrings();
+    tags.removeDuplicates (true);
+    return tags;
+}
+
 json tasteOf (const History::Entry& entry)
 {
     using Decision = History::Decision;
@@ -91,12 +113,23 @@ json tasteOf (const History::Entry& entry)
 }
 
 SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry,
-                           const render::Tempo& tempo)
+                           const render::Tempo& tempo, const std::optional<PresetLabel>& label)
 {
+    if (label)
+    {
+        const auto wanted = label->name.trim();
+        if (! isPresetName (wanted))
+            return { {}, {}, "Give it a name of 1 to 64 characters.", {} };
+        if (label->tags.size() > mostTags)
+            return { {}, {}, "Use up to 8 tags.", {} };
+        if (const auto unused = unusedName (library, wanted); unused != wanted)
+            return { {}, {}, "There is a sound named \"" + wanted.toStdString() + "\" already.", unused.toStdString() };
+    }
+
     render::Note testNote;
     testNote.tempo = tempo;
     const auto prompt = agent::maskKeys (entry.prompt.toStdString());
-    const auto name = unusedName (library, nameFrom (toJuce (prompt))).toStdString();
+    const auto name = (label ? label->name.trim() : unusedName (library, nameFrom (toJuce (prompt)))).toStdString();
     const auto measurements = json::parse (renderAndAnalyze (entry.tweaked.value_or (entry.patch), testNote));
 
     // A loaded preset's name stays with the patch through later edits: what this sound grew from.
@@ -104,17 +137,27 @@ SavedResult saveToLibrary (const storage::PresetLibrary& library, const History:
     const auto untouched = patch::PatchState().meta.value ("name", std::string());
 
     auto state = entry.tweaked.value_or (entry.patch);
-    state.meta = { { "name", name }, { "tags", tools::tagsFor (prompt, measurements) } };
-    const json info { { "created", entry.made.toISO8601 (true).toStdString() },
-                      { "prompt", prompt },
-                      { "provider", entry.provider.toStdString() },
-                      { "model", entry.model.toStdString() },
-                      { "measurements", measurements },
-                      { "taste", tasteOf (entry) },
-                      { "parent", grewFrom.empty() || grewFrom == untouched ? json() : json (grewFrom) } };
+    auto tags = json::array();
+    if (label)
+        for (const auto& tag : label->tags)
+            tags.push_back (tag.toStdString());
+    else
+        tags = tools::tagsFor (prompt, measurements);
+    state.meta = { { "name", name }, { "tags", std::move (tags) } };
+
+    json info { { "created", entry.made.toISO8601 (true).toStdString() },
+                { "measurements", measurements },
+                { "parent", grewFrom.empty() || grewFrom == untouched ? json() : json (grewFrom) } };
+    if (! prompt.empty())
+    {
+        info["prompt"] = prompt;
+        info["provider"] = entry.provider.toStdString();
+        info["model"] = entry.model.toStdString();
+        info["taste"] = tasteOf (entry);
+    }
     const auto preview = previewOf (state, tempo);
     const auto saved = library.save (state, info, &preview);
-    return { name, saved.folder, saved.error };
+    return { name, saved.folder, saved.error, {} };
 }
 
 } // namespace synombie::engine

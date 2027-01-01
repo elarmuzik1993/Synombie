@@ -1,6 +1,7 @@
 #include "synombie/engine/ToolRunner.h"
 
 #include "synombie/ears/Drift.h"
+#include "synombie/engine/ResultSaver.h"
 #include "synombie/engine/SoundCheck.h"
 #include "synombie/patch/Diff.h"
 #include "synombie/render/Variations.h"
@@ -67,10 +68,7 @@ std::string presetNameIn (const json& args)
     if (it == args.end() || ! it->is_string())
         return {};
     const auto name = juce::String::fromUTF8 (it->get<std::string>().c_str()).trim();
-    for (auto c = name.getCharPointer(); ! c.isEmpty(); ++c)
-        if (*c < 0x20 || *c == 0x7f)
-            return {};
-    return name.length() <= 64 ? name.toStdString() : std::string();
+    return isPresetName (name) ? name.toStdString() : std::string();
 }
 
 } // namespace
