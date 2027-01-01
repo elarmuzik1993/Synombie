@@ -59,8 +59,8 @@ struct Panel
             [this]
             {
                 for (const auto app : engine::agentApps)
-                    if (const auto now = hub->getApps().status (app).state;
-                        now == State::looking || now == State::working)
+                    if (const auto now = hub->getApps().status (app);
+                        now.state == State::looking || now.state == State::working || now.signingIn)
                         return false;
                 return true;
             });
@@ -125,23 +125,23 @@ juce::String allText (juce::Component& c)
 TEST_CASE ("opening the Connect panel looks for the apps and changes nothing (MCP-05)", "[ui][mcp][connect]")
 {
     Panel p;
-    CHECK (p.text ("claudeCodeState") == "Found on this computer");
-    CHECK (p.text ("antigravityState") == "Found on this computer");
-    CHECK (p.button ("antigravityConnect").isVisible());
-    CHECK_FALSE (p.button ("antigravityTest").isVisible());
+    CHECK (p.text ("claudeCodeState") == "Ready. Press Connect");
+    CHECK (p.text ("antigravityState") == "Ready. Press Connect");
+    CHECK (p.button ("antigravityFirst").isVisible());
+    CHECK_FALSE (p.button ("antigravitySecond").isVisible());
     CHECK_FALSE (p.isOn());
     CHECK (p.changes().empty());
 
     p.runner->hasAntigravity = false;
     p.open();
-    CHECK (p.text ("antigravityState") == "Not found on this computer");
-    CHECK_FALSE (p.button ("antigravityConnect").isVisible());
+    CHECK (p.text ("antigravityState") == "Not installed");
+    CHECK (p.button ("antigravityFirst").getButtonText() == "Get Antigravity");
 }
 
 TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui][mcp][connect]")
 {
     Panel p;
-    auto& connect = p.button ("antigravityConnect");
+    auto& connect = p.button ("antigravityFirst");
     connect.onClick();
     CHECK (p.text ("antigravityState") == "Add SYNOMBIE to Antigravity?");
     CHECK (connect.getButtonText() == "Yes, add it");
@@ -150,7 +150,7 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     p.open(); // forgets the question
     CHECK (connect.getButtonText() == "Connect");
     connect.onClick();
-    p.button ("claudeCodeConnect").onClick(); // one question at a time
+    p.button ("claudeCodeFirst").onClick(); // one question at a time
     CHECK (connect.getButtonText() == "Connect");
     CHECK (p.changes().empty());
 
@@ -163,10 +163,10 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     CHECK (p.changes()
            == std::vector<engine::Command> { engine::addCommand (AgentApp::antigravity, "/fake/agy",
                                                                  engine::endpointUrl (p.port), p.hub->getToken()) });
-    CHECK (p.text ("antigravityState") == "Added. Open a new chat in Antigravity.");
+    CHECK (p.text ("antigravityState") == "Almost done. Open a new chat in Antigravity and ask for a sound");
     CHECK (p.text ("status").startsWith ("Try asking: \"Make a dark reese bass in SYNOMBIE.\""));
-    CHECK (connect.getButtonText() == "Connect again");
-    CHECK (p.button ("antigravityTest").isVisible());
+    CHECK (connect.getButtonText() == "Test");
+    CHECK (p.button ("antigravitySecond").getButtonText() == "Connect again");
 
     p.hub->clientConnected ("antigravity-client");
     p.panel.refresh();
@@ -174,8 +174,8 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
 
     p.button ("toggle").onClick();
     CHECK_FALSE (p.isOn());
-    CHECK (p.text ("antigravityState") == "Set up, but SYNOMBIE is turned off");
-    CHECK_FALSE (p.button ("antigravityTest").isVisible());
+    CHECK (p.text ("antigravityState") == "SYNOMBIE is turned off");
+    CHECK_FALSE (p.button ("antigravitySecond").isVisible());
 }
 
 TEST_CASE ("while an app is being set up the panel says so, and then why it failed (MCP-05)", "[ui][mcp][connect]")
@@ -183,15 +183,15 @@ TEST_CASE ("while an app is being set up the panel says so, and then why it fail
     Panel p;
     p.runner->hangs = true;
     p.runner->answers = { { true, false, 1, "no" } };
-    p.button ("claudeCodeConnect").onClick();
-    p.button ("claudeCodeConnect").onClick();
+    p.button ("claudeCodeFirst").onClick();
+    p.button ("claudeCodeFirst").onClick();
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
     CHECK (p.text ("claudeCodeState") == "Connecting...");
-    CHECK_FALSE (p.button ("claudeCodeConnect").isVisible());
+    CHECK_FALSE (p.button ("claudeCodeFirst").isVisible());
     p.runner->hangs = false;
     p.settle();
-    CHECK (p.text ("claudeCodeState") == "Found on this computer");
+    CHECK (p.text ("claudeCodeState") == "Could not connect");
     CHECK (p.text ("status").startsWith ("Claude Code refused the connection."));
 }
 
@@ -205,9 +205,10 @@ TEST_CASE ("when another DAW has the address, nothing is changed (MCP-05)", "[ui
     if (wasOn)
         p.button ("toggle").onClick();
     REQUIRE (p.isOn() == wasOn);
+    p.settle();
 
-    p.button ("antigravityConnect").onClick();
-    p.button ("antigravityConnect").onClick();
+    p.button ("antigravityFirst").onClick();
+    p.button ("antigravityFirst").onClick();
     CHECK (p.text ("status") == why);
     CHECK (p.isOn() == wasOn);
     p.settle();
@@ -245,8 +246,8 @@ TEST_CASE ("the line to copy goes to the clipboard, and its token nowhere else (
     CHECK_FALSE (allText (p.panel).contains (token));
 
     p.runner->answers = { { true, false, 1, token.toStdString() } }; // an app that says it back
-    p.button ("claudeCodeConnect").onClick();
-    p.button ("claudeCodeConnect").onClick();
+    p.button ("claudeCodeFirst").onClick();
+    p.button ("claudeCodeFirst").onClick();
     p.settle();
     CHECK (p.text ("status").startsWith ("Claude Code refused"));
     CHECK_FALSE (allText (p.editor).contains (token));
@@ -256,12 +257,12 @@ TEST_CASE ("Test says whether the connection works (MCP-05)", "[ui][mcp][connect
 {
     Panel p;
     p.synth.renameInstance ("Bass");
-    p.button ("antigravityConnect").onClick();
-    p.button ("antigravityConnect").onClick();
+    p.button ("antigravityFirst").onClick();
+    p.button ("antigravityFirst").onClick();
     p.settle();
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
-    p.button ("antigravityTest").onClick();
+    p.button ("antigravityFirst").onClick();
     CHECK (p.text ("status") == "Testing...");
     p.until ([&p] { return p.hub->getApps().testResult() != "Testing..."; });
     CHECK (p.text ("status") == "Works: Bass");
@@ -284,15 +285,15 @@ TEST_CASE ("a new token is asked for twice, and the apps are to be connected aga
     CHECK (p.hub->getToken() == first);
     p.button ("newToken").onClick();
     CHECK (p.hub->getToken() != first);
-    CHECK (p.text ("claudeCodeState") == "Found on this computer");
-    CHECK (p.button ("claudeCodeConnect").isVisible());
+    CHECK (p.text ("claudeCodeState") == "Connection expired. Connect again");
+    CHECK (p.button ("claudeCodeFirst").isVisible());
 }
 
 TEST_CASE ("after a new token an app that still lists SYNOMBIE can be connected again (NFR-07)", "[ui][mcp][connect]")
 {
     Panel p;
-    p.button ("antigravityConnect").onClick();
-    p.button ("antigravityConnect").onClick();
+    p.button ("antigravityFirst").onClick();
+    p.button ("antigravityFirst").onClick();
     p.settle();
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
@@ -302,8 +303,8 @@ TEST_CASE ("after a new token an app that still lists SYNOMBIE can be connected 
                                                   "synombie  http  enabled  " + engine::endpointUrl (p.port) };
     p.runner->answers = { { true, false, 1, {} }, listed }; // it has the address, and the old token
     p.open();
-    CHECK (p.text ("antigravityState") == "Found on this computer");
-    CHECK (p.button ("antigravityConnect").isVisible());
+    CHECK (p.text ("antigravityState") == "Connection expired. Connect again");
+    CHECK (p.button ("antigravityFirst").isVisible());
 }
 
 TEST_CASE ("an app that is set up can be connected again, when asked twice (MCP-05)", "[ui][mcp][connect]")
@@ -315,15 +316,16 @@ TEST_CASE ("an app that is set up can be connected again, when asked twice (MCP-
         SKIP ("the port was taken meanwhile");
     p.hub->clientConnected ("antigravity-client");
     p.panel.refresh();
-    auto& connect = p.button ("antigravityConnect");
-    REQUIRE (connect.isVisible());
-    CHECK (connect.getButtonText() == "Connect again");
+    auto& again = p.button ("antigravitySecond");
+    REQUIRE (again.isVisible());
+    CHECK (again.getButtonText() == "Connect again");
     const auto before = p.runner->commands().size();
-    connect.onClick();
+    again.onClick();
     CHECK (p.text ("antigravityState") == "Connect Antigravity again?");
-    CHECK (connect.getButtonText() == "Yes, connect");
+    CHECK (p.button ("antigravityFirst").getButtonText() == "Yes, connect");
+    CHECK_FALSE (again.isVisible()); // one answer to one question
     CHECK (p.runner->commands().size() == before);
-    connect.onClick();
+    p.button ("antigravityFirst").onClick();
     p.settle();
     CHECK (p.runner->commands().size() == before + 1);
 }
@@ -338,12 +340,12 @@ TEST_CASE ("the status is about the app that was pressed last (MCP-05)", "[ui][m
         p.settle();
     };
     p.runner->answers = { { true, false, 1, "no" }, { true, false, 1, "no" } };
-    connect ("claudeCodeConnect");
+    connect ("claudeCodeFirst");
     if (! p.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
-    connect ("antigravityConnect");
+    connect ("antigravityFirst");
     CHECK (p.text ("status").startsWith ("Antigravity refused"));
-    connect ("antigravityConnect"); // well, this time
+    connect ("antigravityFirst"); // well, this time
     CHECK (p.text ("status").startsWith ("Try asking"));
 }
 
@@ -356,16 +358,161 @@ TEST_CASE ("with an app set up and SYNOMBIE off, the status names the button tha
     CHECK (p.text ("status") == "Off. Press Turn on to let your AI apps reach SYNOMBIE.");
 }
 
+TEST_CASE ("who is not signed in can sign in from the panel (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.runner->claudeSignIn = engine::SignIn::no;
+    p.open();
+    auto& first = p.button ("claudeCodeFirst");
+    auto& second = p.button ("claudeCodeSecond");
+    CHECK (p.text ("claudeCodeState") == "Sign-in needed");
+    CHECK (first.getButtonText() == "Sign in");
+    CHECK (first.getTitle() == "Sign in: Claude Code");
+    CHECK (second.getButtonText() == "Connect anyway");
+
+    p.runner->signInHangs = true;
+    first.onClick();
+    CHECK (p.text ("claudeCodeState") == "Finish signing in in your browser");
+    CHECK (first.getButtonText() == "Cancel");
+    CHECK_FALSE (second.isVisible());
+    first.onClick();
+    p.settle();
+    CHECK (p.text ("claudeCodeState") == "Sign-in needed");
+
+    p.runner->signInHangs = false;
+    p.runner->signInEndsAs = engine::SignIn::no;
+    first.onClick();
+    p.settle();
+    CHECK (p.text ("status") == "Sign-in did not finish. Try again, or sign in inside Claude Code.");
+
+    p.runner->signInEndsAs = engine::SignIn::yes;
+    first.onClick();
+    p.settle();
+    CHECK (p.text ("claudeCodeState") == "Ready. Press Connect");
+    CHECK (first.getButtonText() == "Connect");
+    CHECK (p.changes().empty());
+    CHECK_FALSE (allText (p.editor).contains (test::FakeCommandRunner::email));
+}
+
+TEST_CASE ("who seems not signed in can connect all the same (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.runner->antigravitySignIn = engine::SignIn::no;
+    p.open();
+    p.button ("antigravitySecond").onClick();
+    CHECK (p.text ("antigravityState") == "Add SYNOMBIE to Antigravity?");
+    CHECK (p.changes().empty());
+    p.button ("antigravityFirst").onClick();
+    p.settle();
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    CHECK (p.changes().size() == 1);
+}
+
+TEST_CASE ("an app that is not there can be got, and is then looked for again (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    std::vector<juce::String> opened;
+    p.panel.onOpen = [&opened] (const juce::URL& page) { opened.push_back (page.toString (true)); };
+    p.runner->hasClaude = false;
+    p.open();
+    auto& first = p.button ("claudeCodeFirst");
+    CHECK (first.getButtonText() == "Get Claude Code");
+    first.onClick();
+    CHECK (opened == std::vector<juce::String> { juce::String (std::string (engine::pageOf (AgentApp::claudeCode))) });
+    CHECK (first.getButtonText() == "Check again");
+    first.onClick();
+    p.settle();
+    CHECK (first.getButtonText() == "Check again"); // not there yet
+    p.runner->hasClaude = true;
+    first.onClick();
+    p.settle();
+    CHECK (p.text ("claudeCodeState") == "Ready. Press Connect");
+    CHECK (opened.size() == 1);
+}
+
+TEST_CASE ("SYNOMBIE can be turned on from the row of an app that needs it (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.hub->clientConnected ("claude-code");
+    p.panel.refresh();
+    CHECK (p.text ("claudeCodeState") == "SYNOMBIE is turned off");
+    p.button ("claudeCodeFirst").onClick();
+    CHECK (p.isOn());
+    CHECK (p.text ("claudeCodeState") == "Connected");
+}
+
 TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
 {
     Panel p;
     const auto scale = GENERATE (0.6, 1.0, 1.5);
     const auto& content = p.editor.getContent();
     p.editor.setSize (juce::roundToInt (content.getWidth() * scale), juce::roundToInt (content.getHeight() * scale));
+
+    enum class Shown
+    {
+        ready,
+        asked,
+        gone,
+        signedOut,
+        unknown,
+        signingIn,
+        failed,
+        almost,
+        connected,
+        expired,
+        off
+    };
+    const auto shows =
+        GENERATE (Shown::ready, Shown::asked, Shown::gone, Shown::signedOut, Shown::unknown, Shown::signingIn,
+                  Shown::failed, Shown::almost, Shown::connected, Shown::expired, Shown::off);
+    INFO ("state " << static_cast<int> (shows));
+    using engine::SignIn;
+    if (shows == Shown::gone)
+        p.runner->hasClaude = p.runner->hasAntigravity = false;
+    if (shows == Shown::signedOut || shows == Shown::signingIn)
+        p.runner->claudeSignIn = p.runner->antigravitySignIn = SignIn::no;
+    if (shows == Shown::unknown)
+        p.runner->claudeSignIn = p.runner->antigravitySignIn = SignIn::unknown;
     p.button ("toggle").onClick();
     p.settle();
-    p.button ("antigravityConnect").onClick();
+    if (shows == Shown::asked)
+        p.button ("antigravityFirst").onClick();
+    if (shows == Shown::signingIn)
+    {
+        p.runner->signInHangs = true;
+        p.button ("claudeCodeFirst").onClick();
+    }
+    if (shows == Shown::failed || shows == Shown::almost)
+    {
+        if (! p.hub->hasUsualPort())
+            SKIP ("the port was taken meanwhile");
+        if (shows == Shown::failed)
+            p.runner->answers = { { false, false, -1, {} } };
+        p.button ("claudeCodeFirst").onClick();
+        p.button ("claudeCodeFirst").onClick();
+        p.settle();
+    }
+    if (shows == Shown::connected || shows == Shown::expired || shows == Shown::off)
+        for (const auto* name : { "claude-code", "antigravity" })
+            p.hub->clientConnected (name);
+    if (shows == Shown::expired)
+        p.hub->renewToken();
+    if (shows == Shown::off)
+        p.hub->switchOn (false);
+    p.panel.refresh();
 
+    for (const auto* id : { "claudeCodeState", "antigravityState", "status" })
+    {
+        const auto& label = dynamic_cast<juce::Label&> (*p.panel.findChildWithID (id));
+        INFO (label.getText());
+        const auto room = label.getBorderSize().subtractedFrom (label.getLocalBounds());
+        juce::AttributedString text;
+        text.append (label.getText(), label.getFont());
+        juce::TextLayout laidOut;
+        laidOut.createLayout (text, static_cast<float> (room.getWidth()));
+        CHECK (laidOut.getHeight() <= static_cast<float> (room.getHeight()));
+    }
     CHECK (content.getLocalBounds().contains (p.panel.getBounds()));
     std::vector<juce::Component*> shown;
     for (auto* child : p.panel.getChildren())
