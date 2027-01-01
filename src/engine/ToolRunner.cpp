@@ -151,7 +151,8 @@ tools::ToolResult ToolRunner::undo()
             if (agentSteps.empty())
                 return { true, "You have no edit to undo." };
             const auto& last = agentSteps.back();
-            if (b.patch().newestStep() != last.number || now != last.after)
+            if (b.patch().newestStep() != last.number
+                || ! patch::diff (last.after, now).empty()) // naming the sound since is no change
             {
                 const auto since = patch::describeDiff (patch::diff (last.after, now));
                 return { true,
@@ -258,6 +259,23 @@ tools::ToolResult ToolRunner::applyVariation (const json& args)
         });
 }
 
+tools::ToolResult ToolRunner::nameSound (const json& args)
+{
+    const auto name = presetNameIn (args);
+    if (name.empty() || name == patch::unnamed)
+        return { true, "name must be a string of 1 to 64 characters, with no line breaks, and not Init." };
+    return editOnMessageThread (
+        [this, name] (PatchBinding& b)
+        {
+            return edit (b, "Name " + name,
+                         [&] (patch::Patch& p)
+                         {
+                             p.setName (name);
+                             return tools::ToolResult { false, json { { "name", name } }.dump() };
+                         });
+        });
+}
+
 tools::ToolResult ToolRunner::savePreset (const json& args)
 {
     const auto name = presetNameIn (args);
@@ -352,12 +370,21 @@ tools::ToolResult ToolRunner::run (const std::string& name, const json& args)
         // A copy of the patch from the message thread; the work happens here, on the worker (R60).
         const auto state = std::make_shared<patch::PatchState>();
         const auto copied = copyPatch (state);
-        return copied.isError ? copied : tools::ToolResult { false, renderAndAnalyze (*state, *note) };
+        if (copied.isError)
+            return copied;
+        auto heard = json::parse (renderAndAnalyze (*state, *note));
+        const auto soundName = patch::nameOf (*state);
+        heard["name"] = soundName.empty() ? json() : json (soundName);
+        if (soundName.empty())
+            heard["reminder"] = "This sound has no name yet. When it is finished, call name_sound.";
+        return { false, heard.dump() };
     }
     if (name == "make_variations")
         return makeVariations (args);
     if (name == "apply_variation")
         return applyVariation (args);
+    if (name == "name_sound")
+        return nameSound (args);
     if (name == "save_preset")
         return savePreset (args);
     if (name == "list_presets")

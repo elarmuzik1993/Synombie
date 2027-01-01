@@ -114,6 +114,10 @@ public:
         track name, else the patch's, else the product's; numbered when another has it. Message thread. */
     std::string getInstanceName();
 
+    /** The sound's own name when the instance goes by another, typed or the track's (SND-06); empty when it has none
+        or both are the same but for case. Message thread. */
+    std::string getSoundName() const;
+
     /** The user's own name for this instance, kept with the DAW project and not in the patch; an empty one gives the
         choice back. Message thread. */
     void renameInstance (const juce::String& name);

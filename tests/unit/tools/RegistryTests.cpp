@@ -117,3 +117,10 @@ TEST_CASE ("with several instances, MCP's tools take one by name (MCP-03)", "[to
         CHECK (tool.inputSchema == plain[i].inputSchema); // nothing else differs from the chat's
     }
 }
+
+TEST_CASE ("the chat and MCP are told to name a finished sound (SND-06)", "[tools][name]")
+{
+    REQUIRE (tools::findTool ("name_sound") != nullptr);
+    CHECK (tools::needsInstance ("name_sound"));
+    CHECK_THAT (tools::instructions(), ContainsSubstring ("name_sound"));
+}

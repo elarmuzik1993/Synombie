@@ -15,9 +15,9 @@
 namespace synombie::ui
 {
 
-/** The editor: a title, this instance's name beside it (HST-04, component id instanceName; a click edits it), the
-    knob page generated from the schema (RDD SCH-06), the mod routes
-    beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
+/** The editor: a title, this instance's name beside it (HST-04, component id instanceName; a click edits it) and
+    the sound's when that is another (SND-06, soundName), the knob page generated from the schema (RDD SCH-06), the mod
+   routes beside it (ENG-05) and the chat (CHT-01) under those. The switch in the header (CHT-06, component id
     chatSwitch) hides the chat, whose room the routes take; History (LIB-02, component id history),
     Save (LIB-09, saveSound), Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Save and
     Connect each open a panel over the knobs, one at a time; a click elsewhere closes it. An LFO's Edit shape opens the
@@ -69,12 +69,16 @@ private:
     void showConnect (bool open);
     void showSave (bool open);
     void showName();
+    void placeNames();
 
     engine::SynthProcessor& synth;
     engine::ChatWorker& chat;
     juce::Component content; // before what lies on it
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
     juce::Label instanceName;
+    juce::Label soundName;
+    juce::Rectangle<int> nameArea; // of the two
+    juce::String placedNames;      // what they said when last laid out
     juce::Label hint;
     juce::ToggleButton chatSwitch { "Chat" };
     juce::TextButton connectButton { "Connect" };

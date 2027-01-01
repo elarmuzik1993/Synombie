@@ -328,11 +328,19 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
     engine::SynthProcessor processor;
     auto disk = std::make_shared<storage::IoWorker>();
     auto& binding = processor.getPatchBinding();
+    std::string soundName; // what the model calls its sound; empty: it does not name it
     auto chat = std::make_unique<engine::ChatWorker> (
         binding,
         std::make_unique<test::ScriptedModel> (
-            [] (const Results& results, int turn)
-            { return results.empty() ? setsCutoff (400.0 + turn) : Says { "Done." }; }),
+            [&soundName] (const Results& results, int turn)
+            {
+                if (! results.empty())
+                    return Says { "Done." };
+                auto says = setsCutoff (400.0 + turn);
+                if (! soundName.empty())
+                    says.calls.push_back ({ "name_sound", { { "name", soundName } } });
+                return says;
+            }),
         library, std::make_shared<storage::UserSettings>(), nullptr, disk);
     const auto turn = [&chat] (const juce::String& prompt)
     {
@@ -418,6 +426,23 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
             if (entry.name == "darker 2")
                 CHECK (Json::parse (entry.folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
                        == "Darker");
+    }
+    SECTION ("a sound the AI named is saved under that name, its parent still the preset (SND-06)")
+    {
+        auto preset = patch::PatchState();
+        preset.meta = { { "name", "Darker" }, { "tags", Json::array() } };
+        chat->accept();
+        binding.edit (
+            [&] (patch::Patch& p)
+            {
+                p.replace (preset);
+                return true;
+            });
+        soundName = "Ice";
+        save (turn ("colder"));
+        CHECK (saved->name == "Ice");
+        CHECK (Json::parse (saved->folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
+               == "Darker");
     }
     SECTION ("a preset is listed and loaded back as one undo step, with the chat off too (LIB-04, LIB-08)")
     {
@@ -720,4 +745,36 @@ TEST_CASE ("a project loaded during a turn is not edited by the rest of it", "[e
     CHECK_THAT (told, ContainsSubstring ("reloaded"));
     CHECK (reply.changes.empty());
     CHECK (f.patch().state().value ("filter.cutoff_hz") == Catch::Approx (8000.0));
+}
+
+TEST_CASE ("a turn names its sound, and Reject and Undo bring the old name back (SND-06)", "[engine][chat][name]")
+{
+    Fixture f (
+        [] (const Results& results, int)
+        {
+            if (! results.empty())
+                return Says { "Done." };
+            auto says = setsCutoff (900);
+            says.calls.push_back ({ "name_sound", { { "name", "Midnight Reese" } } });
+            return says;
+        });
+    const auto name = [&f] { return patch::nameOf (f.patch().state()); };
+
+    f.turn ("a dark reese");
+    CHECK (f.chat->isUndecided());
+    CHECK (name() == "Midnight Reese");
+
+    engine::McpTools agent (f.processor.getPatchBinding());
+    CHECK (agent.call ("name_sound", R"({"name":"Someone Else's"})").isError);
+    CHECK (name() == "Midnight Reese");
+
+    f.chat->accept();
+    CHECK (name() == "Midnight Reese");
+    f.chat->undo();
+    CHECK (name().empty());
+
+    f.turn ("again");
+    CHECK (name() == "Midnight Reese");
+    f.chat->reject();
+    CHECK (name().empty());
 }

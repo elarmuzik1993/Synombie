@@ -137,13 +137,13 @@ SavedResult saveToLibrary (const storage::PresetLibrary& library, const History:
     render::Note testNote;
     testNote.tempo = tempo;
     const auto prompt = agent::maskKeys (entry.prompt.toStdString());
-    const auto name = (label ? label->name.trim() : unusedName (library, nameFrom (toJuce (prompt)))).toStdString();
+    const auto givenName = entry.patch.meta.contains (patch::originKey) ? patch::nameOf (entry.patch) : std::string();
+    const auto suggested =
+        givenName.empty() ? nameFrom (toJuce (prompt)) : toJuce (givenName); // the AI's, if it gave one
+    const auto name = (label ? label->name.trim() : unusedName (library, suggested)).toStdString();
     const auto measurements = json::parse (renderAndAnalyze (entry.tweaked.value_or (entry.patch), testNote));
 
-    // A loaded preset's name stays with the patch through later edits: what this sound grew from.
-    const auto grewFrom = entry.patch.meta.value ("name", std::string());
-    const auto untouched = patch::PatchState().meta.value ("name", std::string());
-
+    const auto grewFrom = patch::originOf (entry.patch);
     auto state = entry.tweaked.value_or (entry.patch);
     auto tags = json::array();
     if (label)
@@ -155,7 +155,7 @@ SavedResult saveToLibrary (const storage::PresetLibrary& library, const History:
 
     json info { { "created", entry.made.toISO8601 (true).toStdString() },
                 { "measurements", measurements },
-                { "parent", grewFrom.empty() || grewFrom == untouched ? json() : json (grewFrom) } };
+                { "parent", grewFrom.empty() ? json() : json (grewFrom) } };
     if (! prompt.empty())
     {
         info["prompt"] = prompt;

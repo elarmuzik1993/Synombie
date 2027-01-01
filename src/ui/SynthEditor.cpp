@@ -53,12 +53,18 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     {
         if (auto* editor = instanceName.getCurrentTextEditor(); editor != nullptr && editor->getText() == noName)
             editor->clear();
+        placeNames(); // the whole width to type in
     };
+    instanceName.onEditorHide = [this] { placeNames(); };
     instanceName.onTextChange = [this]
     {
         synth.renameInstance (instanceName.getText());
         showName();
     };
+    soundName.setComponentID ("soundName");
+    soundName.setFont (instanceName.getFont());
+    soundName.setMinimumHorizontalScale (1.0f);
+    soundName.setAlpha (0.7f);
     showName();
 
     chatSwitch.setComponentID ("chatSwitch");
@@ -87,6 +93,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     addAndMakeVisible (content);
     content.addAndMakeVisible (title);
     content.addAndMakeVisible (instanceName);
+    content.addChildComponent (soundName);
     content.addAndMakeVisible (chatSwitch);
     content.addAndMakeVisible (hint);
     content.addAndMakeVisible (connectButton);
@@ -186,8 +193,34 @@ void SynthEditor::showName()
         return;
     const auto name = juce::String (juce::CharPointer_UTF8 (synth.getInstanceName().c_str()));
     const auto isTitle = name == title.getText(); // no need to say it twice
-    instanceName.setText (isTitle ? juce::String (noName) : name, juce::dontSendNotification);
+    const auto shown = isTitle ? juce::String (noName) : name;
+    const auto sound = juce::String (juce::CharPointer_UTF8 (synth.getSoundName().c_str()));
+    const auto beside = sound.isEmpty() ? sound : juce::String (juce::CharPointer_UTF8 ("\xc2\xb7 ")) + sound;
+    instanceName.setText (shown, juce::dontSendNotification);
     instanceName.setAlpha (isTitle ? 0.5f : 1.0f);
+    soundName.setText (beside, juce::dontSendNotification);
+    soundName.setTooltip (sound.isEmpty() ? sound : "The sound's name: " + sound);
+    if (const auto both = shown + "\n" + beside; both != placedNames) // a name just typed is in its label already
+    {
+        placedNames = both;
+        placeNames();
+    }
+}
+
+void SynthEditor::placeNames()
+{
+    auto area = nameArea;
+    const auto hasBoth = soundName.getText().isNotEmpty() && ! instanceName.isBeingEdited();
+    soundName.setVisible (hasBoth);
+    if (hasBoth)
+    {
+        const auto needed = juce::GlyphArrangement::getStringWidthInt (instanceName.getFont(), instanceName.getText())
+            + instanceName.getBorderSize().getLeftAndRight() + 2;
+        instanceName.setBounds (area.removeFromLeft (juce::jmin (needed, nameArea.getWidth() / 2)));
+        soundName.setBounds (area);
+    }
+    else
+        instanceName.setBounds (area);
 }
 
 void SynthEditor::showConnect (bool open)
@@ -256,7 +289,8 @@ void SynthEditor::layOut()
     }
     auto names = header.removeFromTop (30);
     title.setBounds (names.removeFromLeft (titleWidth));
-    instanceName.setBounds (names);
+    nameArea = names;
+    placeNames();
     hint.setBounds (header.removeFromTop (20));
     mcpPanel.setBounds (connectButton.getRight() - McpPanel::preferredWidth, connectButton.getBottom() + 4,
                         McpPanel::preferredWidth, McpPanel::preferredHeight);

@@ -33,7 +33,7 @@ juce::String cleanName (const juce::String& name)
     return line.trim().substring (0, 64).trim();
 }
 
-/** A preset's own name, or nothing. */
+/** The name this object holds, or nothing. */
 juce::String nameIn (const nlohmann::json& object)
 {
     if (object.is_object())
@@ -94,9 +94,7 @@ SynthProcessor::~SynthProcessor()
 
 McpHub::Description SynthProcessor::describe() const
 {
-    auto patchName = nameIn (patchBinding.patch().state().meta);
-    if (patchName == nameIn (patch::PatchState {}.meta))
-        patchName.clear(); // what every new patch is called names none
+    const auto patchName = cleanName (juce::String::fromUTF8 (patch::nameOf (patchBinding.patch().state()).c_str()));
     const auto& name = typedName.isNotEmpty() ? typedName : trackName.isNotEmpty() ? trackName : patchName;
     return { name.isNotEmpty() ? name.toStdString() : std::string (SYNOMBIE_PLUGIN_PRODUCT_NAME),
              patchName.toStdString() };
@@ -105,6 +103,14 @@ McpHub::Description SynthProcessor::describe() const
 std::string SynthProcessor::getInstanceName()
 {
     return hub->nameFor (hubId, describe().name);
+}
+
+std::string SynthProcessor::getSoundName() const
+{
+    const auto now = describe();
+    const auto isSaid =
+        juce::String::fromUTF8 (now.name.c_str()).equalsIgnoreCase (juce::String::fromUTF8 (now.patch.c_str()));
+    return isSaid ? std::string() : now.patch;
 }
 
 void SynthProcessor::renameInstance (const juce::String& name)

@@ -42,6 +42,7 @@ reach this connection, and it is off until you switch it on; from then on it ope
 
 One line reaches every SYNOMBIE open in a DAW. Each shows its name beside the title: the track's, where the DAW tells it,
 or the patch's. Click it to type your own, then ask your agent to "make the bass darker".
+The AI names the sounds it makes; beside a name of your own, that name follows it: `Bass · Midnight Reese`.
 
 Each chat message goes to the AI provider you chose, with the current sound. If you have liked or
 disliked similar sounds before, up to three of each go with it: what you asked for, your notes, what

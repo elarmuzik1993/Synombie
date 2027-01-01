@@ -64,6 +64,7 @@ private:
     tools::ToolResult copyPatch (const std::shared_ptr<patch::PatchState>& into);
     tools::ToolResult makeVariations (const nlohmann::json& args);
     tools::ToolResult applyVariation (const nlohmann::json& args);
+    tools::ToolResult nameSound (const nlohmann::json& args);
     tools::ToolResult savePreset (const nlohmann::json& args);
     tools::ToolResult listPresets() const;
     tools::ToolResult loadPreset (const nlohmann::json& args);

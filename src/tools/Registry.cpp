@@ -78,6 +78,12 @@ constexpr const char* applyVariationSchema = R"json({
   "required": [ "seed", "variation" ]
 })json";
 
+constexpr const char* nameSoundSchema = R"json({
+  "type": "object",
+  "properties": { "name": { "type": "string", "description": "1 to 64 characters" } },
+  "required": [ "name" ]
+})json";
+
 constexpr const char* savePresetSchema = R"json({
   "type": "object",
   "properties": {
@@ -184,6 +190,11 @@ const std::vector<Tool>& allTools()
               "Turn the patch into one of the versions make_variations returned last, as one undo step. Call it again "
               "to hear another; variation 0 goes back to the sound they were made from.",
               json::parse (applyVariationSchema) },
+            { "name_sound",
+              "Name the sound you made: the user sees it in SYNOMBIE's header and Save suggests it. 2 or 3 words that "
+              "say how it sounds: Midnight Reese. Call it last, when a new sound is finished, or when a change made it "
+              "another kind of sound; keep the name after a small change. It saves nothing.",
+              json::parse (nameSoundSchema) },
             { "save_preset",
               "Save the current patch in the user's library, with a name, up to 8 tags and its measurements. Only when "
               "the user asks for it. A name that is taken is refused: a preset is never replaced.",
@@ -255,7 +266,8 @@ std::string instructions()
            "make it move with "
            "add_modulation and remove_modulation. env2, env3 and the LFOs are heard only through a "
            "modulation route: for a slow filter wobble, set lfo1.rate_hz (lfo1.sync for one in time) and add lfo1 to "
-           "filter.cutoff_hz. Check your work with render_and_analyze; explore with make_variations. The custom "
+           "filter.cutoff_hz. Check your work with render_and_analyze; explore with make_variations. When a new "
+           "sound is finished, name it with name_sound; after a small change keep its name. The custom "
            "wavetable is not built yet and plays "
            "a sine.\n\n"
         + schema::compactSchema();

@@ -412,3 +412,16 @@ TEST_CASE ("the guide's recipes measure as their names promise", "[mcp][ears][en
         CHECK (m[target.field].get<double>() <= target.high);
     }
 }
+
+TEST_CASE ("render_and_analyze reminds of a name until there is one (SND-06)", "[mcp][ears][engine][name]")
+{
+    engine::SynthProcessor p;
+    engine::McpTools tools (p.getPatchBinding());
+    auto heard = nlohmann::json::parse (tools.call ("render_and_analyze", "{}").text);
+    CHECK (heard["name"].is_null());
+    CHECK (heard.contains ("reminder"));
+    REQUIRE_FALSE (tools.call ("name_sound", R"({"name":"Plain Saw"})").isError);
+    heard = nlohmann::json::parse (tools.call ("render_and_analyze", "{}").text);
+    CHECK (heard["name"] == "Plain Saw");
+    CHECK_FALSE (heard.contains ("reminder"));
+}
