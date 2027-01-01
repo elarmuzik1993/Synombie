@@ -311,6 +311,25 @@ TEST_CASE ("a sound deleted by hand or in another window can be saved again too 
     CHECK (s.result().savedAs.isEmpty());
 }
 
+TEST_CASE ("another sound in a deleted one's folder is not taken for it (LIB-10)", "[save][engine][delete]")
+{
+    Synth s;
+    s.turn ("dark bass");
+    const auto saved = s.save ("Mine");
+    REQUIRE (saved.error.empty());
+
+    // In another window "Mine" is deleted, and another sound saved under that name.
+    REQUIRE (saved.folder.deleteRecursively());
+    auto other = s.binding.patch().state();
+    other.meta = { { "name", "Mine" } };
+    REQUIRE (s.library.save (other, { { "created", "another time" } }).folder == saved.folder);
+
+    s.chat->rate (s.result().id, engine::History::Rating::down);
+    s.checkSaved(); // after the rating's own job
+    CHECK_FALSE (Synth::infoOf (saved.folder).contains ("taste"));
+    CHECK (s.result().saving == engine::History::Entry::Saving::no);
+}
+
 TEST_CASE ("when the trash refuses, the sound still counts as saved (LIB-10)", "[save][engine][delete]")
 {
     Synth s;

@@ -194,9 +194,10 @@ std::string PresetLibrary::remove (const Entry& entry) const
     return {};
 }
 
-bool PresetLibrary::holds (const juce::File& presetFolder) const
+bool PresetLibrary::holds (const juce::File& presetFolder, const std::string& created) const
 {
-    return presetFolder.getChildFile (presetFile).existsAsFile();
+    return presetFolder.getChildFile (presetFile).existsAsFile()
+        && info ({ {}, {}, presetFolder }).value ("created", json()) == json (created);
 }
 
 patch::LoadedPreset PresetLibrary::load (std::string_view name) const

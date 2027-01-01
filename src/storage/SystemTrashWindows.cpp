@@ -30,7 +30,7 @@ class OnlyToTheBin final : public IFileOperationProgressSink
 {
 public:
     bool wouldDelete = false;
-    bool deleted = false;
+    bool recycled = false;
 
     HRESULT STDMETHODCALLTYPE PreDeleteItem (DWORD flags, IShellItem*) override
     {
@@ -40,9 +40,9 @@ public:
         return E_ABORT;
     }
 
-    HRESULT STDMETHODCALLTYPE PostDeleteItem (DWORD, IShellItem*, HRESULT result, IShellItem*) override
+    HRESULT STDMETHODCALLTYPE PostDeleteItem (DWORD, IShellItem*, HRESULT result, IShellItem* inTheBin) override
     {
-        deleted = SUCCEEDED (result);
+        recycled = SUCCEEDED (result) && inTheBin != nullptr; // null when it was deleted for good
         return S_OK;
     }
 
@@ -104,7 +104,7 @@ ITrash::Moved recycle (const juce::File& folder)
     operation->GetAnyOperationsAborted (&aborted);
     if (sink.wouldDelete)
         return Moved::wouldDelete;
-    return SUCCEEDED (performed) && aborted == FALSE && sink.deleted ? Moved::yes : Moved::failed;
+    return SUCCEEDED (performed) && aborted == FALSE && sink.recycled ? Moved::yes : Moved::failed;
 }
 
 class RecycleBin final : public ITrash

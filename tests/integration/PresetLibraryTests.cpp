@@ -132,18 +132,19 @@ TEST_CASE ("a deleted preset goes to the trash whole, and only that one (LIB-10)
     const auto trash = std::make_shared<test::FakeTrash> (temp.parent.getChildFile ("Bin"));
     const storage::PresetLibrary library (temp.library, trash);
     for (const auto* name : { "Ice", "Pad" })
-        REQUIRE (library.save (named (name), json::object()).error.empty());
+        REQUIRE (library.save (named (name), { { "created", "now" } }).error.empty());
     const auto copy = temp.library.getChildFile ("Ice copy"); // as one put back from the trash: two share a name
     REQUIRE (temp.library.getChildFile ("Ice").copyDirectoryTo (copy));
     const auto ice = library.list().at (0);
     REQUIRE (ice.folder == temp.library.getChildFile ("Ice"));
-    CHECK (library.holds (ice.folder));
+    CHECK (library.holds (ice.folder, "now"));
+    CHECK_FALSE (library.holds (ice.folder, "then"));
 
     CHECK (library.remove (ice).empty());
     CHECK (trash->asked == juce::Array<juce::File> { ice.folder });
     for (const auto* file : { "preset.json", "info.json" })
         CHECK (trash->bin.getChildFile ("Ice").getChildFile (file).existsAsFile());
-    CHECK_FALSE (library.holds (ice.folder));
+    CHECK_FALSE (library.holds (ice.folder, "now"));
     REQUIRE (library.list().size() == 2);
     CHECK (library.list().at (0).folder == copy);
 

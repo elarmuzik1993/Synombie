@@ -392,10 +392,16 @@ void ChatWorker::checkSaved (std::function<void()> done)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     using Saving = History::Entry::Saving;
-    std::vector<std::pair<std::uint64_t, juce::File>> saved;
+    struct SavedEntry
+    {
+        std::uint64_t id;
+        juce::File folder;
+        std::string created;
+    };
+    std::vector<SavedEntry> saved;
     for (const auto& entry : history.entries())
         if (entry.saving == Saving::done)
-            saved.emplace_back (entry.id, entry.savedIn);
+            saved.push_back ({ entry.id, entry.savedIn, createdOf (entry) });
     if (saved.empty())
     {
         if (done)
@@ -407,14 +413,14 @@ void ChatWorker::checkSaved (std::function<void()> done)
         [this, token = alive, from = library, toFind = std::move (saved), onDone = std::move (done)]
         {
             auto gone = toFind;
-            std::erase_if (gone, [&from] (const auto& one) { return from.holds (one.second); });
+            std::erase_if (gone, [&from] (const SavedEntry& one) { return from.holds (one.folder, one.created); });
             juce::MessageManager::callAsync (
                 [this, token, gone, onDone]
                 {
                     if (! token->load())
                         return;
-                    for (const auto& [id, folder] : gone)
-                        if (auto* entry = history.find (id); entry != nullptr && entry->savedIn == folder)
+                    for (const auto& one : gone)
+                        if (auto* entry = history.find (one.id); entry != nullptr && entry->savedIn == one.folder)
                         {
                             entry->saving = Saving::no;
                             entry->savedAs.clear();
@@ -551,8 +557,12 @@ void ChatWorker::noteTaste (History::Entry& entry, agent::TasteSignal::Kind kind
 void ChatWorker::updateSaved (const History::Entry& entry)
 {
     if (entry.saving == History::Entry::Saving::done)
-        disk->post ([to = library, folder = entry.savedIn, judged = tasteOf (entry)]
-                    { to.updateInfo (folder, "taste", judged); });
+        disk->post (
+            [to = library, folder = entry.savedIn, created = createdOf (entry), judged = tasteOf (entry)]
+            {
+                if (to.holds (folder, created)) // not deleted since, nor another sound in its place
+                    to.updateInfo (folder, "taste", judged);
+            });
 }
 
 void ChatWorker::noteTweaks()

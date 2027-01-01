@@ -75,8 +75,9 @@ public:
         Empty when done; otherwise one plain sentence, and nothing was deleted. */
     std::string remove (const Entry& entry) const;
 
-    /** Whether the folder a preset was saved in still holds one. */
-    bool holds (const juce::File& presetFolder) const;
+    /** Whether the folder a preset was saved in still holds that one, by the `created` of its info.json: another
+        may have been saved there since. */
+    bool holds (const juce::File& presetFolder, const std::string& created) const;
 
 private:
     juce::File root;

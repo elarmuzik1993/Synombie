@@ -37,6 +37,9 @@ juce::StringArray tagsIn (const juce::String& typed);
     false or null), at (when that was last touched), decision, rating (up, down or null), note and tweaks. */
 nlohmann::json tasteOf (const History::Entry& entry);
 
+/** When a result was made, as the `created` field of its preset's info.json, which tells it from another. */
+std::string createdOf (const History::Entry& entry);
+
 /** Saves a History entry to the library (LIB-03): named after its prompt, with a number when that name is
     taken, tagged from the prompt and what the ears measure, and with an info.json and a 4 s preview beside
     it. With the user's own tweaks when it has some, as they heard it. Anything like an API key in the prompt is masked
