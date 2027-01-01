@@ -10,15 +10,15 @@ _Updated 2027-01-01 (delete a sound)_
 - MCP: one endpoint for all instances in a DAW, each with a name; its edits are in no log or History. The Connect panel sets up
   Claude Code and Antigravity (MCP-05). In FL Studio on the M1 Mac the user connected Antigravity, had it make a sound, and found
   the panel's lines clear. No sign-in begun from SYNOMBIE has been seen to end well (Google asked to verify the account).
-- Delete a sound (LIB-10), in the Library menu: tested with a fake trash, and the Mac's own took a folder. The Windows code has never run.
+- Delete a sound (LIB-10), in the Library menu, and Put Back from the Trash work in FL Studio on the M1 Mac (user). The Windows code has never run.
 - Save (LIB-09) works in FL Studio on the M1 Mac. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
 1. With the user in FL Studio, in a new chat of Claude Code or Antigravity: ask for a dark reese bass. Does a name appear unasked, does "a bit
    brighter" keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions first. Then part 3 of
    `docs/plans/2027-01-01-names-delete-no-key-view-design.md` (approved): it needs its plan first.
-2. With the user in FL Studio: is a saved sound in Library after a restart and in a second project? Delete it and put it back from the
-   Trash: is it in Library again? Does Antigravity's row say Connected after a sound when FL Studio was restarted and Antigravity left open?
+2. With the user in FL Studio: is a saved sound in Library after a restart and in a second project? Does Antigravity's row say
+   Connected after a sound when FL Studio was restarted and Antigravity left open?
 3. The test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (the user has not yet said to start). Tasks 1, 2 and 5 can
    start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names.
 4. M3, `docs/plans/2026-12-28-mcp-for-agents.md`: the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then
