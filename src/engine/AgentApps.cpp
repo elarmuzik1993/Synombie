@@ -69,7 +69,8 @@ void AgentApps::look (const std::string& url)
                 if (! program.empty() && ! url.empty())
                 {
                     const auto answer = runner->run (lookCommand (app, program), timeoutMs, stop);
-                    has = answer.started && ! answer.timedOut && isSetUp (app, answer.exitCode, answer.output, url);
+                    has =
+                        answer.started && ! answer.timedOut && isSetUp (app, answer.exitCode, answer.output, url, true);
                 }
                 change (app,
                         [&] (App& a)

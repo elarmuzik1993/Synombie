@@ -84,14 +84,47 @@ TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-
 {
     const auto claude = [] (const std::string& scope, const std::string& status)
     { return "synombie:\n  Scope: " + scope + "\n  Status: " + status + "\n  URL: " + url + "\n"; };
-    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Connected"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Connected"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 1, claude ("User config", "Connected"), url));
+    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Connected"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Connected"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 1, claude ("User config", "Connected"), url, true));
+    // With the endpoint off it cannot connect: having the address is enough
+    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url, false));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Failed to connect"), url, false));
 
-    CHECK (isSetUp (AgentApp::antigravity, 0, "NAME TYPE\nsynombie  http  enabled  " + url, url));
-    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url));
-    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url));
+    CHECK (isSetUp (AgentApp::antigravity, 0, "NAME TYPE\nsynombie  http  enabled  " + url, url, true));
+    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url, true));
+    CHECK_FALSE (
+        isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url, true));
+}
+
+TEST_CASE ("each app is asked for its sign-in, and signed in, by its own command (MCP-05)", "[agents]")
+{
+    CHECK (signInCheckCommand (AgentApp::claudeCode, "/c") == Command { "/c", "auth", "status" });
+    CHECK (signInCheckCommand (AgentApp::antigravity, "/a") == Command { "/a", "login", "--status" });
+    CHECK (signInCommand (AgentApp::claudeCode, "/c") == Command { "/c", "auth", "login" });
+    CHECK (signInCommand (AgentApp::antigravity, "/a") == Command { "/a", "login" });
+    for (const auto app : agentApps)
+        CHECK_THAT (std::string (pageOf (app)), StartsWith ("https://"));
+}
+
+TEST_CASE ("signed in or out only when the app says so (MCP-05)", "[agents]")
+{
+    constexpr auto claude = AgentApp::claudeCode;
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": true, "email": "someone@example.com"})") == SignIn::yes);
+    CHECK (signInFrom (claude, 1, R"({"loggedIn": false, "authMethod": "none"})") == SignIn::no);
+    CHECK (signInFrom (claude, 0, "a warning\n{\"loggedIn\": true}\n") == SignIn::yes);
+    CHECK (signInFrom (claude, 1, "error: unknown command 'auth'") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": "true"})") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": tr)") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, "} {") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, "") == SignIn::unknown);
+
+    constexpr auto agy = AgentApp::antigravity;
+    CHECK (signInFrom (agy, 0, "anything") == SignIn::yes);
+    CHECK (signInFrom (agy, 1, "Error: not signed in; run 'agy login' to sign in") == SignIn::no);
+    CHECK (signInFrom (agy, 1, "Error: no network") == SignIn::unknown);
+    CHECK (signInFrom (agy, 2, "Usage: agy login [flags]") == SignIn::unknown);
 }
 
 TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")

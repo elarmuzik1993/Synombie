@@ -40,9 +40,28 @@ Command addCommand (AgentApp app, const std::string& program, const std::string&
 /** For an app that refuses to add what it has already; none for one that replaces it. */
 std::optional<Command> removeCommand (AgentApp app, const std::string& program);
 
-/** Asks the app what it has; isSetUp() reads the answer. */
+/** Asks the app what it has; isSetUp() reads the answer. With `isOn` false, SYNOMBIE's endpoint does not run: the app
+    cannot have reached it, so having the address is enough. */
 Command lookCommand (AgentApp app, const std::string& program);
-bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url);
+bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn);
+
+/** Whether somebody is signed in to the app, as far as it says: an older one may not know the question. */
+enum class SignIn
+{
+    unknown,
+    no,
+    yes
+};
+
+/** Asks the app; signInFrom() reads the answer, which may hold the user's email address: nobody keeps it. */
+Command signInCheckCommand (AgentApp app, const std::string& program);
+SignIn signInFrom (AgentApp app, int exitCode, const std::string& output);
+
+/** Opens the browser and waits until the user has signed in there. */
+Command signInCommand (AgentApp app, const std::string& program);
+
+/** The page to get the app from. */
+std::string_view pageOf (AgentApp app);
 
 /** The same for a terminal, for when SYNOMBIE cannot run it. It holds the token: for the clipboard only. Without a
     program it names the command alone. */
