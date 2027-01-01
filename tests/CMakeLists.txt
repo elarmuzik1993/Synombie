@@ -63,6 +63,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/AgentAppsTests.cpp
     integration/AgentUndoTests.cpp
     integration/ChatSwitchTests.cpp
     integration/ChatWorkerTests.cpp
@@ -108,7 +109,7 @@ target_link_libraries(synombie_engine_tests PRIVATE
 if(TARGET synombie::ui)
     # The editor against the same processor, with no window (docs/ARCHITECTURE.md: ui tests).
     target_sources(synombie_engine_tests PRIVATE ui/ChatPanelTests.cpp ui/KnobPageTests.cpp ui/SynthEditorTests.cpp
-                                                         ui/LfoDrawingPanelTests.cpp ui/ModulationPanelTests.cpp)
+                                                         ui/LfoDrawingPanelTests.cpp ui/McpPanelTests.cpp ui/ModulationPanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)

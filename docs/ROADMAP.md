@@ -153,6 +153,8 @@ result here as a dated line.
   - [x] The host told of a changed route, drawn LFO or preset, so that it offers to save the project (HST-03)
   - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each in the window's
         header, list_instances, and `instance` on the tools. Not yet tried in a DAW
+  - [x] A Connect button for Claude Code and Antigravity (MCP-05): `engine::AgentApps` runs the app's own setup command,
+        `ui::McpPanel` asks first, shows the state and tests it ([plan](plans/2027-01-01-connect-button.md)). Windows untried
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a

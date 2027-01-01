@@ -126,7 +126,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | MCP-02 | Server instructions carry the same schema and workflow as the chat's system prompt | Text equality test |
 | MCP-03 | One endpoint per process; list\_instances tool and an instance id on every call | Two instances addressed separately from Claude Code |
 | MCP-04 | MCP edits appear live in the plugin and can be undone | Edit from Codex, Undo in the plugin restores |
-| MCP-05 | Connect panel shows copy-ready setup lines for Claude Code, Codex and Antigravity | Each line, pasted as shown, connects |
+| MCP-05 | The Connect panel connects Claude Code and Antigravity with a button, by their own setup commands and only after the user confirms; it shows each app's state, tests the connection, and copies a line for a terminal when the button does not do. Codex gets an entry to copy | With a fake runner: the commands run, each failure told, nothing changed before the second press or when another DAW has the port, the token on the clipboard only. By hand: each app connects by button and by line |
 | MCP-06 | MCP can be switched off; it is off until the user turns it on | Fresh install: port closed |
 | MCP-07 | An agent can undo its own last edit with an undo tool; it never undoes a change the user made | Undo after an MCP edit restores the patch bytes; after a later knob move it is refused with a hint and the patch is unchanged |
 

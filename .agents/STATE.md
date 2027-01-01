@@ -1,6 +1,6 @@
 # State
 
-_Updated 2026-12-30 (test release planned; `verify.sh` not run for it: documents only)_
+_Updated 2027-01-01 (Connect button for Claude Code and Antigravity)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
@@ -8,11 +8,13 @@ _Updated 2026-12-30 (test release planned; `verify.sh` not run for it: documents
   and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted
   model only: no real model, DAW or by-hand check of anything after Undo.
-- MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script, never with a real agent. Its edits are in
-  no log or History (in memory only). Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
+- MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script. Its edits are in
+  no log or History (in memory only). The Connect panel sets up Claude Code and Antigravity by their own commands (MCP-05),
+  tested with a fake runner; the commands themselves were tried by hand on the M1 Mac. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-First the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (saved states; the user has not yet said to start). Tasks 1, 2 and 5 can start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names. Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
+First, with the user: press Connect for Antigravity and Claude Code in a DAW (`docs/plans/2027-01-01-connect-button.md`, task 5 step 3);
+note the client name Antigravity sends (`appCalled` guesses it) and whether it needs a restart. Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (saved states; the user has not yet said to start). Tasks 1, 2 and 5 can start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names. Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
@@ -27,9 +29,11 @@ First the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (sa
 ## Decisions
 - Codes Mbds and Synb change only before the first build a tester gets (hosts save them).
 - Test release `v0.2.0` (R1) comes now, before the rest of M3, and unsigned: no Apple account yet (user, 2026-12-30). PRs #86 and #87 merge after its tag.
+- Easy setup (`docs/plans/2027-01-01-easy-setup.md`): AI apps first; browser sign-in for the chat later, from its trial (user, 2027-01-01).
 - Agents: Claude Code, Antigravity; chat: Claude, Gemini (user). A Reese is clean, no resonance or drive; experimental is not a wah (user, by ear).
 
 ## Known issues
+- Connect works in the first DAW only: a second gets another port until M3's step 6, and says so. Windows: where `agy` lives is a guess.
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
 - CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first.
 - CI's Linux build needs glibc 2.38, so it does not load on Ubuntu 22.04 (NFR-09): task 2 of the test release fixes it. JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.

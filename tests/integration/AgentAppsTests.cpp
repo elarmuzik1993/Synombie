@@ -1,0 +1,313 @@
+// Connecting an AI app with its own setup command (MCP-05). No test here runs a real claude or agy.
+#include "fakes/FakeCommandRunner.h"
+#include "synombie/engine/AgentApps.h"
+#include "synombie/engine/AgentCommands.h"
+#include "synombie/engine/SystemCommandRunner.h"
+
+#include <juce_core/juce_core.h>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <string>
+#include <thread>
+#include <utility>
+
+using namespace synombie::engine;
+using Catch::Matchers::StartsWith;
+
+namespace
+{
+const std::string url = "http://127.0.0.1:47800/mcp";
+const std::string token = "made-up-token";
+
+using State = AgentApps::Status::State;
+using Runner = synombie::test::FakeCommandRunner;
+using Result = ICommandRunner::Result;
+
+/** Waits for the worker to be done with the app. */
+AgentApps::Status settled (const AgentApps& apps, AgentApp app)
+{
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
+    auto now = apps.status (app);
+    while ((now.state == State::looking || now.state == State::working) && std::chrono::steady_clock::now() < until)
+    {
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        now = apps.status (app);
+    }
+    return now;
+}
+
+/** Both apps on a fake runner, already looked for. */
+struct Connecting
+{
+    Connecting()
+    {
+        apps.look ({});
+        settled (apps, AgentApp::claudeCode);
+        settled (apps, AgentApp::antigravity);
+    }
+
+    AgentApps::Status connect (AgentApp app)
+    {
+        apps.connect (app, url, token);
+        return settled (apps, app);
+    }
+
+    std::shared_ptr<Runner::State> runner = std::make_shared<Runner::State>();
+    AgentApps apps { std::make_unique<Runner> (runner) };
+};
+
+const Result ended { true, false, 0, {} };
+const Result hasItAlready { true, false, 1, "MCP server synombie already exists in user config" };
+} // namespace
+
+TEST_CASE ("each app is connected with its own command (MCP-05)", "[agents]")
+{
+    CHECK (addCommand (AgentApp::claudeCode, "/c", url, "T")
+           == Command { "/c", "mcp", "add", "--scope", "user", "--transport", "http", "synombie", url, "--header",
+                        "Authorization: Bearer T" });
+    CHECK (addCommand (AgentApp::antigravity, "/a", url, "T")
+           == Command { "/a", "mcp", "add", "--header", "Authorization: Bearer T", "synombie", url });
+    CHECK (removeCommand (AgentApp::claudeCode, "/c")
+           == Command { "/c", "mcp", "remove", "--scope", "user", "synombie" });
+    CHECK_FALSE (removeCommand (AgentApp::antigravity, "/a").has_value()); // adding replaces the old one
+    CHECK (lookCommand (AgentApp::claudeCode, "/c") == Command { "/c", "mcp", "get", "synombie" });
+    CHECK (lookCommand (AgentApp::antigravity, "/a") == Command { "/a", "mcp", "list" });
+}
+
+TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-05)", "[agents]")
+{
+    const auto claude = [] (const std::string& scope, const std::string& status)
+    { return "synombie:\n  Scope: " + scope + "\n  Status: " + status + "\n  URL: " + url + "\n"; };
+    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Connected"), url));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Connected"), url));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 1, claude ("User config", "Connected"), url));
+
+    CHECK (isSetUp (AgentApp::antigravity, 0, "NAME TYPE\nsynombie  http  enabled  " + url, url));
+    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url));
+    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url));
+}
+
+TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")
+{
+    CHECK (lineToCopy (AgentApp::antigravity, "/Users/A B/.gemini/bin/agy", Platform::macOS, url, "T")
+           == "\"/Users/A B/.gemini/bin/agy\" mcp add --header \"Authorization: Bearer T\" synombie " + url);
+    CHECK (lineToCopy (AgentApp::claudeCode, "/c", Platform::macOS, url, "T")
+           == "/c mcp remove --scope user synombie; /c mcp add --scope user --transport http synombie " + url
+               + " --header \"Authorization: Bearer T\"");
+    CHECK_THAT (lineToCopy (AgentApp::claudeCode, {}, Platform::macOS, url, "T"), StartsWith ("claude mcp remove"));
+    CHECK_THAT (lineToCopy (AgentApp::antigravity, {}, Platform::other, url, "T"), StartsWith ("agy mcp add"));
+    CHECK_THAT (lineToCopy (AgentApp::antigravity, "C:\\A B\\agy.exe", Platform::windows, url, "T"),
+                StartsWith ("& \"C:\\A B\\agy.exe\" mcp add")); // PowerShell runs a quoted program only so
+}
+
+TEST_CASE ("an app is known by the name it gives the server (MCP-05)", "[agents]")
+{
+    CHECK (appCalled ("claude-code") == AgentApp::claudeCode);
+    CHECK (appCalled ("Antigravity-client") == AgentApp::antigravity);
+    CHECK_FALSE (appCalled ("codex").has_value());
+    CHECK_FALSE (appCalled ("").has_value());
+}
+
+TEST_CASE ("each app is looked for where its installer puts it (MCP-05)", "[agents]")
+{
+    for (const auto platform : { Platform::macOS, Platform::windows, Platform::other })
+        for (const auto app : agentApps)
+            CHECK_FALSE (programsFor (app, platform).empty());
+    CHECK (programsFor (AgentApp::antigravity, Platform::macOS).front() == "~/.gemini/bin/agy");
+    CHECK (programsFor (AgentApp::claudeCode, Platform::macOS).back()
+           == "~/Library/Application Support/Claude/claude-code/*/*/claude.app/Contents/MacOS/claude");
+    CHECK (programsFor (AgentApp::claudeCode, Platform::windows).front() == "~/.local/bin/claude.exe");
+}
+
+TEST_CASE ("without a runner no app is found and nothing is run (MCP-05)", "[agents]")
+{
+    AgentApps apps;
+    apps.look (url);
+    apps.connect (AgentApp::claudeCode, url, token);
+    for (const auto app : agentApps)
+        CHECK (settled (apps, app) == AgentApps::Status { State::notFound, {} });
+}
+
+TEST_CASE ("looking for the apps changes nothing in them (MCP-05)", "[agents]")
+{
+    Connecting c;
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::found);
+    CHECK (c.apps.programOf (AgentApp::antigravity) == "/fake/agy");
+    CHECK (c.runner->commands().empty()); // the server is off: nothing to ask either
+
+    c.runner->answers = { { true, false, 1, "No MCP server" }, { true, false, 0, "synombie  http  enabled  " + url } };
+    c.apps.look (url);
+    CHECK (settled (c.apps, AgentApp::claudeCode).state == State::found);
+    CHECK (settled (c.apps, AgentApp::antigravity).state == State::setUp);
+    CHECK (c.runner->commands()
+           == std::vector<Command> { lookCommand (AgentApp::claudeCode, "/fake/claude"),
+                                     lookCommand (AgentApp::antigravity, "/fake/agy") });
+}
+
+TEST_CASE ("an app that is gone is no longer shown as found (MCP-05)", "[agents]")
+{
+    Connecting c;
+    {
+        const std::scoped_lock lock (c.runner->mutex);
+        c.runner->hasAntigravity = false;
+    }
+    c.apps.look ({});
+    CHECK (settled (c.apps, AgentApp::antigravity).state == State::notFound);
+}
+
+TEST_CASE ("connecting runs the app's own command once (MCP-05)", "[agents]")
+{
+    Connecting c;
+    CHECK (c.connect (AgentApp::antigravity) == AgentApps::Status { State::setUp, {} });
+    CHECK (c.runner->commands()
+           == std::vector<Command> { addCommand (AgentApp::antigravity, "/fake/agy", url, token) });
+}
+
+TEST_CASE ("connecting again replaces what Claude Code has already (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->answers = { hasItAlready, ended, ended };
+    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::setUp, {} });
+    const auto add = addCommand (AgentApp::claudeCode, "/fake/claude", url, token);
+    CHECK (c.runner->commands()
+           == std::vector<Command> { add, *removeCommand (AgentApp::claudeCode, "/fake/claude"), add });
+}
+
+TEST_CASE ("each way connecting can fail is told in one sentence (MCP-05)", "[agents]")
+{
+    Connecting c;
+    std::size_t commands = 1;
+    std::string sentence;
+    SECTION ("refused: the old connection is left alone")
+    {
+        c.runner->answers = { { true, false, 1, "settings are damaged, " + token } };
+        sentence = "Claude Code refused the connection. Copy the line below into a terminal to see why.";
+    }
+    SECTION ("removed, but not added again")
+    {
+        c.runner->answers = { hasItAlready, ended, { true, false, 1, {} } };
+        commands = 3;
+        sentence =
+            "Claude Code is no longer connected: the old connection was removed, and the new one failed. Try again.";
+    }
+    SECTION ("the old one could not be removed")
+    {
+        c.runner->answers = { hasItAlready, { true, false, 1, {} } };
+        commands = 2;
+        sentence = "Claude Code refused the connection. Copy the line below into a terminal to see why.";
+    }
+    SECTION ("no answer")
+    {
+        c.runner->answers = { { true, true, -1, {} } };
+        sentence = "Claude Code did not answer within 20 s. Try again, or copy the line below.";
+    }
+    SECTION ("not started")
+    {
+        c.runner->answers = { { false, false, -1, {} } };
+        sentence = "SYNOMBIE could not start Claude Code's setup. Copy the line below into a terminal instead.";
+    }
+    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::found, sentence });
+    CHECK (c.runner->commands().size() == commands);
+}
+
+TEST_CASE ("an app that reaches SYNOMBIE is connected, until a new token (MCP-05, NFR-07)", "[agents]")
+{
+    Connecting c;
+    c.apps.heardFrom ("codex"); // not one of these
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::found);
+    c.apps.heardFrom ("claude-code");
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::connected);
+    CHECK (c.apps.status (AgentApp::antigravity).state == State::found);
+
+    c.apps.look ({});
+    CHECK (settled (c.apps, AgentApp::claudeCode).state == State::connected); // looking does not take it back
+
+    c.connect (AgentApp::antigravity);
+    c.apps.forget();
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::found);
+    CHECK (c.apps.status (AgentApp::antigravity).state == State::found);
+}
+
+TEST_CASE ("an app that answers while it is set up ends as connected (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->hangs = true;
+    c.apps.connect (AgentApp::claudeCode, url, token);
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::working);
+    c.apps.heardFrom ("claude-code");
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::working);
+    c.runner->hangs = false;
+    CHECK (settled (c.apps, AgentApp::claudeCode).state == State::connected);
+}
+
+TEST_CASE ("closing the plugin does not wait for a command (MCP-05)", "[agents]")
+{
+    auto c = std::make_unique<Connecting>();
+    c->runner->hangs = true;
+    c->apps.connect (AgentApp::claudeCode, url, token);
+    c->apps.connect (AgentApp::antigravity, url, token); // still in the queue
+    while (c->runner->commands().empty())
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    const auto runner = c->runner;
+    const auto started = std::chrono::steady_clock::now();
+    c.reset();
+    CHECK (std::chrono::steady_clock::now() - started < std::chrono::seconds (1));
+    CHECK (runner->commands().size() == 1); // what was queued is not begun any more
+}
+
+#if ! JUCE_WINDOWS
+TEST_CASE ("a real program is found, run and ended in time (MCP-05)", "[agents][process]")
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getNonexistentChildFile (juce::String::fromUTF8 ("synombie a b \xc3\xa9"), {});
+    const auto script = folder.getChildFile ("1.0/run me");
+    REQUIRE (script.create());
+    REQUIRE (script.replaceWithText ("#!/bin/sh\n[ \"$1\" = wait ] && exec sleep 30\n"
+                                     "echo \"got:$1\"\necho problem >&2\nexit 3\n",
+                                     false, false, "\n"));
+    REQUIRE (script.setExecutePermission (true));
+    const auto path = script.getFullPathName().toStdString();
+
+    SystemCommandRunner runner;
+    const std::atomic<bool> stop { false };
+    CHECK (runner.find ({ "/nowhere/claude", path }) == path);
+    CHECK (runner.find ({ folder.getFullPathName().toStdString() + "/*/run me" }) == path);
+    CHECK (runner.find ({ "/nowhere/claude", folder.getFullPathName().toStdString() }).empty()); // a folder is none
+    CHECK (runner.find ({ "~/no such/*/program" }).empty());
+
+    const auto result = runner.run ({ path, "a \"b\" $HOME;" }, 5000, stop);
+    CHECK (result.started);
+    CHECK_FALSE (result.timedOut);
+    CHECK (result.exitCode == 3);
+    CHECK_THAT (result.output, Catch::Matchers::ContainsSubstring ("got:a \"b\" $HOME;\n")); // no shell read it
+    CHECK_THAT (result.output, Catch::Matchers::ContainsSubstring ("problem"));
+
+    auto started = std::chrono::steady_clock::now();
+    CHECK (runner.run ({ path, "wait" }, 200, stop).timedOut);
+    CHECK (std::chrono::steady_clock::now() - started < std::chrono::milliseconds (1200));
+
+    // One that is writing its settings may finish that.
+    const auto saved = folder.getChildFile ("saved");
+    const auto tidy = folder.getChildFile ("tidy");
+    REQUIRE (tidy.replaceWithText ("#!/bin/sh\ntrap 'echo done > \"$1\"; exit 0' TERM\nwhile :; do sleep 0.02; done\n",
+                                   false, false, "\n"));
+    REQUIRE (tidy.setExecutePermission (true));
+    CHECK (runner.run ({ tidy.getFullPathName().toStdString(), saved.getFullPathName().toStdString() }, 200, stop)
+               .timedOut);
+    CHECK (saved.existsAsFile());
+
+    const std::atomic<bool> stopped { true };
+    started = std::chrono::steady_clock::now();
+    runner.run ({ path, "wait" }, 20000, stopped);
+    CHECK (std::chrono::steady_clock::now() - started < std::chrono::seconds (1));
+
+    CHECK_FALSE (runner.run ({ "/nowhere/claude" }, 1000, stop).started);
+    folder.deleteRecursively();
+}
+#endif

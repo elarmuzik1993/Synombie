@@ -87,51 +87,6 @@ TEST_CASE ("Connect opens the MCP panel over the knobs and closes it again (MCP-
     CHECK_FALSE (p.getMcpHub().getServer().isRunning()); // looking starts nothing
 }
 
-TEST_CASE ("a new token is asked for twice, and changes the lines to paste (NFR-07)", "[ui][mcp]")
-{
-    engine::SynthProcessor p;
-    SynthEditor editor (p);
-    auto& panel = editor.getMcpPanel();
-    const auto button = [&panel] (const char* id) -> juce::TextButton&
-    {
-        auto* b = dynamic_cast<juce::TextButton*> (panel.findChildWithID (id));
-        REQUIRE (b != nullptr);
-        return *b;
-    };
-    const auto line = [&panel] (const char* id)
-    { return dynamic_cast<juce::TextEditor&> (*panel.findChildWithID (id)).getText(); };
-    CHECK_FALSE (button ("newToken").isVisible()); // nothing to cut off
-    CHECK (line ("claudeCode").isEmpty());
-
-    button ("toggle").onClick();
-    if (! p.getMcpHub().getServer().isRunning())
-        SKIP ("ports 47800 to 47809 are all taken here");
-    const juce::String first (p.getMcpHub().getToken());
-    CHECK (line ("claudeCode").contains (first));
-    CHECK (line ("antigravity").contains (first));
-    CHECK (panel.getLocalBounds().contains (button ("newToken").getBounds()));
-    CHECK_FALSE (button ("newToken").getBounds().intersects (button ("toggle").getBounds()));
-
-    button ("newToken").onClick();
-    CHECK (juce::String (p.getMcpHub().getToken()) == first); // only asked so far
-    panel.reopen();
-    button ("newToken").onClick(); // and forgotten when the panel is opened again
-    CHECK (juce::String (p.getMcpHub().getToken()) == first);
-    button ("newToken").onClick();
-    const juce::String second (p.getMcpHub().getToken());
-    CHECK (second != first);
-    CHECK (line ("claudeCode").contains (second));
-    CHECK_FALSE (line ("antigravity").contains (first));
-
-    p.getMcpHub().renewToken(); // in another window
-    panel.refresh();
-    CHECK (line ("claudeCode").contains (juce::String (p.getMcpHub().getToken())));
-
-    button ("toggle").onClick();
-    CHECK_FALSE (p.getMcpHub().getServer().isRunning());
-    CHECK (line ("claudeCode").isEmpty());
-}
-
 TEST_CASE ("the header shows the instance's name, and typing one keeps it (HST-04)", "[ui][mcp]")
 {
     engine::SynthProcessor p;

@@ -55,7 +55,7 @@ The template's presets are the only build commands: dev, release, asan, tsan and
 
 ## Test setups
 
-Eight ways in, matching the provider matrix in the test plan. The Connect panel will generate the agent lines with the real port and token; the lines below are the expected shape, to be checked against each tool's docs in M0.
+Eight ways in, matching the provider matrix in the test plan. The line for Codex is still to be tried with a real Codex.
 
 **Built-in chat**
 
@@ -69,21 +69,21 @@ Eight ways in, matching the provider matrix in the test plan. The Connect panel 
 
 **Agents over MCP** (switch MCP on in the plugin first; it is off by default)
 
+The Connect panel does this for Claude Code and Antigravity. By hand, with the token that its Copy buttons fill in:
+
 ```bash
-# Claude Code
-claude mcp add --transport http synombie http://127.0.0.1:47800/mcp \
+# Claude Code (--scope user: in every folder). It refuses a second entry, so remove the old one first
+claude mcp remove --scope user synombie
+claude mcp add --scope user --transport http synombie http://127.0.0.1:47800/mcp \
   --header "Authorization: Bearer <token>"
+
+# Antigravity. Its command is not on a terminal's PATH
+~/.gemini/bin/agy mcp add --header "Authorization: Bearer <token>" synombie http://127.0.0.1:47800/mcp
 
 # Codex
 export SYNOMBIE_MCP_TOKEN=<token>
 codex mcp add synombie --url http://127.0.0.1:47800/mcp \
   --bearer-token-env-var SYNOMBIE_MCP_TOKEN
-```
-
-```json
-// Antigravity: ~/.gemini/config/mcp_config.json
-{"mcpServers": {"synombie": {"serverUrl": "http://127.0.0.1:47800/mcp",
-  "headers": {"Authorization": "Bearer <token>"}}}}
 ```
 
 **Smoke test for each way in:** ask for "dark reese bass", check a diff card or live feed entry appears, press Undo, and confirm the turn is in the log.

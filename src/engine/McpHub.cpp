@@ -1,5 +1,7 @@
 #include "synombie/engine/McpHub.h"
 
+#include "synombie/engine/SystemCommandRunner.h"
+#include "synombie/net/LocalHttpClient.h"
 #include "synombie/tools/Registry.h"
 
 #include <nlohmann/json.hpp>
@@ -14,15 +16,20 @@ namespace
 {
 using json = nlohmann::json;
 
+constexpr auto addressTaken = "Another DAW already uses SYNOMBIE's address. Close SYNOMBIE there, then connect again.";
+
 juce::String readable (const std::string& text)
 {
     return juce::String::fromUTF8 (text.c_str());
 }
 } // namespace
 
-McpHub::McpHub (std::shared_ptr<storage::UserSettings> settings, std::shared_ptr<storage::McpToken> secret)
+McpHub::McpHub (std::shared_ptr<storage::UserSettings> settings, std::shared_ptr<storage::McpToken> secret,
+                std::shared_ptr<AgentApps> usersApps, int usualPort)
     : choices (std::move (settings)),
-      token (std::move (secret))
+      token (std::move (secret)),
+      apps (std::move (usersApps)),
+      firstPort (usualPort)
 {
 }
 
@@ -36,7 +43,8 @@ std::shared_ptr<McpHub> McpHub::shared()
 {
     struct OnUserFiles
     {
-        McpHub hub { storage::UserSettings::shared(), storage::McpToken::shared() };
+        McpHub hub { storage::UserSettings::shared(), storage::McpToken::shared(),
+                     std::make_shared<AgentApps> (std::make_unique<SystemCommandRunner>()) };
     };
     // JUCE counts the holders under a lock, as a host may make instances on several threads, and
     // deletes the object with the last one.
@@ -135,16 +143,18 @@ void McpHub::switchOn (bool on)
 void McpHub::renewToken()
 {
     problem = juce::String (token->renew());
+    if (problem.isEmpty())
+        apps->forget();
 }
 
 void McpHub::start()
 {
     if (server.isRunning())
         return;
+    const auto lastPort = firstPort + net::McpServer::lastPort - net::McpServer::firstPort;
     problem = juce::String (token->prepare());
-    if (problem.isEmpty() && ! server.start ([secret = token] { return secret->current(); }))
-        problem = "No free port from " + juce::String (net::McpServer::firstPort) + " to "
-            + juce::String (net::McpServer::lastPort) + ".";
+    if (problem.isEmpty() && ! server.start ([secret = token] { return secret->current(); }, firstPort, lastPort))
+        problem = "No free port from " + juce::String (firstPort) + " to " + juce::String (lastPort) + ".";
 }
 
 void McpHub::stop()
@@ -160,6 +170,47 @@ void McpHub::stop()
     stopping = false;
     for (const auto& instance : instances)
         instance->tools->resume();
+}
+
+void McpHub::lookForApps()
+{
+    apps->look (server.isRunning() ? endpointUrl (server.getPort()) : std::string());
+}
+
+juce::String McpHub::connectApp (AgentApp app)
+{
+    const bool wasOn = server.isRunning();
+    if (! wasOn)
+        switchOn (true);
+    if (! server.isRunning())
+        return problem;
+    if (! hasUsualPort())
+    {
+        if (! wasOn)
+            switchOn (false);
+        return addressTaken;
+    }
+    apps->connect (app, endpointUrl (server.getPort()), token->current());
+    return {};
+}
+
+juce::String McpHub::lineFor (AgentApp app, juce::String& why) const
+{
+    why = ! server.isRunning() ? "Turn SYNOMBIE's connection on first." : ! hasUsualPort() ? addressTaken : "";
+    if (why.isNotEmpty())
+        return {};
+    return readable (
+        lineToCopy (app, apps->programOf (app), thisPlatform, endpointUrl (server.getPort()), token->current()));
+}
+
+void McpHub::testConnection()
+{
+    apps->test (
+        [port = server.getPort(), secret = token->current()]
+        {
+            net::LocalHttpClient http;
+            return testEndpoint (http, port, secret);
+        });
 }
 
 std::string McpHub::instructions() const
@@ -275,6 +326,45 @@ tools::ToolResult McpHub::call (const std::string& name, const std::string& argu
             return target->tools->call (name, given.is_discarded() ? arguments : given.dump());
     }
     return { true, "That SYNOMBIE was closed. Nothing was done." };
+}
+
+std::string endpointUrl (int port)
+{
+    return "http://127.0.0.1:" + std::to_string (port) + "/mcp";
+}
+
+std::string testEndpoint (agent::IHttpClient& http, int port, const std::string& token)
+{
+    agent::HttpRequest request;
+    request.url = endpointUrl (port);
+    request.headers = { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + token } };
+    request.body = json {
+        { "jsonrpc", "2.0" },
+        { "id", 1 },
+        { "method", "tools/call" },
+        { "params", { { "name", tools::listInstances } } }
+    }.dump();
+    request.timeoutMs = 10000;
+    const auto response = http.post (request);
+    if (response.timedOut)
+        return "SYNOMBIE is busy, perhaps with another request from an AI app. Try again in a moment.";
+    if (response.status == 0)
+        return "SYNOMBIE is not answering. Turn it off and on again.";
+    if (response.status == 401)
+        return "The connection's token is out of date. Connect the app again.";
+
+    std::string names;
+    const auto textAt = json::json_pointer ("/result/content/0/text");
+    if (const auto reply = json::parse (response.body, nullptr, false);
+        response.status == 200 && reply.is_object() && reply.contains (textAt) && reply.at (textAt).is_string())
+        if (const auto told = json::parse (reply.at (textAt).get<std::string>(), nullptr, false);
+            told.is_object() && told.contains ("instances") && told["instances"].is_array())
+            for (const auto& one : told["instances"])
+                if (one.is_object() && one.contains ("name") && one["name"].is_string())
+                    names += (names.empty() ? "" : ", ") + one["name"].get<std::string>();
+    if (names.empty())
+        return "Something else answers at SYNOMBIE's address. Close other DAWs and try again.";
+    return "Works: " + names;
 }
 
 } // namespace synombie::engine

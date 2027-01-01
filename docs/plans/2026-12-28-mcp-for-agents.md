@@ -179,7 +179,8 @@ Step 5 needs the user's yes to its design and to each change in Protyv; the gate
 - **Calls side by side.** The server answers one at a time, so a long render in one instance holds up the others.
 - **Agents' sounds in History and the turn log.** An agent makes many small edits and nothing says which one is the
   result; `save_preset` keeps one on purpose.
-- **Setting an agent up for the user.** The plugin does not write other programs' settings.
+- **Setting an agent up for the user** was left out here. Since 2027-01-01 the Connect panel does it, by running the
+  agent's own command after asking: [easy setup](2027-01-01-easy-setup.md), part 1. It takes the place of step 7, all but Codex.
 
 ## Decisions (user, 2026-12-28)
 
