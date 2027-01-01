@@ -1,5 +1,7 @@
 #pragma once
 
+#include "synombie/agent/IHttpClient.h"
+#include "synombie/engine/AgentApps.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/net/IMcpTools.h"
 #include "synombie/net/McpServer.h"
@@ -29,9 +31,10 @@ class McpHub final
     , private juce::AsyncUpdater
 {
 public:
-    /** Without the user's own settings and token, their files are never touched. */
+    /** Without the user's own settings, token and apps, none of them is ever touched. */
     explicit McpHub (std::shared_ptr<storage::UserSettings> settings = std::make_shared<storage::UserSettings>(),
-                     std::shared_ptr<storage::McpToken> secret = std::make_shared<storage::McpToken>());
+                     std::shared_ptr<storage::McpToken> secret = std::make_shared<storage::McpToken>(),
+                     std::shared_ptr<AgentApps> usersApps = std::make_shared<AgentApps>());
     ~McpHub() override;
 
     /** The one every instance in this process shares, on the user's settings and token. */
@@ -64,12 +67,16 @@ public:
     const net::McpServer& getServer() const noexcept { return server; }
     std::string getToken() const { return token->current(); }
 
+    /** The user's AI apps, and which of them have reached this endpoint (MCP-05). */
+    AgentApps& getApps() const noexcept { return *apps; }
+
     /** Why the last switchOn() or renewToken() failed, for the user; empty when it went well. */
     const juce::String& getProblem() const noexcept { return problem; }
 
     std::string instructions() const override;
     std::vector<tools::Tool> list() const override;
     tools::ToolResult call (const std::string& name, const std::string& arguments) override;
+    void clientConnected (const std::string& clientName) override { apps->heardFrom (clientName); }
 
 private:
     struct Instance
@@ -100,6 +107,7 @@ private:
 
     const std::shared_ptr<storage::UserSettings> choices;
     const std::shared_ptr<storage::McpToken> token;
+    const std::shared_ptr<AgentApps> apps;
     juce::String problem;
 
     mutable std::mutex mutex; // held for moments only, never while an instance works or the message thread is awaited
@@ -112,5 +120,12 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (McpHub)
 };
+
+/** Where AI apps reach the endpoint on this port. */
+std::string endpointUrl (int port);
+
+/** Asks the endpoint for its instances as an AI app would, and says in one sentence what came of it: "Works: Bass,
+    Lead", or what is wrong. Waits, and the answer needs the message thread: a worker's job. */
+std::string testEndpoint (agent::IHttpClient& http, int port, const std::string& token);
 
 } // namespace synombie::engine

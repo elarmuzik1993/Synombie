@@ -1,5 +1,6 @@
 #include "synombie/engine/McpHub.h"
 
+#include "synombie/engine/SystemCommandRunner.h"
 #include "synombie/tools/Registry.h"
 
 #include <nlohmann/json.hpp>
@@ -20,9 +21,11 @@ juce::String readable (const std::string& text)
 }
 } // namespace
 
-McpHub::McpHub (std::shared_ptr<storage::UserSettings> settings, std::shared_ptr<storage::McpToken> secret)
+McpHub::McpHub (std::shared_ptr<storage::UserSettings> settings, std::shared_ptr<storage::McpToken> secret,
+                std::shared_ptr<AgentApps> usersApps)
     : choices (std::move (settings)),
-      token (std::move (secret))
+      token (std::move (secret)),
+      apps (std::move (usersApps))
 {
 }
 
@@ -36,7 +39,8 @@ std::shared_ptr<McpHub> McpHub::shared()
 {
     struct OnUserFiles
     {
-        McpHub hub { storage::UserSettings::shared(), storage::McpToken::shared() };
+        McpHub hub { storage::UserSettings::shared(), storage::McpToken::shared(),
+                     std::make_shared<AgentApps> (std::make_unique<SystemCommandRunner>()) };
     };
     // JUCE counts the holders under a lock, as a host may make instances on several threads, and
     // deletes the object with the last one.
@@ -135,6 +139,8 @@ void McpHub::switchOn (bool on)
 void McpHub::renewToken()
 {
     problem = juce::String (token->renew());
+    if (problem.isEmpty())
+        apps->forget();
 }
 
 void McpHub::start()
@@ -275,6 +281,43 @@ tools::ToolResult McpHub::call (const std::string& name, const std::string& argu
             return target->tools->call (name, given.is_discarded() ? arguments : given.dump());
     }
     return { true, "That SYNOMBIE was closed. Nothing was done." };
+}
+
+std::string endpointUrl (int port)
+{
+    return "http://127.0.0.1:" + std::to_string (port) + "/mcp";
+}
+
+std::string testEndpoint (agent::IHttpClient& http, int port, const std::string& token)
+{
+    agent::HttpRequest request;
+    request.url = endpointUrl (port);
+    request.headers = { { "Content-Type", "application/json" }, { "Authorization", "Bearer " + token } };
+    request.body = json {
+        { "jsonrpc", "2.0" },
+        { "id", 1 },
+        { "method", "tools/call" },
+        { "params", { { "name", tools::listInstances } } }
+    }.dump();
+    request.timeoutMs = 10000;
+    const auto response = http.post (request);
+    if (response.status == 0)
+        return "SYNOMBIE is not answering. Turn it off and on again.";
+    if (response.status == 401)
+        return "The connection's token is out of date. Connect the app again.";
+
+    std::string names;
+    const auto textAt = json::json_pointer ("/result/content/0/text");
+    if (const auto reply = json::parse (response.body, nullptr, false);
+        response.status == 200 && reply.is_object() && reply.contains (textAt) && reply.at (textAt).is_string())
+        if (const auto told = json::parse (reply.at (textAt).get<std::string>(), nullptr, false);
+            told.is_object() && told.contains ("instances") && told["instances"].is_array())
+            for (const auto& one : told["instances"])
+                if (one.is_object() && one.contains ("name") && one["name"].is_string())
+                    names += (names.empty() ? "" : ", ") + one["name"].get<std::string>();
+    if (names.empty())
+        return "Something else answers at SYNOMBIE's address. Close other DAWs and try again.";
+    return "Works: " + names;
 }
 
 } // namespace synombie::engine

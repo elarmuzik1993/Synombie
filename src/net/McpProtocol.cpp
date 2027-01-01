@@ -45,6 +45,10 @@ std::string_view negotiate (const json& params)
 
 McpReply initialize (const json& id, const json& params, IMcpTools& tools, std::string_view serverVersion)
 {
+    if (const auto client = params.find ("clientInfo"); client != params.end() && client->is_object())
+        if (const auto name = client->find ("name"); name != client->end() && name->is_string())
+            tools.clientConnected (name->get_ref<const std::string&>());
+
     return result (id,
                    { { "protocolVersion", negotiate (params) },
                      { "capabilities", { { "tools", { { "listChanged", false } } } } },

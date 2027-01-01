@@ -1,7 +1,9 @@
 // Several instances on one MCP endpoint (MCP-03, HST-04): names, which one a call is for, and closing one.
+#include "fakes/FakeCommandRunner.h"
 #include "support/OfflineRenderer.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/net/LocalHttpClient.h"
 #include "synombie/tools/Registry.h"
 
 #include <catch2/catch_approx.hpp>
@@ -313,4 +315,69 @@ TEST_CASE ("four instances on four threads each match their solo render (R98)", 
         CHECK (difference <= 0.0f);
         CHECK (b.getMagnitude (0, b.getNumSamples()) > 0.01f);
     }
+}
+
+TEST_CASE ("the hub knows which AI app reached it, until a new token (MCP-05, NFR-07)", "[mcp][hub][engine]")
+{
+    using State = engine::AgentApps::Status::State;
+    const auto apps = std::make_shared<engine::AgentApps> (
+        std::make_unique<test::FakeCommandRunner> (std::make_shared<test::FakeCommandRunner::State>()));
+    engine::McpHub hub (std::make_shared<storage::UserSettings>(), std::make_shared<storage::McpToken>(), apps);
+    CHECK (&hub.getApps() == apps.get());
+    apps->look ({});
+    const auto state = [&] { return apps->status (engine::AgentApp::claudeCode).state; };
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
+    while (state() == State::looking && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+
+    hub.clientConnected ("claude-code");
+    CHECK (state() == State::connected);
+    hub.renewToken();
+    REQUIRE (hub.getProblem().isEmpty());
+    CHECK (state() == State::found);
+}
+
+TEST_CASE ("the connection is tested over the real address (MCP-05)", "[mcp][hub][engine]")
+{
+    const auto hub = std::make_shared<engine::McpHub>();
+    const auto bass = makeSynth (hub);
+    const auto lead = makeSynth (hub);
+    bass->renameInstance ("Bass");
+    lead->renameInstance ("Lead");
+    hub->switchOn (true);
+    const auto port = hub->getServer().getPort();
+    if (port == 0)
+        SKIP ("ports 47800 to 47809 are all taken here");
+
+    const auto test = [] (int at, const std::string& token)
+    {
+        std::string said;
+        onWorker (
+            [&]
+            {
+                net::LocalHttpClient http;
+                said = engine::testEndpoint (http, at, token);
+            });
+        return said;
+    };
+    CHECK (test (port, hub->getToken()) == "Works: Bass, Lead");
+    CHECK (test (port, "another") == "The connection's token is out of date. Connect the app again.");
+    hub->switchOn (false);
+    CHECK (test (port, hub->getToken()) == "SYNOMBIE is not answering. Turn it off and on again.");
+
+    juce::StreamingSocket stranger;
+    REQUIRE (stranger.createListener (0, "127.0.0.1"));
+    std::thread answers (
+        [&stranger]
+        {
+            const std::unique_ptr<juce::StreamingSocket> caller (stranger.waitForNextConnection());
+            const std::string page = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n<html>Hello</html>";
+            char request[2048];
+            if (caller != nullptr && caller->waitUntilReady (true, 2000) == 1
+                && caller->read (request, sizeof (request), false) > 0)
+                caller->write (page.data(), static_cast<int> (page.size()));
+        });
+    CHECK (test (stranger.getBoundPort(), "T")
+           == "Something else answers at SYNOMBIE's address. Close other DAWs and try again.");
+    answers.join();
 }

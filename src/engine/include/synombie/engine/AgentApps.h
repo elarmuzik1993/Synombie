@@ -63,7 +63,7 @@ private:
     {
         Status status;
         std::string program;
-        bool heard = false;   // it reached us while it was being connected
+        bool heard = false;    // it reached us while it was being connected
         bool outdated = false; // there was a new token while it was being connected
     };
     using Change = std::function<void (App&)>;

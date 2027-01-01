@@ -21,6 +21,7 @@
 #include <chrono>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace synombie;
 using Catch::Matchers::ContainsSubstring;
@@ -48,7 +49,10 @@ public:
         return { false, "called " + name };
     }
 
+    void clientConnected (const std::string& clientName) override { clients.push_back (clientName); }
+
     std::string lastArguments;
+    std::vector<std::string> clients;
 };
 
 json reply (const net::McpReply& r)
@@ -129,6 +133,20 @@ tools::ToolResult callFromWorker (net::IMcpTools& tools, const std::string& argu
     return result;
 }
 } // namespace
+
+TEST_CASE ("initialize tells which client it is, when it says so (MCP-05)", "[mcp]")
+{
+    FakeTools tools;
+    const auto initialize = [&tools] (const json& params)
+    { return reply (net::handleMcpMessage (rpc ("initialize", params), tools, "0")).contains ("result"); };
+    CHECK (initialize ({ { "clientInfo", { { "name", "claude-code" }, { "version", "2" } } } }));
+    CHECK (tools.clients == std::vector<std::string> { "claude-code" });
+
+    CHECK (initialize (json::object()));
+    CHECK (initialize ({ { "clientInfo", "claude-code" } }));
+    CHECK (initialize ({ { "clientInfo", { { "name", 7 } } } }));
+    CHECK (tools.clients.size() == 1);
+}
 
 TEST_CASE ("initialize answers with the client's version when known, and the instructions", "[mcp]")
 {

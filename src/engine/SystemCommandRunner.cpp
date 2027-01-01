@@ -7,18 +7,18 @@
 #include <cstddef>
 
 #if ! JUCE_WINDOWS
- #include <cerrno>
- #include <csignal>
- #include <fcntl.h>
- #include <poll.h>
- #include <spawn.h>
- #include <sys/wait.h>
- #include <unistd.h>
- #if JUCE_MAC
-  #include <crt_externs.h>
- #else
+#include <cerrno>
+#include <csignal>
+#include <fcntl.h>
+#include <poll.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#if JUCE_MAC
+#include <crt_externs.h>
+#else
 extern char** environ; // NOLINT: POSIX declares it nowhere
- #endif
+#endif
 #endif
 
 namespace synombie::engine
@@ -51,8 +51,7 @@ juce::File programAt (const juce::String& path)
         return canRun (juce::File (path)) ? juce::File (path) : juce::File();
 
     auto folders = juce::File (path.substring (0, star)).findChildFiles (juce::File::findDirectories, false);
-    std::sort (folders.begin(), folders.end(),
-               [] (const juce::File& a, const juce::File& b)
+    std::sort (folders.begin(), folders.end(), [] (const juce::File& a, const juce::File& b)
                { return a.getLastModificationTime() > b.getLastModificationTime(); });
     for (const auto& folder : folders)
         if (const auto found = programAt (folder.getFullPathName() + path.substring (star + 2)); found != juce::File())
@@ -125,7 +124,7 @@ ICommandRunner::Result runHere (const Command& command, Clock::time_point until,
     posix_spawnattr_init (&how);
     short flags = POSIX_SPAWN_SETPGROUP; // a group of its own, so that what it starts ends with it
 #if JUCE_MAC
-    flags |= POSIX_SPAWN_CLOEXEC_DEFAULT; // none of the host's files or sockets
+    flags |= POSIX_SPAWN_CLOEXEC_DEFAULT;        // none of the host's files or sockets
     char** const environment = *_NSGetEnviron(); // a plugin has no `environ` of its own
 #else
     char** const environment = environ;
