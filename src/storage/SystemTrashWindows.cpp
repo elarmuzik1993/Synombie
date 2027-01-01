@@ -50,7 +50,7 @@ public:
     {
         if (object == nullptr)
             return E_POINTER;
-        const auto isOurs = id == __uuidof(IUnknown) || id == __uuidof(IFileOperationProgressSink);
+        const auto isOurs = id == __uuidof (IUnknown) || id == __uuidof (IFileOperationProgressSink);
         *object = isOurs ? static_cast<IFileOperationProgressSink*> (this) : nullptr;
         return isOurs ? S_OK : E_NOINTERFACE;
     }
@@ -93,7 +93,7 @@ ITrash::Moved recycle (const juce::File& folder)
     ComPtr<IFileOperation> operation;
     if (FAILED (SHCreateItemFromParsingName (folder.getFullPathName().toWideCharPointer(), nullptr,
                                              IID_PPV_ARGS (item.GetAddressOf())))
-        || FAILED (CoCreateInstance (__uuidof(FileOperation), nullptr, CLSCTX_INPROC_SERVER,
+        || FAILED (CoCreateInstance (__uuidof (FileOperation), nullptr, CLSCTX_INPROC_SERVER,
                                      IID_PPV_ARGS (operation.GetAddressOf())))
         || FAILED (operation->SetOperationFlags (FOF_NO_UI | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE))
         || FAILED (operation->DeleteItem (item.Get(), &sink)))

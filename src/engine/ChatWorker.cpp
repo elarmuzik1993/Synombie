@@ -367,6 +367,65 @@ void ChatWorker::loadPreset (const storage::PresetLibrary::Entry& preset,
         });
 }
 
+void ChatWorker::deletePreset (const storage::PresetLibrary::Entry& preset,
+                               std::function<void (const std::string&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [this, token = alive, from = library, preset, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [this, token, error = from.remove (preset), onDone]
+                {
+                    if (token->load())
+                        checkSaved (
+                            [error, onDone]
+                            {
+                                if (onDone)
+                                    onDone (error);
+                            });
+                });
+        });
+}
+
+void ChatWorker::checkSaved (std::function<void()> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    using Saving = History::Entry::Saving;
+    std::vector<std::pair<std::uint64_t, juce::File>> saved;
+    for (const auto& entry : history.entries())
+        if (entry.saving == Saving::done)
+            saved.emplace_back (entry.id, entry.savedIn);
+    if (saved.empty())
+    {
+        if (done)
+            done();
+        return;
+    }
+
+    disk->post (
+        [this, token = alive, from = library, toFind = std::move (saved), onDone = std::move (done)]
+        {
+            auto gone = toFind;
+            std::erase_if (gone, [&from] (const auto& one) { return from.holds (one.second); });
+            juce::MessageManager::callAsync (
+                [this, token, gone, onDone]
+                {
+                    if (! token->load())
+                        return;
+                    for (const auto& [id, folder] : gone)
+                        if (auto* entry = history.find (id); entry != nullptr && entry->savedIn == folder)
+                        {
+                            entry->saving = Saving::no;
+                            entry->savedAs.clear();
+                            entry->savedIn = juce::File();
+                        }
+                    if (onDone)
+                        onDone();
+                });
+        });
+}
+
 bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done)
 {
     JUCE_ASSERT_MESSAGE_THREAD

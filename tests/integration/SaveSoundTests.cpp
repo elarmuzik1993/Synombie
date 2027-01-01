@@ -1,4 +1,5 @@
 // Saving the sound that is heard now, whoever made it (RDD LIB-09): by hand, by an agent or by the chat.
+#include "fakes/FakeTrash.h"
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
@@ -58,6 +59,25 @@ struct Synth
         return *saved;
     }
 
+    /** Deletes the only saved sound; what came of it. */
+    std::string deleteSaved()
+    {
+        REQUIRE (library.list().size() == 1);
+        std::optional<std::string> told;
+        chat->deletePreset (library.list().at (0), [&told] (const std::string& error) { told = error; });
+        waitFor ([&told] { return told.has_value(); });
+        return *told;
+    }
+
+    void checkSaved()
+    {
+        bool looked = false;
+        chat->checkSaved ([&looked] { looked = true; });
+        waitFor ([&looked] { return looked; });
+    }
+
+    const engine::History::Entry& result() const { return chat->getHistory().entries().at (0); }
+
     void turn (const juce::String& prompt)
     {
         REQUIRE (chat->send ("ollama", "http://localhost:11434/v1", "test-model", prompt, {}));
@@ -77,7 +97,8 @@ struct Synth
     }
 
     juce::File parent = juce::File::createTempFile ("save");
-    storage::PresetLibrary library { parent.getChildFile ("Library") };
+    std::shared_ptr<test::FakeTrash> trash = std::make_shared<test::FakeTrash> (parent.getChildFile ("Bin"));
+    storage::PresetLibrary library { parent.getChildFile ("Library"), trash };
     engine::SynthProcessor processor;
     engine::PatchBinding& binding = processor.getPatchBinding();
     std::shared_ptr<storage::IoWorker> disk = std::make_shared<storage::IoWorker>();
@@ -248,6 +269,72 @@ TEST_CASE ("a change the user took back is not saved as their taste (LIB-09, SND
     REQUIRE (saved.error.empty());
     CHECK (s.chat->getHistory().entries().at (0).tweaks.empty());
     CHECK (Synth::infoOf (saved.folder)["taste"]["tweaks"] == patch::describeDiff ({}));
+}
+
+TEST_CASE ("a deleted sound plays on, and can be saved again from History (LIB-10)", "[save][engine][delete]")
+{
+    Synth s;
+    s.turn ("dark bass");
+    REQUIRE (s.save ("Mine").error.empty());
+    REQUIRE (s.result().savedAs == "Mine");
+    const auto before = s.binding.patch().state();
+    const auto step = s.binding.patch().newestStep();
+
+    CHECK (s.deleteSaved().empty());
+    CHECK (s.library.list().empty());
+    CHECK (s.trash->bin.getChildFile ("Mine").getChildFile ("preview.ogg").existsAsFile());
+    CHECK (s.binding.patch().state() == before);
+    CHECK (s.binding.patch().newestStep() == step);
+    CHECK (s.chat->isUndecided());
+
+    CHECK (s.result().saving == engine::History::Entry::Saving::no);
+    CHECK (s.result().savedAs.isEmpty());
+    bool saved = false;
+    REQUIRE (s.chat->saveResult (s.result().id, [&saved] (const engine::SavedResult& r) { saved = r.error.empty(); }));
+    Synth::waitFor ([&saved] { return saved; });
+    CHECK (s.library.list().size() == 1);
+}
+
+TEST_CASE ("a sound deleted by hand or in another window can be saved again too (LIB-10)", "[save][engine][delete]")
+{
+    Synth s;
+    s.checkSaved(); // nothing saved: answers all the same
+    s.turn ("dark bass");
+    const auto saved = s.save ("Mine");
+    REQUIRE (saved.error.empty());
+    s.checkSaved();
+    CHECK (s.result().savedAs == "Mine");
+
+    REQUIRE (saved.folder.deleteRecursively());
+    s.checkSaved();
+    CHECK (s.result().saving == engine::History::Entry::Saving::no);
+    CHECK (s.result().savedAs.isEmpty());
+}
+
+TEST_CASE ("when the trash refuses, the sound still counts as saved (LIB-10)", "[save][engine][delete]")
+{
+    Synth s;
+    s.turn ("dark bass");
+    REQUIRE (s.save ("Mine").error.empty());
+    s.trash->answer = storage::ITrash::Moved::failed;
+    CHECK_FALSE (s.deleteSaved().empty());
+    CHECK (s.library.load ("Mine").ok());
+    CHECK (s.result().saving == engine::History::Entry::Saving::done);
+    CHECK (s.result().savedAs == "Mine");
+}
+
+TEST_CASE ("closing the synth during a delete finishes it (LIB-10)", "[save][engine][delete]")
+{
+    Synth s;
+    REQUIRE (s.save ("Mine").error.empty());
+    bool told = false;
+    s.chat->deletePreset (s.library.list().at (0), [&told] (const std::string&) { told = true; });
+    s.disk.reset();
+    s.chat.reset(); // waits for its disk worker
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+    CHECK_FALSE (told);
+    CHECK (s.library.list().empty());
+    CHECK (s.trash->bin.getChildFile ("Mine").isDirectory());
 }
 
 TEST_CASE ("the free name for a numbered one counts on (LIB-09)", "[save][engine]")
