@@ -148,6 +148,26 @@ TEST_CASE ("initialize tells which client it is, when it says so (MCP-05)", "[mc
     CHECK (tools.clients.size() == 1);
 }
 
+TEST_CASE ("an app that goes on after the DAW was restarted is known without a new session (MCP-05)", "[mcp]")
+{
+    FakeTools tools;
+    net::McpServer server (tools, "0.1.0");
+    storage::McpToken secret;
+    REQUIRE (secret.prepare().empty());
+    REQUIRE (server.start ([&secret] { return secret.current(); }, testFirstPort, testLastPort));
+    const auto port = server.getPort();
+    const auto call = rpc ("tools/call", { { "name", "set_params" } });
+    const std::string app = "X-Synombie-App: antigravity\r\n";
+
+    CHECK_THAT (post (port, "wrong", call, app), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK (tools.clients.empty()); // whoever that was
+
+    CHECK_THAT (post (port, secret.current(), call), ContainsSubstring ("HTTP/1.1 200"));
+    CHECK (tools.clients.empty()); // it did not say
+    CHECK_THAT (post (port, secret.current(), call, app), ContainsSubstring ("HTTP/1.1 200"));
+    CHECK (tools.clients == std::vector<std::string> { "antigravity" });
+}
+
 TEST_CASE ("initialize answers with the client's version when known, and the instructions", "[mcp]")
 {
     FakeTools tools;

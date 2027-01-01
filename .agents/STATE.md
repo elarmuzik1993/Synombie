@@ -1,6 +1,6 @@
 # State
 
-_Updated 2027-01-01 (Save button, on top of the Connect button)_
+_Updated 2027-01-01 (apps name themselves with every request)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
@@ -14,7 +14,8 @@ _Updated 2027-01-01 (Save button, on top of the Connect button)_
 - Save (LIB-09) keeps the sound heard now, whoever made it, in the library; the user saved one in FL Studio on the M1 Mac, and typing in the box did not start the song. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-First, with the user in FL Studio: does Antigravity's row say Connected after a sound (`appCalled` guesses the name it sends)?
+First, with the user in FL Studio: press Connect again for Antigravity once (its entry needs the new `X-Synombie-App` header): does its row say
+Connected after a sound, also after FL Studio restarts with Antigravity left open?
 Is a saved sound in Library after a restart and in a second project?
 Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (saved states; the user has not yet said to start). Tasks 1, 2 and 5 can start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names. Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests

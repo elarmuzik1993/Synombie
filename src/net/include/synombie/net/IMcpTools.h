@@ -24,7 +24,8 @@ public:
     /** `arguments` is the call's JSON object, as text. */
     virtual tools::ToolResult call (const std::string& name, const std::string& arguments) = 0;
 
-    /** A client has begun a session, and this is the name it goes by (MCP-05). Not sent when it gives none. */
+    /** A client has reached the server, and this is the name it goes by (MCP-05): for each session it begins and
+        each request that names its app (mcpAppHeader). Not sent when it gives none. */
     virtual void clientConnected (const std::string& /*clientName*/) {}
 };
 

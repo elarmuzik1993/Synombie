@@ -14,6 +14,10 @@ namespace synombie::net
     JSON replies and no server push (TDD "Local MCP endpoint"); those are the same in each. */
 inline constexpr std::array<std::string_view, 3> mcpProtocolVersions { "2025-06-18", "2025-11-25", "2025-03-26" };
 
+/** The header in which an app that SYNOMBIE set up says which one it is, with every request (MCP-05). The name in
+    `initialize` is not enough: an app that was open before the DAW was restarted does not send that again. */
+inline constexpr std::string_view mcpAppHeader = "X-Synombie-App";
+
 /** An HTTP answer to one POSTed message: 200 with a JSON-RPC reply, or 202 and no body for a
     notification or a client's response. */
 struct McpReply
