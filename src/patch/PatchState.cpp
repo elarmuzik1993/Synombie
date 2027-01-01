@@ -10,8 +10,6 @@ namespace synombie::patch
 {
 namespace
 {
-constexpr const char* unnamed = "Init"; // what every new patch is called
-
 /** The text under this key of a patch's meta, nothing when there is none. */
 std::optional<std::string> textIn (const nlohmann::json& meta, const char* key)
 {

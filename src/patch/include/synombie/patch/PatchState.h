@@ -67,6 +67,9 @@ struct PatchState
     bool operator== (const PatchState&) const = default;
 };
 
+/** What every new patch is called: no name of a sound's own. */
+inline constexpr const char* unnamed = "Init";
+
 /** The sound's name; empty when it has none, as every new patch ("Init"), or when meta holds no string. */
 std::string nameOf (const PatchState& state);
 

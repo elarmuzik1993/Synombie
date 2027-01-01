@@ -102,4 +102,21 @@ TEST_CASE ("undo takes back an agent's edits, newest first (MCP-07)", "[mcp][eng
         CHECK (undo().isError);
         CHECK (bytes() == edited);
     }
+    SECTION ("a name is no step, and the edit before it can still be undone (SND-06)")
+    {
+        call ("set_params", R"({"changes":[{"id":"fx.drive","value":0.3}]})");
+        CHECK (json::parse (call ("name_sound", R"({"name":" Midnight Reese "})"))["name"] == "Midnight Reese");
+        CHECK (json::parse (call ("get_patch"))["name"] == "Midnight Reese");
+        for (const auto* bad :
+             { R"({"name":"   "})", R"({"name":"a\nb"})", R"({"name":7})", R"({"name":"Init"})", "{}" })
+        {
+            INFO (bad);
+            CHECK (tools.call ("name_sound", bad).isError);
+        }
+        CHECK (tools.call ("name_sound", json { { "name", std::string (65, 'x') } }.dump()).isError);
+        CHECK (json::parse (call ("get_patch"))["name"] == "Midnight Reese");
+        REQUIRE_FALSE (undo().isError);
+        CHECK (bytes() == start); // the name went with the sound
+        CHECK (undo().isError);
+    }
 }

@@ -721,3 +721,35 @@ TEST_CASE ("a project loaded during a turn is not edited by the rest of it", "[e
     CHECK (reply.changes.empty());
     CHECK (f.patch().state().value ("filter.cutoff_hz") == Catch::Approx (8000.0));
 }
+
+TEST_CASE ("a turn names its sound, and Reject and Undo bring the old name back (SND-06)", "[engine][chat][name]")
+{
+    Fixture f (
+        [] (const Results& results, int)
+        {
+            if (! results.empty())
+                return Says { "Done." };
+            auto says = setsCutoff (900);
+            says.calls.push_back ({ "name_sound", { { "name", "Midnight Reese" } } });
+            return says;
+        });
+    const auto name = [&f] { return patch::nameOf (f.patch().state()); };
+
+    f.turn ("a dark reese");
+    CHECK (f.chat->isUndecided());
+    CHECK (name() == "Midnight Reese");
+
+    engine::McpTools agent (f.processor.getPatchBinding());
+    CHECK (agent.call ("name_sound", R"({"name":"Someone Else's"})").isError);
+    CHECK (name() == "Midnight Reese");
+
+    f.chat->accept();
+    CHECK (name() == "Midnight Reese");
+    f.chat->undo();
+    CHECK (name().empty());
+
+    f.turn ("again");
+    CHECK (name() == "Midnight Reese");
+    f.chat->reject();
+    CHECK (name().empty());
+}

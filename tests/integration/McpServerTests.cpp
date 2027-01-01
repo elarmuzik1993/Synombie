@@ -297,7 +297,7 @@ TEST_CASE ("set_params turns host parameters: all or none, clamped and reported"
     engine::McpTools tools (p.getPatchBinding());
 
     const auto list = tools.list();
-    REQUIRE (list.size() == 13);
+    REQUIRE (list.size() == 14);
     CHECK (list[1].name == "set_params");
     CHECK (list[1].inputSchema["required"][0] == "changes");
     CHECK_THAT (tools.instructions(), ContainsSubstring ("master.volume_db"));
