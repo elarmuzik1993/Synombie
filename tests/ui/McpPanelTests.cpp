@@ -21,7 +21,12 @@ using State = engine::AgentApps::Status::State;
 
 namespace
 {
-constexpr int testPort = 47850; // away from the plugin's own, which a DAW may hold now
+/** A port that is free now: these tests run side by side, and a DAW may hold the plugin's own. */
+int freePort()
+{
+    juce::StreamingSocket socket;
+    return socket.createListener (0, "127.0.0.1") ? socket.getBoundPort() : 47850;
+}
 
 /** The panel in an editor, on a hub with a fake runner. */
 struct Panel
@@ -77,10 +82,11 @@ struct Panel
 
     bool isOn() const { return hub->getServer().isRunning(); }
 
+    const int port = freePort();
     std::shared_ptr<test::FakeCommandRunner::State> runner = std::make_shared<test::FakeCommandRunner::State>();
     std::shared_ptr<engine::McpHub> hub = std::make_shared<engine::McpHub> (
         std::make_shared<storage::UserSettings>(), std::make_shared<storage::McpToken>(),
-        std::make_shared<engine::AgentApps> (std::make_unique<test::FakeCommandRunner> (runner)), testPort);
+        std::make_shared<engine::AgentApps> (std::make_unique<test::FakeCommandRunner> (runner)), port);
     engine::SynthProcessor synth { std::make_shared<storage::UserSettings>(), nullptr, nullptr,
                                    std::make_shared<engine::KeyRing>(), hub };
     ui::SynthEditor editor { synth };
@@ -143,10 +149,10 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     p.settle();
     REQUIRE (p.isOn());
     if (! p.hub->hasUsualPort())
-        SKIP ("port 47850 is taken here");
+        SKIP ("the port was taken meanwhile");
     CHECK (p.runner->commands()
-           == std::vector<engine::Command> { engine::addCommand (
-               AgentApp::antigravity, "/fake/agy", engine::endpointUrl (testPort), p.hub->getToken()) });
+           == std::vector<engine::Command> { engine::addCommand (AgentApp::antigravity, "/fake/agy",
+                                                                 engine::endpointUrl (p.port), p.hub->getToken()) });
     CHECK (p.text ("antigravityState") == "Added. Open a new chat in Antigravity.");
     CHECK (p.text ("status").startsWith ("Try asking: \"Make a dark reese bass in SYNOMBIE.\""));
     CHECK_FALSE (connect.isVisible());
@@ -170,7 +176,7 @@ TEST_CASE ("while an app is being set up the panel says so, and then why it fail
     p.button ("claudeCodeConnect").onClick();
     p.button ("claudeCodeConnect").onClick();
     if (! p.hub->hasUsualPort())
-        SKIP ("port 47850 is taken here");
+        SKIP ("the port was taken meanwhile");
     CHECK (p.text ("claudeCodeState") == "Connecting...");
     CHECK_FALSE (p.button ("claudeCodeConnect").isVisible());
     p.runner->hangs = false;
@@ -183,7 +189,7 @@ TEST_CASE ("when another DAW has the address, nothing is changed (MCP-05)", "[ui
 {
     Panel p;
     juce::StreamingSocket otherDaw;
-    REQUIRE (otherDaw.createListener (testPort, "127.0.0.1"));
+    REQUIRE (otherDaw.createListener (p.port, "127.0.0.1"));
     const juce::String why ("Another DAW already uses SYNOMBIE's address. Close SYNOMBIE there, then connect again.");
     const bool wasOn = GENERATE (false, true);
     if (wasOn)
@@ -216,7 +222,7 @@ TEST_CASE ("the line to copy goes to the clipboard, and its token nowhere else (
     p.button ("toggle").onClick();
     p.settle();
     if (! p.hub->hasUsualPort())
-        SKIP ("port 47850 is taken here");
+        SKIP ("the port was taken meanwhile");
     const juce::String token (p.hub->getToken());
     REQUIRE (token.isNotEmpty());
     CHECK_FALSE (allText (p.panel).contains (token));
@@ -244,7 +250,7 @@ TEST_CASE ("Test says whether the connection works (MCP-05)", "[ui][mcp][connect
     p.button ("antigravityConnect").onClick();
     p.settle();
     if (! p.hub->hasUsualPort())
-        SKIP ("port 47850 is taken here");
+        SKIP ("the port was taken meanwhile");
     p.button ("antigravityTest").onClick();
     CHECK (p.text ("status") == "Testing...");
     p.until ([&p] { return p.hub->getApps().testResult() != "Testing..."; });
