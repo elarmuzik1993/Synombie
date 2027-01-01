@@ -157,6 +157,8 @@ result here as a dated line.
         header, list_instances, and `instance` on the tools. Not yet tried in a DAW
   - [x] A Connect button for Claude Code and Antigravity (MCP-05): `engine::AgentApps` runs the app's own setup command,
         `ui::McpPanel` asks first, shows the state and tests it ([plan](plans/2027-01-01-connect-button.md)). Windows untried
+  - [x] One line per app in the Connect panel that says how it stands, and a button for the next step, signing in
+        included (MCP-05): `ui::rowFor` ([plan](plans/2027-01-01-connect-messages.md)). Not yet tried in a DAW
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a

@@ -81,6 +81,10 @@ claude mcp add --scope user --transport http synombie http://127.0.0.1:47800/mcp
 ~/.gemini/bin/agy mcp add --header "Authorization: Bearer <token>" --header "X-Synombie-App: antigravity" \
   synombie http://127.0.0.1:47800/mcp
 
+# Is anyone signed in? Sign in
+claude auth status; claude auth login
+~/.gemini/bin/agy login --status; ~/.gemini/bin/agy login
+
 # Codex
 export SYNOMBIE_MCP_TOKEN=<token>
 codex mcp add synombie --url http://127.0.0.1:47800/mcp \

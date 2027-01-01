@@ -1,5 +1,6 @@
-// The Connect panel (MCP-05): Claude Code and Antigravity are connected with a button that asks first. Each test has
-// a fake runner and ports of its own, so none touches the user's apps, clipboard or a SYNOMBIE that is open.
+// The Connect panel (MCP-05): Claude Code and Antigravity each have a line that says how they stand, and a button for
+// the next step. Each test has a fake runner and ports of its own, so none touches the user's apps, clipboard or a
+// SYNOMBIE that is open.
 #include "fakes/FakeCommandRunner.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -392,6 +393,30 @@ TEST_CASE ("who is not signed in can sign in from the panel (MCP-05)", "[ui][mcp
     CHECK (first.getButtonText() == "Connect");
     CHECK (p.changes().empty());
     CHECK_FALSE (allText (p.editor).contains (test::FakeCommandRunner::email));
+}
+
+TEST_CASE ("a second sign-in waits for the first, and the panel says so (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.runner->claudeSignIn = p.runner->antigravitySignIn = engine::SignIn::no;
+    p.runner->signInHangs = true;
+    p.open();
+    p.button ("claudeCodeFirst").onClick();
+    p.button ("antigravityFirst").onClick();
+    CHECK (p.text ("status") == "Finish signing in to Claude Code first, or cancel it.");
+    CHECK (p.text ("antigravityState") == "Sign-in needed");
+}
+
+TEST_CASE ("with no app connected the status claims no connection (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    CHECK (p.text ("status") == "Off. It turns on when you connect an app.");
+    p.button ("toggle").onClick();
+    p.settle();
+    CHECK (p.text ("status") == "On. The button beside your app is the next step.");
+    p.hub->clientConnected ("claude-code");
+    p.panel.refresh();
+    CHECK (p.text ("status") == "On. Your AI apps can reach every open SYNOMBIE.");
 }
 
 TEST_CASE ("who seems not signed in can connect all the same (MCP-05)", "[ui][mcp][connect]")

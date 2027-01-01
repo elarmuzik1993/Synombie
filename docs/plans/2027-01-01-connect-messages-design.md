@@ -58,8 +58,10 @@ Tried on the M1 Mac on 2027-01-01, in the real home folder and in an empty one:
 | Time | 0.4 s | 0.1 to 0.2 s |
 | Sign in | `claude auth login` | `agy login` |
 
-Not tried: signing in when SYNOMBIE starts the command, which gives it no keyboard input (the plan's first step); Windows
-and Linux; someone signed in only through the Claude desktop app. The last may wrongly see `Sign-in needed`, and that is
+Started as SYNOMBIE starts them, without keyboard input, both sign-ins open the browser and wait. Antigravity's got the
+user's answer from there; Google then asked to verify the account, which ended it. Neither has been seen to end well.
+
+Not tried: Windows and Linux; someone signed in only through the Claude desktop app. The last may wrongly see `Sign-in needed`, and that is
 what `Connect anyway` is for.
 
 ## Approaches
@@ -74,6 +76,9 @@ what `Connect anyway` is for.
 
 - `Connect again` stays as a second button: without it, nobody could repair a connection that was removed in the other app.
 - `Finish signing in in your browser` and `Connect anyway` are new since the approval.
+- Found while building: the bottom line said that AI apps can reach SYNOMBIE when none was connected. It now says
+  `Off. It turns on when you connect an app.` or `On. The button beside your app is the next step.` Pressing Sign in while
+  the other app signs in says `Finish signing in to X first, or cancel it.`
 - Each row is two lines high, so that the long sentence fits; the panel grows by 32 pixels.
 - After a new token and a restart of the DAW, Antigravity can show `Almost done` instead of `Connection expired`: it lists
   the address but not whether the token is still good. `Connect again` is beside it.

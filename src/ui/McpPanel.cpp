@@ -147,8 +147,14 @@ void McpPanel::press (engine::AgentApp app, RowAction action)
             break;
         case RowAction::signIn:
             startAfresh();
-            last = app;
-            hub.getApps().signIn (app);
+            for (const auto other : engine::agentApps) // one at a time
+                if (hub.getApps().status (other).signingIn)
+                    note = "Finish signing in to " + readable (engine::nameOf (other)) + " first, or cancel it.";
+            if (note.isEmpty())
+            {
+                last = app;
+                hub.getApps().signIn (app);
+            }
             break;
         case RowAction::cancelSignIn:
             startAfresh();
@@ -259,10 +265,11 @@ juce::String McpPanel::statusText() const
     };
     if (! hub.getServer().isRunning())
         return any ({ State::setUp, State::connected }) ? "Off. Press Turn on to let your AI apps reach SYNOMBIE."
-                                                        : "Off. Press Connect to let an AI app turn the knobs for you.";
+                                                        : "Off. It turns on when you connect an app.";
     if (any ({ State::setUp }))
         return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart it.";
-    return "On. Your AI apps can reach every open SYNOMBIE.";
+    return any ({ State::connected }) ? "On. Your AI apps can reach every open SYNOMBIE."
+                                      : "On. The button beside your app is the next step.";
 }
 
 void McpPanel::refresh()
