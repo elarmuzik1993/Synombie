@@ -66,6 +66,7 @@ public:
 private:
     void timerCallback() override;
     void layOut();
+    void tell (const juce::String& message);
     void showConnect (bool open);
     void showSave (bool open);
     void showName();

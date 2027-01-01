@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace synombie::ui
@@ -22,18 +23,25 @@ public:
     explicit LibraryButton (engine::ChatWorker& worker);
     ~LibraryButton() override;
 
-    /** What a click opens, once the folder is read: Undo while there is something to undo, then these, then a way
-        to clear what was learnt of the user's taste (SND-05). */
+    /** What a click opens, once the folder is read: Undo while there is something to undo, then these, then the same
+        again to delete one (LIB-10), which asks first, then a way to clear what was learnt of the user's taste
+        (SND-05). */
     juce::PopupMenu menu (const std::vector<storage::PresetLibrary::Entry>& presets);
 
     void refresh() { setEnabled (! chat.isBusy()); }
 
-    std::function<void (const juce::String&)> onMessage; // a sentence for the user: what a load came to
+    std::function<void (const juce::String&)> onMessage; // a sentence for the user: what a load or a delete came to
+
+    /** Shows a question, and hands on the number of the button pressed. A test answers in its place. */
+    using Ask = std::function<void (const juce::MessageBoxOptions&, std::function<void (int)>)>;
+    Ask ask = [] (const juce::MessageBoxOptions& options, std::function<void (int)> onAnswer)
+    { juce::AlertWindow::showAsync (options, std::move (onAnswer)); };
 
 private:
     void timerCallback() override { refresh(); }
     void open();
     void askToForget();
+    void askToDelete (const storage::PresetLibrary::Entry& preset);
     void load (const storage::PresetLibrary::Entry& preset);
 
     engine::ChatWorker& chat;

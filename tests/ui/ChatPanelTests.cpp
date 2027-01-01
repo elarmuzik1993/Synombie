@@ -2,6 +2,7 @@
 // no network: a turn from prompt to decision, cancelling, and an editor closed on the way.
 #include "fakes/FakeHttpClient.h"
 #include "fakes/FakeKeyStore.h"
+#include "fakes/FakeTrash.h"
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
@@ -14,6 +15,8 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
+#include <functional>
+#include <future>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -318,9 +321,13 @@ TEST_CASE ("the Library button lists the saved presets, or says there are none (
     CHECK_FALSE (none[0].isEnabled);
 
     const auto some = items ({ { "Dark reese", { "bass", "dark" }, {} }, { "Pad", {}, {} } });
-    REQUIRE (some.size() == 2);
+    REQUIRE (some.size() == 4);
     CHECK (some[0].text == "Dark reese  (bass, dark)");
     CHECK (some[1].text == "Pad");
+    CHECK (some[2].isSeparator);
+    CHECK (some[3].text == "Delete a sound");
+    REQUIRE (some[3].subMenu != nullptr);
+    CHECK (some[3].subMenu->getNumItems() == 2);
 
     juce::String told;
     button.onMessage = [&told] (const juce::String& message) { told = message; };
@@ -329,6 +336,88 @@ TEST_CASE ("the Library button lists the saved presets, or says there are none (
     while (told.isEmpty() && std::chrono::steady_clock::now() < until)
         juce::MessageManager::getInstance()->runDispatchLoopUntil (5);
     CHECK (told.startsWith ("Not loaded."));
+}
+
+TEST_CASE ("a sound is deleted from the Library menu once the user says so (LIB-10)", "[ui][storage][delete]")
+{
+    const auto parent = juce::File::createTempFile ("delete");
+    const auto trash = std::make_shared<test::FakeTrash> (parent.getChildFile ("Bin"));
+    const storage::PresetLibrary library (parent.getChildFile ("Library"), trash);
+    for (const auto* name : { "Ice", "Pad" })
+    {
+        auto state = patch::Patch().state();
+        state.meta = { { "name", name } };
+        REQUIRE (library.save (state, nlohmann::json::object()).error.empty());
+    }
+
+    engine::SynthProcessor processor;
+    const auto disk = std::make_shared<storage::IoWorker>();
+    engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
+                             library, std::make_shared<storage::UserSettings>(), nullptr, disk);
+    auto button = std::make_unique<ui::LibraryButton> (chat);
+    juce::String told;
+    button->onMessage = [&told] (const juce::String& message) { told = message; };
+    juce::MessageBoxOptions asked;
+    std::function<void (int)> answer;
+    button->ask = [&] (const juce::MessageBoxOptions& options, std::function<void (int)> onAnswer)
+    {
+        asked = options;
+        answer = std::move (onAnswer);
+    };
+
+    const auto chooseFirst = [&]
+    {
+        const auto menu = button->menu (library.list());
+        for (juce::PopupMenu::MenuItemIterator i (menu); i.next();)
+            if (i.getItem().text == "Delete a sound")
+            {
+                juce::PopupMenu::MenuItemIterator sounds (*i.getItem().subMenu);
+                REQUIRE (sounds.next());
+                sounds.getItem().action();
+                return;
+            }
+        FAIL ("no Delete a sound");
+    };
+    const auto settle = [&disk]
+    {
+        std::promise<void> written;
+        disk->post ([&written] { written.set_value(); });
+        written.get_future().wait();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    };
+    const juce::String bin (storage::trashName);
+
+    chooseFirst();
+    CHECK (asked.getTitle() == "Delete \"Ice\"?");
+    CHECK (asked.getMessage() == "It goes to the " + bin + ", and you can put it back from there.");
+    REQUIRE (asked.getButtons().size() == 2);
+    CHECK (asked.getButtons()[0].getText() == "Cancel");
+    CHECK (asked.getButtons()[1].getText() == "Delete");
+    answer (0);
+    settle();
+    CHECK (library.list().size() == 2);
+    CHECK (told.isEmpty());
+
+    chooseFirst();
+    answer (1);
+    settle();
+    CHECK (told == "\"Ice\" is in the " + bin + ".");
+    CHECK (library.list().size() == 1);
+
+    trash->answer = storage::ITrash::Moved::failed;
+    chooseFirst();
+    answer (1);
+    settle();
+    CHECK (told == "Not deleted. The system could not move it to the " + bin + ".");
+    CHECK (library.list().size() == 1);
+
+    trash->answer = storage::ITrash::Moved::yes;
+    chooseFirst();
+    button.reset(); // the window is closed while it asks
+    answer (1);
+    settle();
+    CHECK (library.list().size() == 1);
+    parent.deleteRecursively();
 }
 
 TEST_CASE ("the chat says which sounds the AI was told of, and the Library button offers to forget them (SND-05)",

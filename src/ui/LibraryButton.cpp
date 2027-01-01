@@ -73,6 +73,19 @@ juce::PopupMenu LibraryButton::menu (const std::vector<storage::PresetLibrary::E
                             if (self != nullptr)
                                 self->load (preset);
                         });
+    if (! presets.empty())
+    {
+        juce::PopupMenu toDelete;
+        for (const auto& preset : presets)
+            toDelete.addItem (lineFor (preset),
+                              [self, preset]
+                              {
+                                  if (self != nullptr)
+                                      self->askToDelete (preset);
+                              });
+        result.addSeparator();
+        result.addSubMenu ("Delete a sound", std::move (toDelete));
+    }
     if (chat.usesTaste())
     {
         result.addSeparator();
@@ -96,20 +109,45 @@ void LibraryButton::askToForget()
             .withButton ("Forget", 1)
             .withButton (juce::MessageBoxButtonOptions ("Cancel", 0).setRole (juce::MessageBoxButtonRole::cancel))
             .withAssociatedComponent (this);
-    juce::AlertWindow::showAsync (
-        options,
-        [self = juce::Component::SafePointer<LibraryButton> (this)] (int button)
-        {
-            if (self == nullptr || button != 1)
-                return;
-            self->chat.forgetTaste (
-                [self] (bool forgotten)
-                {
-                    if (self != nullptr && self->onMessage)
-                        self->onMessage (forgotten ? "Forgotten. SYNOMBIE learns your taste afresh from now on."
-                                                   : "Not forgotten: the library folder cannot be written.");
-                });
-        });
+    ask (options,
+         [self = juce::Component::SafePointer<LibraryButton> (this)] (int button)
+         {
+             if (self == nullptr || button != 1)
+                 return;
+             self->chat.forgetTaste (
+                 [self] (bool forgotten)
+                 {
+                     if (self != nullptr && self->onMessage)
+                         self->onMessage (forgotten ? "Forgotten. SYNOMBIE learns your taste afresh from now on."
+                                                    : "Not forgotten: the library folder cannot be written.");
+                 });
+         });
+}
+
+void LibraryButton::askToDelete (const storage::PresetLibrary::Entry& preset)
+{
+    const juce::String trash (storage::trashName);
+    const auto options =
+        juce::MessageBoxOptions()
+            .withTitle ("Delete \"" + toJuce (preset.name) + "\"?")
+            .withMessage ("It goes to the " + trash + ", and you can put it back from there.")
+            .withButton (juce::MessageBoxButtonOptions ("Cancel", 0).setRole (juce::MessageBoxButtonRole::cancel))
+            .withButton ("Delete", 1)
+            .withAssociatedComponent (this);
+    ask (options,
+         [self = juce::Component::SafePointer<LibraryButton> (this), preset, trash] (int button)
+         {
+             if (self == nullptr || button != 1)
+                 return;
+             self->chat.deletePreset (preset,
+                                      [self, trash, name = toJuce (preset.name)] (const std::string& error)
+                                      {
+                                          if (self != nullptr && self->onMessage)
+                                              self->onMessage (error.empty()
+                                                                   ? "\"" + name + "\" is in the " + trash + "."
+                                                                   : "Not deleted. " + toJuce (error));
+                                      });
+         });
 }
 
 void LibraryButton::load (const storage::PresetLibrary::Entry& preset)
