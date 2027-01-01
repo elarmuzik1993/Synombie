@@ -63,6 +63,7 @@ target_sources(synombie_engine_tests PRIVATE
     support/JuceTestListener.cpp
     support/OfflineRenderer.cpp
     support/WavFile.cpp
+    integration/AgentAppsTests.cpp
     integration/AgentUndoTests.cpp
     integration/ChatSwitchTests.cpp
     integration/ChatWorkerTests.cpp
