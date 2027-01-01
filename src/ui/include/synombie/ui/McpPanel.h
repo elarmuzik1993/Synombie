@@ -64,6 +64,7 @@ private:
     juce::Label status;
 
     std::optional<engine::AgentApp> asked; // Connect was pressed once
+    std::optional<engine::AgentApp> last;  // the one it was confirmed for
     bool asksForToken = false;             // New token was pressed once
     juce::String note;                     // what the last press came to
     bool showsTest = false;

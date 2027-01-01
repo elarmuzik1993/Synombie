@@ -6,8 +6,8 @@ namespace synombie::engine
 {
 
 /** Runs the user's own programs, without a shell or a window. On macOS and Linux it starts them itself: JUCE's
-    ChildProcess would wait for whatever the program leaves running, and hand it our open sockets, the MCP port
-    among them. */
+    ChildProcess would wait for whatever the program leaves running. On macOS the program also gets none of the
+    host's open files or sockets, the MCP port among them. */
 class SystemCommandRunner final : public ICommandRunner
 {
 public:

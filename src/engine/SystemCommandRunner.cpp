@@ -16,8 +16,6 @@
 #include <unistd.h>
 #if JUCE_MAC
 #include <crt_externs.h>
-#else
-extern char** environ; // NOLINT: POSIX declares it nowhere
 #endif
 #endif
 
@@ -154,7 +152,14 @@ ICommandRunner::Result runHere (const Command& command, Clock::time_point until,
             if (stop || Clock::now() >= until)
             {
                 result.timedOut = true;
-                kill (-child, SIGKILL);
+                kill (-child, SIGTERM); // it may be writing the user's settings: let it finish that
+                const auto patience = Clock::now() + std::chrono::milliseconds (300);
+                pid_t gone = 0;
+                while ((gone = waitpid (child, &state, WNOHANG)) == 0 && Clock::now() < patience)
+                    juce::Thread::sleep (5);
+                kill (-child, SIGKILL); // and whatever it started
+                if (gone == child)
+                    break;
                 while (waitpid (child, &state, 0) < 0 && errno == EINTR)
                 {
                 }

@@ -346,6 +346,8 @@ std::string testEndpoint (agent::IHttpClient& http, int port, const std::string&
     }.dump();
     request.timeoutMs = 10000;
     const auto response = http.post (request);
+    if (response.timedOut)
+        return "SYNOMBIE is busy, perhaps with another request from an AI app. Try again in a moment.";
     if (response.status == 0)
         return "SYNOMBIE is not answering. Turn it off and on again.";
     if (response.status == 401)

@@ -381,3 +381,14 @@ TEST_CASE ("the connection is tested over the real address (MCP-05)", "[mcp][hub
            == "Something else answers at SYNOMBIE's address. Close other DAWs and try again.");
     answers.join();
 }
+
+TEST_CASE ("a SYNOMBIE that is busy is not said to be broken (MCP-05)", "[mcp][hub][engine]")
+{
+    struct Busy final : agent::IHttpClient
+    {
+        agent::HttpResponse post (const agent::HttpRequest&) override { return { 0, {}, true }; }
+        void cancel() override {}
+    } busy;
+    CHECK (engine::testEndpoint (busy, 47800, "T")
+           == "SYNOMBIE is busy, perhaps with another request from an AI app. Try again in a moment.");
+}

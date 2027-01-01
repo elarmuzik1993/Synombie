@@ -15,6 +15,7 @@ constexpr int gap = 4;
 constexpr int padding = 6;
 constexpr int nameWidth = 110;
 constexpr int buttonWidth = 110;
+constexpr int testWidth = 70;
 constexpr int copyWidth = 160;
 
 juce::String readable (std::string_view text)
@@ -105,7 +106,10 @@ void McpPanel::connect (engine::AgentApp app)
     const bool sure = asked == app;
     startAfresh();
     if (sure)
+    {
+        last = app;
         note = processor.getMcpHub().connectApp (app);
+    }
     else
         asked = app;
     refresh();
@@ -142,12 +146,12 @@ void McpPanel::showRow (engine::AgentApp app)
     const auto state = processor.getMcpHub().getApps().status (app).state;
     const bool isOn = processor.getMcpHub().getServer().isRunning();
     const bool isSetUp = state == State::setUp || state == State::connected;
-    const bool asks = asked == app && state == State::found;
+    const bool asks = asked == app && (state == State::found || isSetUp);
     const auto name = readable (engine::nameOf (app));
 
     juce::String text;
     if (asks)
-        text = "Add SYNOMBIE to " + name + "?";
+        text = isSetUp ? "Connect " + name + " again?" : "Add SYNOMBIE to " + name + "?";
     else if (isSetUp && ! isOn)
         text = "Set up, but SYNOMBIE is turned off";
     else
@@ -175,8 +179,8 @@ void McpPanel::showRow (engine::AgentApp app)
 
     auto& r = rowOf (app);
     r.state.setText (text, juce::dontSendNotification);
-    r.connect.setButtonText (asks ? "Yes, add it" : "Connect");
-    r.connect.setVisible (state == State::found);
+    r.connect.setButtonText (isSetUp ? (asks ? "Yes, connect" : "Connect again") : asks ? "Yes, add it" : "Connect");
+    r.connect.setVisible (state == State::found || isSetUp);
     r.test.setVisible (isSetUp && isOn);
 }
 
@@ -192,17 +196,23 @@ juce::String McpPanel::statusText() const
     if (hub.getProblem().isNotEmpty())
         return hub.getProblem();
 
-    bool isNew = false;
-    for (const auto app : engine::agentApps)
-    {
-        const auto now = hub.getApps().status (app);
-        if (now.state == State::found && ! now.problem.empty())
+    if (last.has_value())
+        if (const auto now = hub.getApps().status (*last); now.state == State::found && ! now.problem.empty())
             return readable (now.problem);
-        isNew = isNew || now.state == State::setUp;
-    }
+
+    const auto any = [&hub] (std::initializer_list<State> states)
+    {
+        return std::any_of (engine::agentApps.begin(), engine::agentApps.end(),
+                            [&] (engine::AgentApp app)
+                            {
+                                const auto state = hub.getApps().status (app).state;
+                                return std::find (states.begin(), states.end(), state) != states.end();
+                            });
+    };
     if (! hub.getServer().isRunning())
-        return "Off. Press Connect to let an AI app turn the knobs for you.";
-    if (isNew)
+        return any ({ State::setUp, State::connected }) ? "Off. Press Turn on to let your AI apps reach SYNOMBIE."
+                                                        : "Off. Press Connect to let an AI app turn the knobs for you.";
+    if (any ({ State::setUp }))
         return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart it.";
     return "On. Your AI apps can reach every open SYNOMBIE.";
 }
@@ -239,9 +249,9 @@ void McpPanel::resized()
         area.removeFromTop (gap);
         auto line = area.removeFromTop (row);
         r.name.setBounds (line.removeFromLeft (nameWidth));
-        const auto button = line.removeFromRight (buttonWidth);
-        r.connect.setBounds (button); // one of the two shows
-        r.test.setBounds (button);
+        r.connect.setBounds (line.removeFromRight (buttonWidth));
+        line.removeFromRight (gap);
+        r.test.setBounds (line.removeFromRight (testWidth));
         r.state.setBounds (line);
     }
 

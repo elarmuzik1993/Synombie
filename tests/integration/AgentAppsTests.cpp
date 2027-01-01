@@ -292,6 +292,16 @@ TEST_CASE ("a real program is found, run and ended in time (MCP-05)", "[agents][
     CHECK (runner.run ({ path, "wait" }, 200, stop).timedOut);
     CHECK (std::chrono::steady_clock::now() - started < std::chrono::milliseconds (1200));
 
+    // One that is writing its settings may finish that.
+    const auto saved = folder.getChildFile ("saved");
+    const auto tidy = folder.getChildFile ("tidy");
+    REQUIRE (tidy.replaceWithText ("#!/bin/sh\ntrap 'echo done > \"$1\"; exit 0' TERM\nwhile :; do sleep 0.02; done\n",
+                                   false, false, "\n"));
+    REQUIRE (tidy.setExecutePermission (true));
+    CHECK (runner.run ({ tidy.getFullPathName().toStdString(), saved.getFullPathName().toStdString() }, 200, stop)
+               .timedOut);
+    CHECK (saved.existsAsFile());
+
     const std::atomic<bool> stopped { true };
     started = std::chrono::steady_clock::now();
     runner.run ({ path, "wait" }, 20000, stopped);

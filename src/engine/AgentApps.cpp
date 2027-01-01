@@ -80,7 +80,7 @@ void AgentApps::look (const std::string& url)
                                 return;
                             if (program.empty())
                                 state = State::notFound;
-                            else if (has)
+                            else if (has && ! a.outdated) // it may list the address with the old token
                                 a.status = { State::setUp, {} };
                             else if (state != State::setUp || ! url.empty())
                                 state = State::found;
@@ -161,6 +161,7 @@ void AgentApps::heardFrom (std::string_view clientName)
                 [] (App& a)
                 {
                     a.heard = true;
+                    a.outdated = false;
                     if (a.status.state != State::working)
                         a.status = { State::connected, {} };
                 });

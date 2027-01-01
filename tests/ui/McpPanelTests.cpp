@@ -155,7 +155,7 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
                                                                  engine::endpointUrl (p.port), p.hub->getToken()) });
     CHECK (p.text ("antigravityState") == "Added. Open a new chat in Antigravity.");
     CHECK (p.text ("status").startsWith ("Try asking: \"Make a dark reese bass in SYNOMBIE.\""));
-    CHECK_FALSE (connect.isVisible());
+    CHECK (connect.getButtonText() == "Connect again");
     CHECK (p.button ("antigravityTest").isVisible());
 
     p.hub->clientConnected ("antigravity-client");
@@ -276,6 +276,74 @@ TEST_CASE ("a new token is asked for twice, and the apps are to be connected aga
     CHECK (p.hub->getToken() != first);
     CHECK (p.text ("claudeCodeState") == "Found on this computer");
     CHECK (p.button ("claudeCodeConnect").isVisible());
+}
+
+TEST_CASE ("after a new token an app that still lists SYNOMBIE can be connected again (NFR-07)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.button ("antigravityConnect").onClick();
+    p.button ("antigravityConnect").onClick();
+    p.settle();
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    p.button ("newToken").onClick();
+    p.button ("newToken").onClick();
+    const engine::ICommandRunner::Result listed { true, false, 0,
+                                                  "synombie  http  enabled  " + engine::endpointUrl (p.port) };
+    p.runner->answers = { { true, false, 1, {} }, listed }; // it has the address, and the old token
+    p.open();
+    CHECK (p.text ("antigravityState") == "Found on this computer");
+    CHECK (p.button ("antigravityConnect").isVisible());
+}
+
+TEST_CASE ("an app that is set up can be connected again, when asked twice (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.button ("toggle").onClick();
+    p.settle();
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    p.hub->clientConnected ("antigravity-client");
+    p.panel.refresh();
+    auto& connect = p.button ("antigravityConnect");
+    REQUIRE (connect.isVisible());
+    CHECK (connect.getButtonText() == "Connect again");
+    const auto before = p.runner->commands().size();
+    connect.onClick();
+    CHECK (p.text ("antigravityState") == "Connect Antigravity again?");
+    CHECK (connect.getButtonText() == "Yes, connect");
+    CHECK (p.runner->commands().size() == before);
+    connect.onClick();
+    p.settle();
+    CHECK (p.runner->commands().size() == before + 1);
+}
+
+TEST_CASE ("the status is about the app that was pressed last (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    const auto connect = [&p] (const char* id)
+    {
+        p.button (id).onClick();
+        p.button (id).onClick();
+        p.settle();
+    };
+    p.runner->answers = { { true, false, 1, "no" }, { true, false, 1, "no" } };
+    connect ("claudeCodeConnect");
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    connect ("antigravityConnect");
+    CHECK (p.text ("status").startsWith ("Antigravity refused"));
+    connect ("antigravityConnect"); // well, this time
+    CHECK (p.text ("status").startsWith ("Try asking"));
+}
+
+TEST_CASE ("with an app set up and SYNOMBIE off, the status names the button that helps (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    p.hub->clientConnected ("claude-code");
+    p.panel.refresh();
+    REQUIRE_FALSE (p.isOn());
+    CHECK (p.text ("status") == "Off. Press Turn on to let your AI apps reach SYNOMBIE.");
 }
 
 TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
