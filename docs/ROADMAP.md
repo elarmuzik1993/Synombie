@@ -160,6 +160,10 @@ result here as a dated line.
   - [x] One line per app in the Connect panel that says how it stands, and a button for the next step, signing in
         included (MCP-05): `ui::rowFor` ([plan](plans/2027-01-01-connect-messages.md)). Clear to the user in FL Studio on the
         Mac; signing in from it has not been seen to end well yet
+  - [ ] The AI names the sound it finished, in the header and in Save (SND-06): [plan](plans/2027-01-01-sound-names.md)
+  - [ ] Delete a sound from the library, to the system's trash (LIB-10): part 2 of the
+        [design](plans/2027-01-01-names-delete-no-key-view-design.md)
+  - [ ] With no API key the chat's area shows the AI apps instead (CHT-07): part 3 of the same design
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a

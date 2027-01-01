@@ -53,6 +53,15 @@ The template's presets are the only build commands: dev, release, asan, tsan and
 
 **CI runs on every pull request**, without the builds and tests when only documents changed, and by hand (Actions, CI, Run workflow). It builds and tests on Windows (MSVC), Ubuntu (GCC) and macOS (AppleClang), runs pluginval on VST3 everywhere, AU with auval on macOS, and ASan plus UBSan on Ubuntu, and uploads the built plugins. Run it by hand at every phase gate, before giving a build to anyone, and on `main` after a build or pin change. Tester builds come from CI artifacts, so each one matches a commit.
 
+**When a build or check trips:**
+
+- Run one `verify.sh` at a time: it has tests that measure CPU. `git add` new files first, as some checks read tracked files only.
+- CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart.
+- juceaide fails after the JUCE pin moved: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
+- Apple's Clang accepts `==` on floats (in tests use `Catch::Approx`) and missing standard includes; GCC and MSVC do not.
+- macOS `asan` has no leak check: `ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build/asan -j 7`.
+- Windows: builds, `verify.sh` and pushes run inside `vcvars64`. On the user's PC `python3` is the Store stub: run `python -m pytest` from `reference/` in a venv. `scripts/test-checks.sh` took about 35 min there before its speed-up; not measured since.
+
 ## Test setups
 
 Eight ways in, matching the provider matrix in the test plan. The line for Codex is still to be tried with a real Codex.
