@@ -2,6 +2,8 @@
 
 #include "synombie/net/McpProtocol.h"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <cctype>
 #include <sstream>
@@ -93,12 +95,51 @@ Command lookCommand (AgentApp app, const std::string& program)
     return { program, "mcp", "list" };
 }
 
-bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url)
+Command signInCheckCommand (AgentApp app, const std::string& program)
+{
+    if (app == AgentApp::claudeCode)
+        return { program, "auth", "status" };
+    return { program, "login", "--status" };
+}
+
+SignIn signInFrom (AgentApp app, int exitCode, const std::string& output)
+{
+    if (app == AgentApp::antigravity)
+        return exitCode == 0                                 ? SignIn::yes
+            : exitCode == 1 && has (output, "not signed in") ? SignIn::no
+                                                             : SignIn::unknown;
+
+    const auto first = output.find ('{');
+    const auto last = output.rfind ('}');
+    if (first == std::string::npos || last == std::string::npos || last < first)
+        return SignIn::unknown;
+    const auto answer = nlohmann::json::parse (output.substr (first, last - first + 1), nullptr, false);
+    if (! answer.is_object()) // what does not parse is none either
+        return SignIn::unknown;
+    const auto is = answer.find ("loggedIn");
+    if (is == answer.end() || ! is->is_boolean())
+        return SignIn::unknown;
+    return is->get<bool>() ? SignIn::yes : SignIn::no;
+}
+
+Command signInCommand (AgentApp app, const std::string& program)
+{
+    if (app == AgentApp::claudeCode)
+        return { program, "auth", "login" };
+    return { program, "login" };
+}
+
+std::string_view pageOf (AgentApp app)
+{
+    return app == AgentApp::claudeCode ? "https://claude.com/claude-code" : "https://antigravity.google";
+}
+
+bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn)
 {
     if (exitCode != 0)
         return false;
     if (app == AgentApp::claudeCode) // "Connected" is its own check, made with the token it has
-        return has (output, "User config") && has (output, url) && has (output, "Connected");
+        return has (output, "User config") && has (output, url) && (! isOn || has (output, "Connected"));
 
     std::istringstream lines (output);
     for (std::string one; std::getline (lines, one);)

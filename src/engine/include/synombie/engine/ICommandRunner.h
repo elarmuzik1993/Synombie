@@ -10,7 +10,8 @@ namespace synombie::engine
 {
 
 /** Finds and runs another program (docs/ARCHITECTURE.md: contracts). AgentApps needs it; SystemCommandRunner
-    implements it, and tests use a fake, so that none touches the user's own apps. Called on AgentApps' worker. */
+    implements it, and tests use a fake, so that none touches the user's own apps. AgentApps' two workers call it at the
+    same time. */
 class ICommandRunner
 {
 public:

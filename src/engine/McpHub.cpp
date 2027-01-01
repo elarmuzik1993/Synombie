@@ -174,7 +174,13 @@ void McpHub::stop()
 
 void McpHub::lookForApps()
 {
-    apps->look (server.isRunning() ? endpointUrl (server.getPort()) : std::string());
+    const bool isOn = server.isRunning();
+    apps->look (endpointUrl (isOn ? server.getPort() : firstPort), isOn);
+}
+
+juce::String McpHub::getAddressProblem() const
+{
+    return server.isRunning() && ! hasUsualPort() ? addressTaken : "";
 }
 
 juce::String McpHub::connectApp (AgentApp app)

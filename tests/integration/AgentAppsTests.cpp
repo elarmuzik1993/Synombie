@@ -7,6 +7,7 @@
 #include <juce_core/juce_core.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <atomic>
@@ -33,7 +34,8 @@ AgentApps::Status settled (const AgentApps& apps, AgentApp app)
 {
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
     auto now = apps.status (app);
-    while ((now.state == State::looking || now.state == State::working) && std::chrono::steady_clock::now() < until)
+    while ((now.state == State::looking || now.state == State::working || now.signingIn)
+           && std::chrono::steady_clock::now() < until)
     {
         std::this_thread::sleep_for (std::chrono::milliseconds (1));
         now = apps.status (app);
@@ -46,7 +48,7 @@ struct Connecting
 {
     Connecting()
     {
-        apps.look ({});
+        apps.look ({}, false);
         settled (apps, AgentApp::claudeCode);
         settled (apps, AgentApp::antigravity);
     }
@@ -84,14 +86,47 @@ TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-
 {
     const auto claude = [] (const std::string& scope, const std::string& status)
     { return "synombie:\n  Scope: " + scope + "\n  Status: " + status + "\n  URL: " + url + "\n"; };
-    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Connected"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Connected"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url));
-    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 1, claude ("User config", "Connected"), url));
+    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Connected"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Connected"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 1, claude ("User config", "Connected"), url, true));
+    // With the endpoint off it cannot connect: having the address is enough
+    CHECK (isSetUp (AgentApp::claudeCode, 0, claude ("User config", "Failed to connect"), url, false));
+    CHECK_FALSE (isSetUp (AgentApp::claudeCode, 0, claude ("Local config", "Failed to connect"), url, false));
 
-    CHECK (isSetUp (AgentApp::antigravity, 0, "NAME TYPE\nsynombie  http  enabled  " + url, url));
-    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url));
-    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url));
+    CHECK (isSetUp (AgentApp::antigravity, 0, "NAME TYPE\nsynombie  http  enabled  " + url, url, true));
+    CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url, true));
+    CHECK_FALSE (
+        isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url, true));
+}
+
+TEST_CASE ("each app is asked for its sign-in, and signed in, by its own command (MCP-05)", "[agents]")
+{
+    CHECK (signInCheckCommand (AgentApp::claudeCode, "/c") == Command { "/c", "auth", "status" });
+    CHECK (signInCheckCommand (AgentApp::antigravity, "/a") == Command { "/a", "login", "--status" });
+    CHECK (signInCommand (AgentApp::claudeCode, "/c") == Command { "/c", "auth", "login" });
+    CHECK (signInCommand (AgentApp::antigravity, "/a") == Command { "/a", "login" });
+    for (const auto app : agentApps)
+        CHECK_THAT (std::string (pageOf (app)), StartsWith ("https://"));
+}
+
+TEST_CASE ("signed in or out only when the app says so (MCP-05)", "[agents]")
+{
+    constexpr auto claude = AgentApp::claudeCode;
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": true, "email": "someone@example.com"})") == SignIn::yes);
+    CHECK (signInFrom (claude, 1, R"({"loggedIn": false, "authMethod": "none"})") == SignIn::no);
+    CHECK (signInFrom (claude, 0, "a warning\n{\"loggedIn\": true}\n") == SignIn::yes);
+    CHECK (signInFrom (claude, 1, "error: unknown command 'auth'") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": "true"})") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, R"({"loggedIn": tr)") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, "} {") == SignIn::unknown);
+    CHECK (signInFrom (claude, 0, "") == SignIn::unknown);
+
+    constexpr auto agy = AgentApp::antigravity;
+    CHECK (signInFrom (agy, 0, "anything") == SignIn::yes);
+    CHECK (signInFrom (agy, 1, "Error: not signed in; run 'agy login' to sign in") == SignIn::no);
+    CHECK (signInFrom (agy, 1, "Error: no network") == SignIn::unknown);
+    CHECK (signInFrom (agy, 2, "Usage: agy login [flags]") == SignIn::unknown);
 }
 
 TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")
@@ -131,7 +166,7 @@ TEST_CASE ("each app is looked for where its installer puts it (MCP-05)", "[agen
 TEST_CASE ("without a runner no app is found and nothing is run (MCP-05)", "[agents]")
 {
     AgentApps apps;
-    apps.look (url);
+    apps.look (url, true);
     apps.connect (AgentApp::claudeCode, url, token);
     for (const auto app : agentApps)
         CHECK (settled (apps, app) == AgentApps::Status { State::notFound, {} });
@@ -145,7 +180,7 @@ TEST_CASE ("looking for the apps changes nothing in them (MCP-05)", "[agents]")
     CHECK (c.runner->commands().empty()); // the server is off: nothing to ask either
 
     c.runner->answers = { { true, false, 1, "No MCP server" }, { true, false, 0, "synombie  http  enabled  " + url } };
-    c.apps.look (url);
+    c.apps.look (url, true);
     CHECK (settled (c.apps, AgentApp::claudeCode).state == State::found);
     CHECK (settled (c.apps, AgentApp::antigravity).state == State::setUp);
     CHECK (c.runner->commands()
@@ -160,14 +195,14 @@ TEST_CASE ("an app that is gone is no longer shown as found (MCP-05)", "[agents]
         const std::scoped_lock lock (c.runner->mutex);
         c.runner->hasAntigravity = false;
     }
-    c.apps.look ({});
+    c.apps.look ({}, false);
     CHECK (settled (c.apps, AgentApp::antigravity).state == State::notFound);
 }
 
 TEST_CASE ("connecting runs the app's own command once (MCP-05)", "[agents]")
 {
     Connecting c;
-    CHECK (c.connect (AgentApp::antigravity) == AgentApps::Status { State::setUp, {} });
+    CHECK (c.connect (AgentApp::antigravity) == AgentApps::Status { State::setUp, {}, SignIn::yes });
     CHECK (c.runner->commands()
            == std::vector<Command> { addCommand (AgentApp::antigravity, "/fake/agy", url, token) });
 }
@@ -176,7 +211,7 @@ TEST_CASE ("connecting again replaces what Claude Code has already (MCP-05)", "[
 {
     Connecting c;
     c.runner->answers = { hasItAlready, ended, ended };
-    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::setUp, {} });
+    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::setUp, {}, SignIn::yes });
     const auto add = addCommand (AgentApp::claudeCode, "/fake/claude", url, token);
     CHECK (c.runner->commands()
            == std::vector<Command> { add, *removeCommand (AgentApp::claudeCode, "/fake/claude"), add });
@@ -215,7 +250,7 @@ TEST_CASE ("each way connecting can fail is told in one sentence (MCP-05)", "[ag
         c.runner->answers = { { false, false, -1, {} } };
         sentence = "SYNOMBIE could not start Claude Code's setup. Copy the line below into a terminal instead.";
     }
-    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::found, sentence });
+    CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::found, sentence, SignIn::yes });
     CHECK (c.runner->commands().size() == commands);
 }
 
@@ -228,7 +263,7 @@ TEST_CASE ("an app that reaches SYNOMBIE is connected, until a new token (MCP-05
     CHECK (c.apps.status (AgentApp::claudeCode).state == State::connected);
     CHECK (c.apps.status (AgentApp::antigravity).state == State::found);
 
-    c.apps.look ({});
+    c.apps.look ({}, false);
     CHECK (settled (c.apps, AgentApp::claudeCode).state == State::connected); // looking does not take it back
 
     c.connect (AgentApp::antigravity);
@@ -262,6 +297,181 @@ TEST_CASE ("closing the plugin does not wait for a command (MCP-05)", "[agents]"
     c.reset();
     CHECK (std::chrono::steady_clock::now() - started < std::chrono::seconds (1));
     CHECK (runner->commands().size() == 1); // what was queued is not begun any more
+}
+
+TEST_CASE ("looking finds out whether anyone is signed in, and keeps nothing else (MCP-05)", "[agents]")
+{
+    Connecting c;
+    for (const auto is : { SignIn::no, SignIn::unknown, SignIn::yes })
+    {
+        {
+            const std::scoped_lock lock (c.runner->mutex);
+            c.runner->claudeSignIn = c.runner->antigravitySignIn = is;
+        }
+        c.apps.look ({}, false);
+        for (const auto app : agentApps)
+        {
+            const auto now = settled (c.apps, app);
+            CHECK (now.signIn == is);
+            CHECK (now.problem.empty());
+        }
+    }
+    CHECK (c.runner->signInCommands().empty());
+    CHECK (c.runner->commands().empty());
+}
+
+TEST_CASE ("an app set up before is known with the endpoint off (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->answers = { { true, false, 0, "Scope: User config\nStatus: Failed to connect\nURL: " + url },
+                          { true, false, 0, "synombie  http  enabled  " + url } };
+    c.apps.look (url, false);
+    CHECK (settled (c.apps, AgentApp::claudeCode).state == State::setUp);
+    CHECK (settled (c.apps, AgentApp::antigravity).state == State::setUp);
+}
+
+TEST_CASE ("signing in runs the app's own command, then asks the app (MCP-05)", "[agents]")
+{
+    Connecting c;
+    const auto app = GENERATE (AgentApp::claudeCode, AgentApp::antigravity);
+    const std::string program (app == AgentApp::claudeCode ? "/fake/claude" : "/fake/agy");
+    c.runner->claudeSignIn = c.runner->antigravitySignIn = SignIn::no;
+    c.apps.look ({}, false);
+    settled (c.apps, AgentApp::antigravity);
+    REQUIRE (settled (c.apps, app).signIn == SignIn::no);
+
+    c.runner->signInEndsAs = SignIn::no; // the browser was closed
+    c.runner->signInHangs = true;
+    c.apps.signIn (app);
+    CHECK (c.apps.status (app).signingIn);
+    c.apps.signIn (app); // one at a time
+    c.runner->signInHangs = false;
+    auto now = settled (c.apps, app);
+    CHECK (now.signIn == SignIn::no);
+    CHECK (now.signInProblem
+           == "Sign-in did not finish. Try again, or sign in inside " + std::string (nameOf (app)) + ".");
+    CHECK (c.runner->signInCommands() == std::vector<Command> { signInCommand (app, program) });
+
+    c.runner->signInEndsAs = SignIn::yes;
+    c.apps.signIn (app);
+    now = settled (c.apps, app);
+    CHECK (now == AgentApps::Status { State::found, {}, SignIn::yes });
+    CHECK (c.runner->signInCommands().size() == 2);
+    CHECK (c.runner->commands().empty()); // nothing in its settings has changed
+}
+
+TEST_CASE ("a sign-in that did not finish is forgotten once the app says otherwise (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->claudeSignIn = c.runner->signInEndsAs = SignIn::no;
+    c.apps.signIn (AgentApp::claudeCode);
+    REQUIRE_FALSE (settled (c.apps, AgentApp::claudeCode).signInProblem.empty());
+    const auto later = GENERATE (SignIn::yes, SignIn::unknown); // signed in inside the app, as told
+    {
+        const std::scoped_lock lock (c.runner->mutex);
+        c.runner->claudeSignIn = later;
+    }
+    c.apps.look ({}, false);
+    CHECK (settled (c.apps, AgentApp::claudeCode) == AgentApps::Status { State::found, {}, later });
+}
+
+TEST_CASE ("after signing in, no clear answer is not taken for signed out (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->signInEndsAs = SignIn::unknown;
+    c.apps.signIn (AgentApp::antigravity);
+    CHECK (settled (c.apps, AgentApp::antigravity) == AgentApps::Status { State::found, {}, SignIn::unknown });
+}
+
+TEST_CASE ("an app that reached SYNOMBIE from an unusual place stays connected (MCP-05)", "[agents]")
+{
+    Connecting c;
+    {
+        const std::scoped_lock lock (c.runner->mutex);
+        c.runner->hasClaude = false;
+    }
+    c.apps.heardFrom ("claude-code");
+    c.apps.look ({}, false);
+    settled (c.apps, AgentApp::antigravity);
+    CHECK (c.apps.status (AgentApp::claudeCode).state == State::connected);
+    c.apps.connect (AgentApp::claudeCode, url, token);
+    const auto now = c.apps.status (AgentApp::claudeCode);
+    CHECK (now.state == State::connected);
+    CHECK (now.problem == "SYNOMBIE cannot find Claude Code's command. Copy the line below into a terminal instead.");
+    CHECK (c.runner->commands().empty());
+}
+
+TEST_CASE ("a sign-in can be given up, and begun again (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->claudeSignIn = SignIn::no;
+    c.runner->signInHangs = true;
+    c.apps.signIn (AgentApp::claudeCode);
+    while (c.runner->signInCommands().empty())
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    const auto started = std::chrono::steady_clock::now();
+    c.apps.cancelSignIn();
+    CHECK (settled (c.apps, AgentApp::claudeCode) == AgentApps::Status { State::found, {}, SignIn::no });
+    CHECK (std::chrono::steady_clock::now() - started < std::chrono::seconds (1));
+
+    c.runner->signInHangs = false;
+    c.apps.signIn (AgentApp::claudeCode);
+    CHECK (settled (c.apps, AgentApp::claudeCode).signIn == SignIn::yes);
+}
+
+TEST_CASE ("a sign-in holds up neither the other app nor closing the plugin (MCP-05)", "[agents]")
+{
+    auto c = std::make_unique<Connecting>();
+    c->runner->signInHangs = true;
+    c->apps.signIn (AgentApp::claudeCode);
+    CHECK (c->connect (AgentApp::antigravity).state == State::setUp);
+    c->apps.test ([] { return std::string ("Works"); });
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds (5);
+    while (c->apps.testResult() != "Works" && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    CHECK (c->apps.testResult() == "Works");
+    CHECK (c->apps.status (AgentApp::claudeCode).signingIn);
+    while (c->runner->signInCommands().empty() && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    REQUIRE (c->runner->signInCommands().size() == 1); // it does run while the plugin closes
+
+    const auto started = std::chrono::steady_clock::now();
+    c.reset();
+    CHECK (std::chrono::steady_clock::now() - started < std::chrono::seconds (1));
+}
+
+TEST_CASE ("an app that answers during its sign-in ends as connected (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->signInHangs = true;
+    c.runner->signInEndsAs = SignIn::no;
+    c.apps.signIn (AgentApp::antigravity);
+    c.apps.heardFrom ("antigravity");
+    c.runner->signInHangs = false;
+    const auto now = settled (c.apps, AgentApp::antigravity);
+    CHECK (now.state == State::connected);
+    CHECK (now.problem.empty());
+}
+
+TEST_CASE ("a new token expires only what was set up (NFR-07)", "[agents]")
+{
+    Connecting c;
+    c.connect (AgentApp::claudeCode);
+    c.apps.forget();
+    CHECK (c.apps.status (AgentApp::claudeCode).expired);
+    CHECK_FALSE (c.apps.status (AgentApp::antigravity).expired);
+    c.connect (AgentApp::claudeCode);
+    CHECK_FALSE (c.apps.status (AgentApp::claudeCode).expired);
+
+    c.runner->hangs = true;
+    c.apps.connect (AgentApp::antigravity, url, token);
+    c.apps.forget(); // it is being given the old one
+    c.runner->hangs = false;
+    const auto now = settled (c.apps, AgentApp::antigravity);
+    CHECK (now.state == State::found);
+    CHECK (now.expired);
+    c.apps.heardFrom ("antigravity");
+    CHECK_FALSE (c.apps.status (AgentApp::antigravity).expired);
 }
 
 #if ! JUCE_WINDOWS

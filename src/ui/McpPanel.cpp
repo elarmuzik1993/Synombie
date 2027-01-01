@@ -15,17 +15,38 @@ constexpr int gap = 4;
 constexpr int padding = 6;
 constexpr int nameWidth = 110;
 constexpr int buttonWidth = 110;
-constexpr int testWidth = 70;
+constexpr int appRow = 40; // two lines of text
+constexpr int dotSize = 8;
+constexpr int dotGap = 2; // the text has a border of its own
 constexpr int copyWidth = 160;
 
 juce::String readable (std::string_view text)
 {
     return juce::String::fromUTF8 (text.data(), static_cast<int> (text.size()));
 }
+
+juce::Colour colourOf (Tone tone)
+{
+    switch (tone)
+    {
+        case Tone::idle:
+            break;
+        case Tone::next:
+            return juce::Colour (0xff5aa9e6);
+        case Tone::attention:
+            return juce::Colour (0xffe6c35a);
+        case Tone::good:
+            return juce::Colour (0xff5fc98a);
+        case Tone::bad:
+            return juce::Colour (0xffe66a6a);
+    }
+    return juce::Colour (0xff8a9099);
+}
 } // namespace
 
 McpPanel::McpPanel (engine::SynthProcessor& p)
     : onCopy ([] (const juce::String& line) { juce::SystemClipboard::copyTextToClipboard (line); }),
+      onOpen ([] (const juce::URL& page) { page.launchInDefaultBrowser(); }),
       processor (p)
 {
     const auto add = [this] (juce::Component& component, const juce::String& id)
@@ -52,19 +73,17 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
         const auto name = readable (engine::nameOf (app));
         add (r.name, id + "Name");
         add (r.state, id + "State");
-        add (r.connect, id + "Connect");
-        add (r.test, id + "Test");
+        add (r.first, id + "First");
+        add (r.second, id + "Second");
         add (r.copy, id + "Copy");
+        r.state.setMinimumHorizontalScale (1.0f); // it has two lines instead
         r.name.setText (name, juce::dontSendNotification);
         r.copy.setButtonText ("Copy " + name + " line");
         r.copy.setTooltip ("For when Connect does not work: a line to paste into a terminal, once.");
-        r.connect.setTitle ("Connect " + name);
-        r.test.setTitle ("Test the connection to " + name);
-        r.test.setTooltip ("Checks that SYNOMBIE answers as it should.");
         for (auto* always : std::initializer_list<juce::Component*> { &r.name, &r.state, &r.copy })
             always->setVisible (true);
-        r.connect.onClick = [this, app] { connect (app); };
-        r.test.onClick = [this] { test(); };
+        r.first.onClick = [this, app] { press (app, rowOf (app).shown.first.action); };
+        r.second.onClick = [this, app] { press (app, rowOf (app).shown.second.action); };
         r.copy.onClick = [this, app] { copy (app); };
     }
     refresh();
@@ -75,6 +94,7 @@ void McpPanel::startAfresh()
     asked.reset();
     asksForToken = false;
     showsTest = false;
+    waitsForSignIn = false;
     note.clear();
 }
 
@@ -97,6 +117,49 @@ void McpPanel::newToken()
         processor.getMcpHub().renewToken();
         if (processor.getMcpHub().getProblem().isEmpty())
             note = "The old code no longer works. Connect your apps again.";
+    }
+    refresh();
+}
+
+void McpPanel::press (engine::AgentApp app, RowAction action)
+{
+    auto& hub = processor.getMcpHub();
+    switch (action)
+    {
+        case RowAction::none:
+            return;
+        case RowAction::connect:
+            connect (app);
+            return;
+        case RowAction::test:
+            test();
+            return;
+        case RowAction::turnOn:
+            toggle();
+            return;
+        case RowAction::get:
+            startAfresh();
+            rowOf (app).gotPage = true;
+            onOpen (juce::URL (readable (engine::pageOf (app))));
+            break;
+        case RowAction::checkAgain:
+            startAfresh();
+            hub.lookForApps();
+            break;
+        case RowAction::signIn:
+            startAfresh();
+            waitsForSignIn = std::any_of (engine::agentApps.begin(), engine::agentApps.end(),
+                                          [&hub] (auto other) { return hub.getApps().status (other).signingIn; });
+            if (! waitsForSignIn) // one at a time
+            {
+                last = app;
+                hub.getApps().signIn (app);
+            }
+            break;
+        case RowAction::cancelSignIn:
+            startAfresh();
+            hub.getApps().cancelSignIn();
+            break;
     }
     refresh();
 }
@@ -137,51 +200,42 @@ void McpPanel::test()
 void McpPanel::reopen()
 {
     startAfresh();
+    for (auto& r : rows)
+        r.gotPage = false;
     processor.getMcpHub().lookForApps();
     refresh();
 }
 
 void McpPanel::showRow (engine::AgentApp app)
 {
-    const auto state = processor.getMcpHub().getApps().status (app).state;
-    const bool isOn = processor.getMcpHub().getServer().isRunning();
-    const bool isSetUp = state == State::setUp || state == State::connected;
-    const bool asks = asked == app && (state == State::found || isSetUp);
-    const auto name = readable (engine::nameOf (app));
-
-    juce::String text;
-    if (asks)
-        text = isSetUp ? "Connect " + name + " again?" : "Add SYNOMBIE to " + name + "?";
-    else if (isSetUp && ! isOn)
-        text = "Set up, but SYNOMBIE is turned off";
-    else
-        switch (state)
-        {
-            case State::looking:
-                text = "Looking...";
-                break;
-            case State::notFound:
-                text = "Not found on this computer";
-                break;
-            case State::found:
-                text = "Found on this computer";
-                break;
-            case State::working:
-                text = "Connecting...";
-                break;
-            case State::setUp:
-                text = "Added. Open a new chat in " + name + ".";
-                break;
-            case State::connected:
-                text = "Connected";
-                break;
-        }
-
     auto& r = rowOf (app);
-    r.state.setText (text, juce::dontSendNotification);
-    r.connect.setButtonText (isSetUp ? (asks ? "Yes, connect" : "Connect again") : asks ? "Yes, add it" : "Connect");
-    r.connect.setVisible (state == State::found || isSetUp);
-    r.test.setVisible (isSetUp && isOn);
+    const auto& hub = processor.getMcpHub();
+    const auto name = readable (engine::nameOf (app));
+    const auto now = hub.getApps().status (app);
+    auto view = rowFor (name, now, hub.getServer().isRunning(), r.gotPage);
+
+    if (asked == app && (view.first.action == RowAction::connect || view.second.action == RowAction::connect))
+    {
+        const bool again = now.expired || now.state == State::setUp || now.state == State::connected;
+        view.line = again ? "Connect " + name + " again?" : "Add SYNOMBIE to " + name + "?";
+        view.first = { RowAction::connect, again ? "Yes, connect" : "Yes, add it" };
+        view.second = {};
+    }
+
+    if (r.shown.tone != view.tone)
+        repaint();
+    r.shown = view;
+    r.state.setText (view.line, juce::dontSendNotification);
+    const auto show = [&] (juce::TextButton& button, const RowButton& as)
+    {
+        button.setVisible (as.action != RowAction::none);
+        button.setButtonText (as.text);
+        button.setTitle (as.text + ": " + name); // both rows have the same words
+        button.setDescription (view.line);
+        button.setTooltip (as.action == RowAction::test ? "Checks that SYNOMBIE answers as it should." : "");
+    };
+    show (r.first, view.first);
+    show (r.second, view.second);
 }
 
 juce::String McpPanel::statusText() const
@@ -196,9 +250,24 @@ juce::String McpPanel::statusText() const
     if (hub.getProblem().isNotEmpty())
         return hub.getProblem();
 
-    if (last.has_value())
-        if (const auto now = hub.getApps().status (*last); now.state == State::found && ! now.problem.empty())
-            return readable (now.problem);
+    if (const auto taken = hub.getAddressProblem(); taken.isNotEmpty())
+        return taken;
+    if (waitsForSignIn)
+        for (const auto app : engine::agentApps)
+            if (hub.getApps().status (app).signingIn)
+                return "Finish signing in to " + readable (engine::nameOf (app)) + " first, or cancel it.";
+
+    const auto problemOf = [&hub] (engine::AgentApp app)
+    {
+        const auto now = hub.getApps().status (app);
+        return readable (now.problem.empty() ? now.signInProblem : now.problem);
+    };
+    if (last.has_value() && problemOf (*last).isNotEmpty())
+        return problemOf (*last);
+    if (! last.has_value() || hub.getApps().status (*last).state != State::setUp) // else what to ask it comes first
+        for (const auto app : engine::agentApps)
+            if (problemOf (app).isNotEmpty())
+                return problemOf (app);
 
     const auto any = [&hub] (std::initializer_list<State> states)
     {
@@ -211,10 +280,21 @@ juce::String McpPanel::statusText() const
     };
     if (! hub.getServer().isRunning())
         return any ({ State::setUp, State::connected }) ? "Off. Press Turn on to let your AI apps reach SYNOMBIE."
-                                                        : "Off. Press Connect to let an AI app turn the knobs for you.";
-    if (any ({ State::setUp }))
-        return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart it.";
-    return "On. Your AI apps can reach every open SYNOMBIE.";
+                                                        : "Off. It turns on when you connect an app.";
+    juce::String signedOut; // an app that is set up, and says so
+    for (const auto app : engine::agentApps)
+        if (const auto now = hub.getApps().status (app); now.state == State::setUp)
+        {
+            if (now.signIn != engine::SignIn::no)
+                return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart "
+                       "it.";
+            signedOut = readable (engine::nameOf (app));
+        }
+    if (signedOut.isNotEmpty())
+        return "SYNOMBIE is added to " + signedOut + ". Sign in, or if " + signedOut
+            + " already works, ask it for a sound.";
+    return any ({ State::connected }) ? "On. Your AI apps can reach every open SYNOMBIE."
+                                      : "On. The button beside your app is the next step.";
 }
 
 void McpPanel::refresh()
@@ -237,6 +317,14 @@ void McpPanel::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     g.drawText ("Connect your AI app", getLocalBounds().reduced (padding).removeFromTop (row),
                 juce::Justification::centredLeft);
+    for (const auto& r : rows)
+    {
+        g.setColour (colourOf (r.shown.tone));
+        const auto line = r.state.getBounds();
+        g.fillEllipse (
+            juce::Rectangle<int> (line.getX() - dotSize - dotGap, line.getCentreY() - dotSize / 2, dotSize, dotSize)
+                .toFloat());
+    }
 }
 
 void McpPanel::resized()
@@ -247,12 +335,12 @@ void McpPanel::resized()
     for (auto& r : rows)
     {
         area.removeFromTop (gap);
-        auto line = area.removeFromTop (row);
+        auto line = area.removeFromTop (appRow);
         r.name.setBounds (line.removeFromLeft (nameWidth));
-        r.connect.setBounds (line.removeFromRight (buttonWidth));
+        r.first.setBounds (line.removeFromRight (buttonWidth).withSizeKeepingCentre (buttonWidth, row));
         line.removeFromRight (gap);
-        r.test.setBounds (line.removeFromRight (testWidth));
-        r.state.setBounds (line);
+        r.second.setBounds (line.removeFromRight (buttonWidth).withSizeKeepingCentre (buttonWidth, row));
+        r.state.setBounds (line.withTrimmedLeft (dotSize + dotGap));
     }
 
     auto bottom = area.removeFromBottom (row);

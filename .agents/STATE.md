@@ -1,6 +1,6 @@
 # State
 
-_Updated 2027-01-01 (apps name themselves with every request)_
+_Updated 2027-01-01 (clear messages in the Connect panel)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
@@ -11,6 +11,8 @@ _Updated 2027-01-01 (apps name themselves with every request)_
 - MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script. Its edits are in
   no log or History (in memory only). The Connect panel sets up Claude Code and Antigravity by their own commands (MCP-05),
   tested with a fake runner. In FL Studio on the M1 Mac the user connected Antigravity with it and had it make a sound; its row says Connected.
+  Each row now has one line and a button for the next step, signing in included: the user found the lines clear in FL
+  Studio on the M1 Mac. No sign-in begun from SYNOMBIE has been seen to end well (Google asked to verify the account).
 - Save (LIB-09) keeps the sound heard now, whoever made it, in the library; the user saved one in FL Studio on the M1 Mac, and typing in the box did not start the song. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
@@ -38,7 +40,9 @@ Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (sav
 - Connect works in the first DAW only: a second gets another port until M3's step 6, and says so. Windows: where `agy` lives is a guess.
 - Connect, smaller faults: on Windows a setup command that prints more than the pipe holds runs into the 20 s limit; on Linux
   a helper the app leaves running can keep the MCP port; a copied line breaks when the home folder's name has a `'` or `&`;
-  "Connected" stays after SYNOMBIE is removed in the other app; opening the panel many times quickly delays Connect and Test.
+  "Connected" stays after SYNOMBIE is removed in the other app; someone signed in only in the Claude desktop app may see
+  "Sign-in needed" (Connect anyway is meant for that, untried); on Linux, Cancel or closing the plugin during a sign-in may
+  close a browser that the app itself started, and that browser may keep the MCP port; after a new token and a DAW restart Antigravity may show "Almost done"; opening the panel many times quickly delays Connect and Test.
 - A chat sound saved under two names: a later rating reaches only the first (`History::Entry::savedIn`).
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
 - CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first.

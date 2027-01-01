@@ -71,8 +71,8 @@ public:
     /** The user's AI apps, and which of them have reached this endpoint (MCP-05). */
     AgentApps& getApps() const noexcept { return *apps; }
 
-    /** Looks for the apps, and asks each whether it has this endpoint when that is on. Message thread, as the next
-        four. */
+    /** Looks for the apps, and asks each whether anyone is signed in and whether it has this endpoint, which may be
+        off. Message thread, as the next four. */
     void lookForApps();
 
     /** Switches the endpoint on and has the app's own command add it. Returns why not, for the user, and then
@@ -89,6 +89,9 @@ public:
     /** Whether the endpoint is where apps are told to look, and not on a port that it took because another DAW had
         that one. */
     bool hasUsualPort() const noexcept { return server.getPort() == firstPort; }
+
+    /** For the user, when the endpoint runs on another port; else empty. */
+    juce::String getAddressProblem() const;
 
     /** Why the last switchOn() or renewToken() failed, for the user; empty when it went well. */
     const juce::String& getProblem() const noexcept { return problem; }

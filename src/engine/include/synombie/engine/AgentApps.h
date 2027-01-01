@@ -50,6 +50,10 @@ public:
         };
         State state = State::notFound;
         std::string problem; // why connecting failed, one plain sentence without the token
+        SignIn signIn = SignIn::unknown;
+        bool signingIn = false;       // its sign-in command runs: the browser waits for the user
+        bool expired = false;         // it was set up, and there has been a new token since
+        std::string signInProblem {}; // as `problem`, for signing in; gone once the app no longer says "signed out"
         bool operator== (const Status&) const = default;
     };
     Status status (AgentApp app) const;
@@ -57,8 +61,14 @@ public:
     /** Its command, as found; may be empty. */
     std::string programOf (AgentApp app) const;
 
-    /** Looks for both apps and, when the endpoint runs and so has a `url`, asks each whether it has it. */
-    void look (const std::string& url);
+    /** Looks for both apps, and asks each whether anyone is signed in and whether it has this address, if there is one.
+        `isOn` says whether the endpoint runs there now. */
+    void look (const std::string& url, bool isOn);
+
+    /** Runs the app's own sign-in, which opens the browser, on a worker of its own: it waits for a person, and holds up
+        nothing else. Does nothing for an app that is not found or is being connected, or while either signs in. */
+    void signIn (AgentApp app);
+    void cancelSignIn();
 
     /** Does nothing for an app that is not found or is being connected. */
     void connect (AgentApp app, const std::string& url, const std::string& token);
@@ -80,7 +90,9 @@ private:
         std::string program;
         bool heard = false;    // it reached us while it was being connected
         bool outdated = false; // there was a new token since it was connected
+        int signIns = 0;       // begun and ended: a look that began before one of these knows less
     };
+    SignIn askSignIn (AgentApp app, const std::string& program);
     using Change = std::function<void (App&)>;
     void change (AgentApp app, const Change& how);
     Status outcomeOf (AgentApp app, const std::string& program, const std::string& url, const std::string& token);
@@ -90,7 +102,8 @@ private:
     std::string tested;                     // under the mutex
     const std::unique_ptr<ICommandRunner> runner;
     std::atomic<bool> stop { false };
-    storage::IoWorker worker; // last, so that it ends before what its jobs use
+    std::atomic<bool> stopSignIn { false };
+    storage::IoWorker worker, signInWorker; // last, so that they end before what their jobs use
 
     AgentApps (const AgentApps&) = delete;
     AgentApps& operator= (const AgentApps&) = delete;
