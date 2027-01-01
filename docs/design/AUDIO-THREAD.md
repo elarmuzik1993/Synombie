@@ -20,6 +20,7 @@ matrix, and offline renders for the AI's ears._
 | Analysis worker | One per instance | `render_and_analyze`, eval renders | Nothing. It has its own engine (R60) |
 | I/O worker | One per process | Library, with the 4 s preview and measurements of a saved sound (R60), turn log, session log | Nothing |
 | Key worker | One per process | API keys from the system's store, which may wait for the user (`engine::KeyRing`, NFR-06) | Nothing. The chat worker waits for it, and stops waiting when cancelled |
+| App worker | One per process | The setup commands of the user's AI apps, which may take seconds (`engine::AgentApps`, MCP-05) | Nothing. Closing the last instance ends the command that runs |
 
 "The audio thread" means everything `processBlock` reaches, including voice start and stop and
 the pick-up of structures. A function that may run there is `noexcept`; the ways in,
