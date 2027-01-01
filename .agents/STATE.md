@@ -36,6 +36,10 @@ Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (sav
 
 ## Known issues
 - Connect works in the first DAW only: a second gets another port until M3's step 6, and says so. Windows: where `agy` lives is a guess.
+- Connect, smaller faults: on Windows a setup command that prints more than the pipe holds runs into the 20 s limit; on Linux
+  a helper the app leaves running can keep the MCP port; a copied line breaks when the home folder's name has a `'` or `&`;
+  "Connected" stays after SYNOMBIE is removed in the other app; opening the panel many times quickly delays Connect and Test.
+- A chat sound saved under two names: a later rating reaches only the first (`History::Entry::savedIn`).
 - macOS, Windows: a host saving off its main thread races the patch timer; Linux's `HostCallLock` could hang there.
 - CI's macOS job cancelled with no step run: GitHub had no Mac free. Rerun that job alone (`gh run rerun --job <id>`), half an hour apart. One `verify.sh` at a time (CPU tests); `git add` new files first.
 - CI's Linux build needs glibc 2.38, so it does not load on Ubuntu 22.04 (NFR-09): task 2 of the test release fixes it. JUCE pin moved, juceaide fails: delete `_deps/juce-build/tools` and `vst3_helpers` in `build/<preset>/`.
