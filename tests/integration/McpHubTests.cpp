@@ -405,6 +405,7 @@ TEST_CASE ("naming a sound tells the agent what the instance is called now (SND-
         return json::parse (result.text)["instance"].get<std::string>();
     };
     CHECK (name ("SYNOMBIE 2", "Reese") == "Reese");
+    REQUIRE_FALSE (callHub (*hub, tools::listInstances).isError); // the agent is told whose "Reese" is
     CHECK (name ("SYNOMBIE", "Reese") == "Reese 2");
     CHECK_FALSE (callHub (*hub, "set_params", cutoffTo (333, "Reese 2")).isError);
     CHECK (cutoff (*first) == Catch::Approx (333).epsilon (0.001));
@@ -412,4 +413,10 @@ TEST_CASE ("naming a sound tells the agent what the instance is called now (SND-
     second->renameInstance ("Bass");
     CHECK (name ("Bass", "Glass") == "Bass"); // the user's own name stays
     CHECK (second->getInstanceName() == "Bass");
+
+    // "Reese" was the second one's when the agent was told; now it is told that it is the first one's.
+    CHECK (name ("Reese 2", "Choir") == "Choir");
+    CHECK (name ("Choir", "Reese") == "Reese");
+    CHECK_FALSE (callHub (*hub, "set_params", cutoffTo (444, "Reese")).isError);
+    CHECK (cutoff (*first) == Catch::Approx (444).epsilon (0.001));
 }

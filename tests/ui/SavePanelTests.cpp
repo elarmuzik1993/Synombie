@@ -2,6 +2,7 @@
 // library is a temporary folder, never the user's.
 #include "fakes/ScriptedModel.h"
 #include "synombie/engine/ChatWorker.h"
+#include "synombie/engine/McpTools.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/ui/SavePanel.h"
 
@@ -176,6 +177,18 @@ TEST_CASE ("the Save box starts with the name of the preset the sound grew from 
     b.field ("name").setText ("Mine");
     b.open();
     CHECK (b.field ("name").getText() == "Mine");
+}
+
+TEST_CASE ("the Save box starts with the name the AI gave the sound (SND-06)", "[save][ui][name]")
+{
+    Box b;
+    engine::McpTools agent (b.processor.getPatchBinding());
+    for (const auto* given : { "Midnight Reese", "Glass Choir" }) // a new name replaces one the user left alone
+    {
+        REQUIRE_FALSE (agent.call ("name_sound", nlohmann::json { { "name", given } }.dump()).isError);
+        b.open();
+        CHECK (b.field ("name").getText() == given);
+    }
 }
 
 TEST_CASE ("Cancel and Escape forget the text (LIB-09)", "[save][ui]")
