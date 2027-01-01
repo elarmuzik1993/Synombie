@@ -60,8 +60,7 @@ struct Synth
     /** As the user or the DAW turns it. */
     void turnCutoff (float hz)
     {
-        auto& cutoff =
-            *processor.getState().getParameter (engine::params::idFor ("filter.cutoff_hz").getParamID());
+        auto& cutoff = *processor.getState().getParameter (engine::params::idFor ("filter.cutoff_hz").getParamID());
         cutoff.setValueNotifyingHost (cutoff.convertTo0to1 (hz));
     }
 
@@ -146,8 +145,9 @@ TEST_CASE ("names and tags that will not do are told in words (LIB-09)", "[save]
     CHECK (s.save ("Nine", { "1", "2", "3", "4", "5", "6", "7", "8", "9" }).error == "Use up to 8 tags.");
     CHECK (s.library.list().empty());
 
-    for (const auto* name : { "Bass/Lead", "\xc3\x89"
-                                           "cho \xf0\x9f\x8e\x9b" })
+    for (const auto* name : { "Bass/Lead",
+                              "\xc3\x89"
+                              "cho \xf0\x9f\x8e\x9b" })
     {
         CHECK (s.save ("  " + juce::String::fromUTF8 (name) + " ").error.empty());
         CHECK (s.library.load (name).ok());
