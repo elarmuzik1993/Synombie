@@ -258,3 +258,14 @@ TEST_CASE ("the free name for a numbered one counts on (LIB-09)", "[save][engine
     CHECK (s.save ("Reese 2").freeName == "Reese 3");
     CHECK (s.save ("Bass 808").freeName == "Bass 808 2"); // a number of its own: there is no "Bass"
 }
+
+TEST_CASE ("a sound an agent named grew from no preset (SND-06)", "[save][engine][mcp][name]")
+{
+    Synth s;
+    engine::McpTools tools (s.binding);
+    REQUIRE_FALSE (tools.call ("name_sound", R"({"name":"Ice"})").isError);
+    const auto saved = s.save ("Ice");
+    CHECK (saved.error.empty());
+    CHECK (saved.name == "Ice");
+    CHECK (Synth::infoOf (saved.folder)["parent"].is_null());
+}

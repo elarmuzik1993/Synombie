@@ -328,11 +328,19 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
     engine::SynthProcessor processor;
     auto disk = std::make_shared<storage::IoWorker>();
     auto& binding = processor.getPatchBinding();
+    std::string soundName; // what the model calls its sound; empty: it does not name it
     auto chat = std::make_unique<engine::ChatWorker> (
         binding,
         std::make_unique<test::ScriptedModel> (
-            [] (const Results& results, int turn)
-            { return results.empty() ? setsCutoff (400.0 + turn) : Says { "Done." }; }),
+            [&soundName] (const Results& results, int turn)
+            {
+                if (! results.empty())
+                    return Says { "Done." };
+                auto says = setsCutoff (400.0 + turn);
+                if (! soundName.empty())
+                    says.calls.push_back ({ "name_sound", { { "name", soundName } } });
+                return says;
+            }),
         library, std::make_shared<storage::UserSettings>(), nullptr, disk);
     const auto turn = [&chat] (const juce::String& prompt)
     {
@@ -418,6 +426,23 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
             if (entry.name == "darker 2")
                 CHECK (Json::parse (entry.folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
                        == "Darker");
+    }
+    SECTION ("a sound the AI named is saved under that name, its parent still the preset (SND-06)")
+    {
+        auto preset = patch::PatchState();
+        preset.meta = { { "name", "Darker" }, { "tags", Json::array() } };
+        chat->accept();
+        binding.edit (
+            [&] (patch::Patch& p)
+            {
+                p.replace (preset);
+                return true;
+            });
+        soundName = "Ice";
+        save (turn ("colder"));
+        CHECK (saved->name == "Ice");
+        CHECK (Json::parse (saved->folder.getChildFile ("info.json").loadFileAsString().toStdString())["parent"]
+               == "Darker");
     }
     SECTION ("a preset is listed and loaded back as one undo step, with the chat off too (LIB-04, LIB-08)")
     {

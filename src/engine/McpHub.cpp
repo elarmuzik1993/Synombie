@@ -7,6 +7,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace synombie::engine
@@ -325,13 +326,29 @@ tools::ToolResult McpHub::call (const std::string& name, const std::string& argu
         target = found->instance;
     }
 
+    std::optional<tools::ToolResult> result;
     if (target != nullptr)
     {
         const std::lock_guard working (target->working);
         if (! target->gone)
-            return target->tools->call (name, given.is_discarded() ? arguments : given.dump());
+            result = target->tools->call (name, given.is_discarded() ? arguments : given.dump());
     }
-    return { true, "That SYNOMBIE was closed. Nothing was done." };
+    if (! result)
+        return { true, "That SYNOMBIE was closed. Nothing was done." };
+    if (name == "name_sound" && ! result->isError)
+        return withNewName (*result, target);
+    return *result;
+}
+
+tools::ToolResult McpHub::withNewName (const tools::ToolResult& named, const std::shared_ptr<Instance>& instance)
+{
+    const auto now = look ({ instance });
+    if (now.empty()) // closed meanwhile
+        return named;
+    told[readable (now.front().name).toLowerCase()] = instance->id;
+    auto answer = json::parse (named.text);
+    answer["instance"] = now.front().name;
+    return { false, answer.dump() };
 }
 
 std::string endpointUrl (int port)

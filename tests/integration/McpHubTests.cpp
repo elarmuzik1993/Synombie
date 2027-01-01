@@ -392,3 +392,24 @@ TEST_CASE ("a SYNOMBIE that is busy is not said to be broken (MCP-05)", "[mcp][h
     CHECK (engine::testEndpoint (busy, 47800, "T")
            == "SYNOMBIE is busy, perhaps with another request from an AI app. Try again in a moment.");
 }
+
+TEST_CASE ("naming a sound tells the agent what the instance is called now (SND-06)", "[mcp][hub][engine][name]")
+{
+    const auto hub = std::make_shared<engine::McpHub>();
+    const auto first = makeSynth (hub), second = makeSynth (hub);
+    const auto name = [&] (const std::string& instance, const std::string& sound)
+    {
+        const auto result = callHub (*hub, "name_sound", { { "instance", instance }, { "name", sound } });
+        INFO (result.text);
+        REQUIRE_FALSE (result.isError);
+        return json::parse (result.text)["instance"].get<std::string>();
+    };
+    CHECK (name ("SYNOMBIE 2", "Reese") == "Reese");
+    CHECK (name ("SYNOMBIE", "Reese") == "Reese 2");
+    CHECK_FALSE (callHub (*hub, "set_params", cutoffTo (333, "Reese 2")).isError);
+    CHECK (cutoff (*first) == Catch::Approx (333).epsilon (0.001));
+
+    second->renameInstance ("Bass");
+    CHECK (name ("Bass", "Glass") == "Bass"); // the user's own name stays
+    CHECK (second->getInstanceName() == "Bass");
+}

@@ -128,6 +128,9 @@ private:
     std::string tell (const std::vector<Listed>& listed);
     tools::ToolResult refuse (const std::string& why, const std::vector<Listed>& listed);
 
+    /** name_sound's answer with what agents now call that instance: a sound's name may be its instance's. */
+    tools::ToolResult withNewName (const tools::ToolResult& named, const std::shared_ptr<Instance>& instance);
+
     const std::shared_ptr<storage::UserSettings> choices;
     const std::shared_ptr<storage::McpToken> token;
     const std::shared_ptr<AgentApps> apps;
