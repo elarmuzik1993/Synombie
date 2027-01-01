@@ -287,6 +287,8 @@ void McpServer::serve (juce::StreamingSocket& client)
     if (request.method != "POST") // no server push: GET has no stream to open (Streamable HTTP)
         return respond (client, 405, "POST JSON-RPC messages to /mcp.\n", "Allow: POST\r\n");
 
+    if (const auto app = request.header (lower (std::string (mcpAppHeader))))
+        tools.clientConnected (*app);
     const auto reply = handleMcpMessage (request.body, tools, version);
     respond (client, reply.status, reply.body);
 }

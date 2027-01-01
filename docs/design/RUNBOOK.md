@@ -75,10 +75,11 @@ The Connect panel does this for Claude Code and Antigravity. By hand, with the t
 # Claude Code (--scope user: in every folder). It refuses a second entry, so remove the old one first
 claude mcp remove --scope user synombie
 claude mcp add --scope user --transport http synombie http://127.0.0.1:47800/mcp \
-  --header "Authorization: Bearer <token>"
+  --header "Authorization: Bearer <token>" --header "X-Synombie-App: claude-code"
 
 # Antigravity. Its command is not on a terminal's PATH
-~/.gemini/bin/agy mcp add --header "Authorization: Bearer <token>" synombie http://127.0.0.1:47800/mcp
+~/.gemini/bin/agy mcp add --header "Authorization: Bearer <token>" --header "X-Synombie-App: antigravity" \
+  synombie http://127.0.0.1:47800/mcp
 
 # Codex
 export SYNOMBIE_MCP_TOKEN=<token>

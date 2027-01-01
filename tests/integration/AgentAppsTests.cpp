@@ -69,9 +69,10 @@ TEST_CASE ("each app is connected with its own command (MCP-05)", "[agents]")
 {
     CHECK (addCommand (AgentApp::claudeCode, "/c", url, "T")
            == Command { "/c", "mcp", "add", "--scope", "user", "--transport", "http", "synombie", url, "--header",
-                        "Authorization: Bearer T" });
+                        "Authorization: Bearer T", "--header", "X-Synombie-App: claude-code" });
     CHECK (addCommand (AgentApp::antigravity, "/a", url, "T")
-           == Command { "/a", "mcp", "add", "--header", "Authorization: Bearer T", "synombie", url });
+           == Command { "/a", "mcp", "add", "--header", "Authorization: Bearer T", "--header",
+                        "X-Synombie-App: antigravity", "synombie", url });
     CHECK (removeCommand (AgentApp::claudeCode, "/c")
            == Command { "/c", "mcp", "remove", "--scope", "user", "synombie" });
     CHECK_FALSE (removeCommand (AgentApp::antigravity, "/a").has_value()); // adding replaces the old one
@@ -96,10 +97,12 @@ TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-
 TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")
 {
     CHECK (lineToCopy (AgentApp::antigravity, "/Users/A B/.gemini/bin/agy", Platform::macOS, url, "T")
-           == "\"/Users/A B/.gemini/bin/agy\" mcp add --header \"Authorization: Bearer T\" synombie " + url);
+           == "\"/Users/A B/.gemini/bin/agy\" mcp add --header \"Authorization: Bearer T\" "
+              "--header \"X-Synombie-App: antigravity\" synombie "
+               + url);
     CHECK (lineToCopy (AgentApp::claudeCode, "/c", Platform::macOS, url, "T")
            == "/c mcp remove --scope user synombie; /c mcp add --scope user --transport http synombie " + url
-               + " --header \"Authorization: Bearer T\"");
+               + " --header \"Authorization: Bearer T\" --header \"X-Synombie-App: claude-code\"");
     CHECK_THAT (lineToCopy (AgentApp::claudeCode, {}, Platform::macOS, url, "T"), StartsWith ("claude mcp remove"));
     CHECK_THAT (lineToCopy (AgentApp::antigravity, {}, Platform::other, url, "T"), StartsWith ("agy mcp add"));
     CHECK_THAT (lineToCopy (AgentApp::antigravity, "C:\\A B\\agy.exe", Platform::windows, url, "T"),

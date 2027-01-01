@@ -1,5 +1,7 @@
 #include "synombie/engine/AgentCommands.h"
 
+#include "synombie/net/McpProtocol.h"
+
 #include <algorithm>
 #include <cctype>
 #include <sstream>
@@ -61,12 +63,20 @@ std::vector<std::string> programsFor (AgentApp app, Platform platform)
     return { "~/.gemini/bin/agy", "~/.local/bin/agy", "/usr/local/bin/agy", "/usr/bin/agy" };
 }
 
+/** What the app calls itself to the server; appCalled() knows it. */
+static std::string_view labelOf (AgentApp app)
+{
+    return app == AgentApp::claudeCode ? "claude-code" : "antigravity";
+}
+
 Command addCommand (AgentApp app, const std::string& program, const std::string& url, const std::string& token)
 {
     const auto header = "Authorization: Bearer " + token;
+    const auto which = std::string (net::mcpAppHeader) + ": " + std::string (labelOf (app));
     if (app == AgentApp::claudeCode) // scope user: in every folder, not only the one it runs in
-        return { program, "mcp", "add", "--scope", "user", "--transport", "http", serverName, url, "--header", header };
-    return { program, "mcp", "add", "--header", header, serverName, url };
+        return { program,    "mcp", "add",      "--scope", "user",     "--transport", "http",
+                 serverName, url,   "--header", header,    "--header", which };
+    return { program, "mcp", "add", "--header", header, "--header", which, serverName, url };
 }
 
 std::optional<Command> removeCommand (AgentApp app, const std::string& program)
