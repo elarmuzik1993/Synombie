@@ -1,6 +1,6 @@
 # State
 
-_Updated 2027-01-01 (Connect button for Claude Code and Antigravity)_
+_Updated 2027-01-01 (Save button, on top of the Connect button)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
@@ -10,11 +10,13 @@ _Updated 2027-01-01 (Connect button for Claude Code and Antigravity)_
   model only: no real model, DAW or by-hand check of anything after Undo.
 - MCP: one endpoint for all instances in a DAW, each with a name; tried in Protyv by script. Its edits are in
   no log or History (in memory only). The Connect panel sets up Claude Code and Antigravity by their own commands (MCP-05),
-  tested with a fake runner; the commands themselves were tried by hand on the M1 Mac. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
+  tested with a fake runner. In FL Studio on the M1 Mac the user connected Antigravity with it and had it make a sound.
+- Save (LIB-09) keeps the sound heard now, whoever made it, in the library; tested without a DAW. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-First, with the user: press Connect for Antigravity and Claude Code in a DAW (`docs/plans/2027-01-01-connect-button.md`, task 5 step 3);
-note the client name Antigravity sends (`appCalled` guesses it) and whether it needs a restart. Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (saved states; the user has not yet said to start). Tasks 1, 2 and 5 can start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names. Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
+First, with the user in FL Studio: save a sound with a space in its name and Return (`docs/plans/2027-01-01-save-button.md`, task 4
+step 5: does the song start playing?); does Antigravity's row say Connected after a sound (`appCalled` guesses the name it sends)?
+`feat/connect-button` merges before `feat/save-button`, which is cut from it. Then the test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (saved states; the user has not yet said to start). Tasks 1, 2 and 5 can start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names. Vision (user): `docs/plans/2026-12-21-surprising-sounds.md`. Then `docs/plans/2026-12-28-mcp-for-agents.md` (M3): the faults step 4 found in Protyv, the user's own DAW (its code: only with the user's yes), then step 5's design. Without the user: steps 6 to 8. Until step 6, each DAW with MCP on takes a port of its own. The items below need the user, a DAW, a key or the PC.
 1. Windows PC (user: after the merge of ENG-13, not before): build `release`, run `synombie_engine_tests
    "[performance]"` with other programs closed: the first measurement there with the reverb. Then install it; host matrix (HST-02) on both.
 2. Built but unheard: the user listens to the singer's vibrato, pitch drop, accented gate and patterned wobble (their
@@ -45,5 +47,5 @@ note the client name Antigravity sends (`appCalled` guesses it) and whether it n
 - The wobble bass's sound guide is 8 characters under its limit (`SoundGuideTests.cpp`): shorten it before adding.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
-- `docs/design/` is exported from working documents that lack: LIB-08, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 05, REL-04 to 06, R1, PO-10, `PLAN.md`'s
+- `docs/design/` is exported from working documents that lack: LIB-08, LIB-09, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 05, REL-04 to 06, R1, PO-10, `PLAN.md`'s
   ticks, the TDD's agent loop, preset keys, taste, host notices and MCP names sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules.

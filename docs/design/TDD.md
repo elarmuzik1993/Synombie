@@ -25,8 +25,8 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | Real-time handoff | Publishes knob targets and structure swaps to the audio thread without locks | Message to audio | NFR-01, ENG-07 |
 | Audio engine | Oscillators, filter, envelopes, LFOs, mod matrix, FX | Audio | ENG-01 to ENG-08 |
 | Ears (analyser) | Offline engine copy that renders a test note and measures it | Worker | EAR-01 to EAR-04 |
-| Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04 |
-| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Connect panel | Message | CHT-01, CHT-06, MCP-05 |
+| Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04, LIB-09 |
+| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Save box, Connect panel | Message | CHT-01, CHT-06, LIB-09, MCP-05 |
 
 The Python prototype (now `reference/` in the repository) implements the same split; each C++ component is a port of its Python module and must pass the same tests. The code modules each component lives in, and which may use which: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -246,6 +246,8 @@ Library/
 ```
 
 **Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (punchy, soft), movement (static, moving, wobble), width (mono, wide), by the sound guide's own targets, plus nouns from the prompt such as bass, pad or lead, as its recipes list them (`tools::tagsFor`). Up to 8 tags. The name is the prompt's first words, with a number when it is taken.
+
+**Save button (LIB-09):** `ui::SavePanel` takes a name and tags, and `ChatWorker::saveSound` copies the patch as it is heard, on the message thread, and hands it to the I/O worker: no undo step, and a turn that waits for a decision still waits. While the sound is a result of the chat, the History entry is saved, with its prompt and taste; any other sound has no prompt, provider, model or taste in info.json. The tags are those typed. A name that is taken (upper and lower case alike) is refused and a free one offered: a preset is never replaced.
 
 The folder layout leaves room for the product phase: search by words and by sound reads info.json (LIB-05), and continuing from a preset uses the parent field (LIB-06).
 

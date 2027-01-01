@@ -86,6 +86,7 @@ Gate: Claude Code, Codex and Antigravity pass the provider matrix; four instance
 - [x] undo tool for an agent's own last edit (MCP-07)
 - [x] Origin check, per-install token, off by default (MCP-06, NFR-07)
 - [x] One endpoint per process with list\_instances (MCP-03, HST-04)
+- [x] Save button for the sound heard now, whoever made it (LIB-09)
 - [ ] Connect panel: a button, a line and a self-test for Claude Code and Antigravity (built), an entry for Codex (MCP-05)
 - [ ] Live feed of MCP edits, each undoable (MCP-04)
 - [ ] Re-run the host and provider matrices
