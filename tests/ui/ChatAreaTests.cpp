@@ -62,20 +62,27 @@ TEST_CASE ("what the chat's place shows (CHT-07)", "[ui][chat][connect]")
     struct Case
     {
         const char* what;
-        ui::AreaFacts facts; // conversation, apps asked for here, chosen, key
+        ui::AreaFacts facts; // turn, conversation, apps asked for here, chosen, key
         Shows expected;
     };
     for (const auto& c : std::vector<Case> {
-             { "no key and nothing chosen", { false, false, ChatView::automatic, KeyKnown::none }, Shows::apps },
-             { "a key", { false, false, ChatView::automatic, KeyKnown::some }, Shows::chat },
-             { "still looking", { false, false, ChatView::automatic, KeyKnown::unknown }, Shows::nothingYet },
-             { "apps chosen, with a key", { false, false, ChatView::apps, KeyKnown::some }, Shows::apps },
-             { "chat chosen, without one", { false, false, ChatView::chat, KeyKnown::none }, Shows::chat },
-             { "chosen while looking", { false, false, ChatView::apps, KeyKnown::unknown }, Shows::apps },
-             { "a conversation", { true, false, ChatView::automatic, KeyKnown::none }, Shows::chat },
-             { "a conversation, apps chosen before", { true, false, ChatView::apps, KeyKnown::none }, Shows::chat },
-             { "a conversation, apps asked for here", { true, true, ChatView::apps, KeyKnown::some }, Shows::apps },
-             { "then the chat in another window", { true, true, ChatView::chat, KeyKnown::some }, Shows::chat },
+             { "no key and nothing chosen", { false, false, false, ChatView::automatic, KeyKnown::none }, Shows::apps },
+             { "a key", { false, false, false, ChatView::automatic, KeyKnown::some }, Shows::chat },
+             { "still looking", { false, false, false, ChatView::automatic, KeyKnown::unknown }, Shows::nothingYet },
+             { "apps chosen, with a key", { false, false, false, ChatView::apps, KeyKnown::some }, Shows::apps },
+             { "chat chosen, without one", { false, false, false, ChatView::chat, KeyKnown::none }, Shows::chat },
+             { "chosen while looking", { false, false, false, ChatView::apps, KeyKnown::unknown }, Shows::apps },
+             { "a conversation", { false, true, false, ChatView::automatic, KeyKnown::none }, Shows::chat },
+             { "a conversation, apps chosen before",
+               { false, true, false, ChatView::apps, KeyKnown::none },
+               Shows::chat },
+             { "a conversation, apps asked for here",
+               { false, true, true, ChatView::apps, KeyKnown::some },
+               Shows::apps },
+             { "a turn to decide, apps asked for here",
+               { true, true, true, ChatView::apps, KeyKnown::none },
+               Shows::chat },
+             { "then the chat in another window", { false, true, true, ChatView::chat, KeyKnown::some }, Shows::chat },
          })
     {
         INFO (c.what);
@@ -203,4 +210,78 @@ TEST_CASE ("Save and Library in the apps' view do what the header's do (CHT-07)"
     CHECK (editor.getSavePanel().isVisible());
     click (editor.getChatArea(), "appsLibrary");
     CHECK (opened == 1);
+}
+
+namespace
+{
+/** Starts a turn that waits for its key, so nothing goes out to any provider. */
+void startTurn (Instance& i)
+{
+    i.store->asksTheUser = true;
+    REQUIRE (i.synth.getChat().send ("openrouter", "http://127.0.0.1:9/v1", "test-model", "darker", {}));
+    REQUIRE (i.synth.getChat().isBusy());
+}
+
+/** Ends it: what is left is a conversation. */
+void endTurn (Instance& i)
+{
+    i.synth.getChat().cancel();
+    i.store->asksTheUser = false;
+    REQUIRE (test::waitUntil ([&i] { return ! i.synth.getChat().isBusy(); }));
+    REQUIRE_FALSE (i.synth.getChat().turns().empty());
+}
+} // namespace
+
+TEST_CASE ("New chat leaves the chat where it is (CHT-07)", "[ui][chat][connect]")
+{
+    Instance i;
+    startTurn (i);
+    endTurn (i);
+    i.settings->setChatView (ChatView::apps); // in another window, or before this one was opened
+    ui::ChatArea area (i.synth, choicesWithoutKeys());
+    REQUIRE (area.getChatPanel().isVisible());
+
+    area.getChatPanel().refresh();
+    click (area, "newChat");
+    REQUIRE (i.synth.getChat().turns().empty());
+    area.refresh();
+    CHECK (area.getChatPanel().isVisible());
+
+    REQUIRE (i.settles (area, [&] { return area.getChatPanel().findChildWithID ("useApps")->isVisible(); }));
+    click (area, "useApps"); // still the way to the apps
+    CHECK (area.getAppsView().isVisible());
+}
+
+TEST_CASE ("a turn that runs is not hidden by a choice in another window (CHT-07)", "[ui][chat][connect]")
+{
+    Instance i;
+    ui::ChatArea area (i.synth, choicesWithoutKeys());
+    REQUIRE (i.settles (area, [&] { return area.getAppsView().isVisible(); }));
+    click (area, "useChat");
+    REQUIRE (i.settles (area, [&] { return area.getChatPanel().findChildWithID ("useApps")->isVisible(); }));
+    click (area, "useApps"); // this window asked for the apps once
+    REQUIRE (area.getAppsView().isVisible());
+
+    startTurn (i);
+    area.refresh();
+    CHECK (area.getChatPanel().isVisible());
+    endTurn (i);
+    area.refresh();
+    CHECK (area.getAppsView().isVisible()); // as was asked for here
+
+    click (area, "useChat");
+    i.settings->setChatView (ChatView::apps); // in another window: the conversation here stays in sight
+    area.refresh();
+    CHECK (area.getChatPanel().isVisible());
+}
+
+TEST_CASE ("the chat in the area offers the providers the area was given (CHT-07)", "[ui][chat][connect]")
+{
+    Instance i;
+    auto local = choicesWithoutKeys();
+    std::erase_if (local, [] (const auto& c) { return c.keyVariable.isNotEmpty(); });
+    ui::ChatArea area (i.synth, local);
+    const auto* provider = dynamic_cast<juce::ComboBox*> (area.getChatPanel().findChildWithID ("provider"));
+    REQUIRE (provider != nullptr);
+    CHECK (provider->getNumItems() == 1);
 }

@@ -8,6 +8,8 @@ namespace synombie::ui
 Shows whatToShow (const AreaFacts& facts)
 {
     using storage::ChatView;
+    if (facts.isInTurn)
+        return Shows::chat; // what decides it must stay in sight
     if (facts.hasConversation && ! (facts.askedForAppsHere && facts.chosen == ChatView::apps))
         return Shows::chat;
     if (facts.chosen != ChatView::automatic)
@@ -37,7 +39,7 @@ KeyKnown anyKey (const std::vector<engine::ProviderChoice>& choices, const engin
 ChatArea::ChatArea (engine::SynthProcessor& processor, std::vector<engine::ProviderChoice> providers)
     : synth (processor),
       choices (std::move (providers)),
-      chatPanel (processor.getChat()),
+      chatPanel (processor.getChat(), choices),
       appsView (processor.getMcpHub())
 {
     addChildComponent (chatPanel);
@@ -45,8 +47,10 @@ ChatArea::ChatArea (engine::SynthProcessor& processor, std::vector<engine::Provi
     chatPanel.onUseApps = [this]
     {
         askedForApps = true;
+        startedNewChat = false;
         choose (storage::ChatView::apps);
     };
+    chatPanel.onNewChat = [this] { startedNewChat = true; };
     appsView.onUseChat = [this] { choose (storage::ChatView::chat); };
     for (const auto& c : choices)
         if (c.keyVariable.isNotEmpty())
@@ -65,10 +69,13 @@ void ChatArea::choose (storage::ChatView view)
 void ChatArea::refresh()
 {
     const auto& chat = synth.getChat();
+    const auto chosen = synth.getUserSettings().getChatView();
+    if (chosen == storage::ChatView::chat)
+        askedForApps = false;
     const auto shows = ! chat.isOn()
         ? Shows::nothingYet
-        : whatToShow ({ ! chat.turns().empty(), askedForApps, synth.getUserSettings().getChatView(),
-                        anyKey (choices, chat.getKeys()) });
+        : whatToShow ({ chat.isBusy() || chat.isUndecided(), startedNewChat || ! chat.turns().empty(), askedForApps,
+                        chosen, anyKey (choices, chat.getKeys()) });
     const bool appear = shows == Shows::apps && ! appsView.isVisible();
     chatPanel.setVisible (shows == Shows::chat);
     appsView.setVisible (shows == Shows::apps);

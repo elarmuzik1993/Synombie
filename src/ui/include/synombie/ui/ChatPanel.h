@@ -27,13 +27,17 @@ class ChatPanel
     , private juce::Timer
 {
 public:
-    explicit ChatPanel (engine::ChatWorker& worker);
+    explicit ChatPanel (engine::ChatWorker& worker,
+                        std::vector<engine::ProviderChoice> providers = engine::providerChoices());
     ~ChatPanel() override;
 
     static constexpr int preferredHeight = 412; // in a column as wide as ModulationPanel::preferredWidth
 
     /** The user would rather have the AI apps here (CHT-07). */
     std::function<void()> onUseApps;
+
+    /** New chat was pressed: the conversation is gone. */
+    std::function<void()> onNewChat;
 
     /** Shows the chat as it is now; a timer calls it, so a caller seldom has to. */
     void refresh();
@@ -72,7 +76,7 @@ private:
     juce::String transcriptText() const;
 
     engine::ChatWorker& chat;
-    std::vector<engine::ProviderChoice> choices = engine::providerChoices();
+    const std::vector<engine::ProviderChoice> choices;
     Shown shown;
     std::vector<patch::Change> shownChanges; // on the diff card
 

@@ -267,3 +267,20 @@ public:
 - [ ] **Step 7, with the user in FL Studio on the Mac:** quit it, remove `askedToConnect` from `settings.json` and, in a terminal, SYNOMBIE from
   the apps that have it (the user's yes first). Open it: how long until the question comes, does one Connect do, and does an app
   then make a sound?
+
+---
+
+## Left over from the review of tasks 1 to 4
+
+Not fixed, smallest harm last; decide on them with task 5, which touches the same files:
+
+- An armed `Yes, add it` in the apps' view has no "no", and stays armed until another row is pressed.
+- What the last press came to ("Works: ...", "Another DAW...") stays under the rows until the next press, though the connection has
+  changed since.
+- `Use the built-in chat (needs an API key)` is untrue for a model on the user's own computer. The words are the user's to choose.
+- A key store that never answers leaves the place empty (Linux only, as far as is known).
+- `a key is pasted once...` in `ChatPanelTests.cpp` fails with `OPENROUTER_API_KEY` set; it did before. `ChatPanel` now takes its
+  providers, so the test can bring its own.
+- Untested: an undecided turn in a real `ChatArea`, and the message when the choice cannot be saved.
+
+For task 5: `AiAppsView` uses `rows.onPress` itself, so the area needs a hook of its own to know that the user has begun.

@@ -36,8 +36,9 @@ constexpr std::array chipTable { Chip { "darker", "Darker", 68 }, Chip { "wider"
 using Turn = engine::ChatWorker::Turn;
 } // namespace
 
-ChatPanel::ChatPanel (engine::ChatWorker& worker)
-    : chat (worker)
+ChatPanel::ChatPanel (engine::ChatWorker& worker, std::vector<engine::ProviderChoice> providers)
+    : chat (worker),
+      choices (std::move (providers))
 {
     int itemId = 1;
     for (const auto& c : choices)
@@ -88,7 +89,8 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     newChatButton.setTooltip ("Forget this conversation. The sound stays; changes still waiting are accepted.");
     newChatButton.onClick = [this]
     {
-        chat.startNewChat();
+        if (chat.startNewChat() && onNewChat != nullptr)
+            onNewChat();
         refresh();
     };
     undoButton.setTooltip ("Take back the last message you accepted, or sound you loaded. Knobs you moved since stay.");

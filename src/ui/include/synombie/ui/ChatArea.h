@@ -31,8 +31,9 @@ enum class KeyKnown
 
 struct AreaFacts
 {
-    bool hasConversation = false;
-    bool askedForAppsHere = false; // in this window, since it opened
+    bool isInTurn = false;         // one runs, or its changes wait to be decided
+    bool hasConversation = false;  // or had one, until New chat was pressed in this window
+    bool askedForAppsHere = false; // in this window, and the chat has not been chosen since
     storage::ChatView chosen = storage::ChatView::automatic;
     KeyKnown key = KeyKnown::unknown;
 };
@@ -71,6 +72,7 @@ private:
     ChatPanel chatPanel;
     AiAppsView appsView;
     bool askedForApps = false;
+    bool startedNewChat = false; // the chat is in use here, though its conversation is gone
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatArea)
 };
