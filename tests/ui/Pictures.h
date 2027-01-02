@@ -18,9 +18,8 @@ inline void writePictures (ui::SynthEditor& editor, const juce::String& name)
     editor.setSize (content.getWidth(), content.getHeight());
     for (const auto scale : { 1.0f, 1.5f })
     {
-        auto stream = juce::File (folder)
-                          .getChildFile (name + (scale > 1.0f ? "-150.png" : "-100.png"))
-                          .createOutputStream();
+        auto stream =
+            juce::File (folder).getChildFile (name + (scale > 1.0f ? "-150.png" : "-100.png")).createOutputStream();
         REQUIRE (stream != nullptr);
         REQUIRE (stream->setPosition (0));
         REQUIRE (stream->truncate().wasOk());
