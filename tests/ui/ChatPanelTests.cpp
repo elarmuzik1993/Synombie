@@ -413,10 +413,12 @@ TEST_CASE ("a sound is deleted from the Library menu once the user says so (LIB-
 
     trash->answer = storage::ITrash::Moved::yes;
     chooseFirst();
-    button.reset(); // the window is closed while it asks
+    const auto lastWindow = std::exchange (button, nullptr); // kept for the last check
+    processor.renameSound ("Pad");                           // the one that plays
     answer (1);
     settle();
-    CHECK (library.list().size() == 1);
+    CHECK (told == "\"Pad\" is in the " + bin + ". It still plays here.");
+    CHECK (library.list().empty());
     parent.deleteRecursively();
 }
 

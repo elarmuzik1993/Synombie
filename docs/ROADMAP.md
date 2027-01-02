@@ -153,8 +153,8 @@ result here as a dated line.
   - [x] The token kept (NFR-07) and the switch remembered (MCP-06): `storage::McpToken`, and New token in
         `ui::McpPanel`; the first of nine steps ([plan](plans/2026-12-28-mcp-for-agents.md))
   - [x] The host told of a changed route, drawn LFO or preset, so that it offers to save the project (HST-03)
-  - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each in the window's
-        header, list_instances, and `instance` on the tools. Not yet tried in a DAW
+  - [x] One endpoint for every instance in a DAW (MCP-03, HST-04): `engine::McpHub`, a name for each,
+        list_instances, and `instance` on the tools. Not yet tried in a DAW
   - [x] A Connect button for Claude Code and Antigravity (MCP-05): `engine::AgentApps` runs the app's own setup command,
         `ui::McpPanel` asks first, shows the state and tests it ([plan](plans/2027-01-01-connect-button.md)). Windows untried
   - [x] One line per app in the Connect panel that says how it stands, and a button for the next step, signing in
@@ -164,6 +164,8 @@ result here as a dated line.
         ([plan](plans/2027-01-01-sound-names.md)). Not yet tried with a real AI
   - [x] Delete a sound from the library, to the system's trash (LIB-10): `Delete a sound` in the Library menu
         ([plan](plans/2027-01-01-delete-sounds.md)). Windows untried
+  - [x] One name in the header, the sound's, which a click changes; what AI apps call the window is in the Connect panel
+        (SND-06, HST-04) ([plan](plans/2027-01-02-sound-name-header.md)). Not yet seen in a DAW
   - [ ] With no API key the chat's area shows the AI apps instead (CHT-07): part 3 of the
         [design](plans/2027-01-01-names-delete-no-key-view-design.md)
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);

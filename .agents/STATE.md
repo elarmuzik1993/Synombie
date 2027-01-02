@@ -1,12 +1,13 @@
 # State
 
-_Updated 2027-01-01 (delete a sound)_
+_Updated 2027-01-02 (one name in the header)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-23 play, and every knob is heard (env2, env3 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
 - Chat with Undo, History, Library, ratings and taste (SND-04, SND-05) work in the editor, tested with a scripted model only: no real model, DAW or by-hand check of anything after Undo.
-- The AI names its sound (SND-06), for the header and Save: tested with a scripted model only.
+- The AI names its sound (SND-06), for the header and Save: tested with a scripted model only. The header shows the sound's name only, and a
+  click changes it; what AI apps call the window is in the Connect panel (HST-04). Not yet seen in a DAW.
 - MCP: one endpoint for all instances in a DAW, each with a name; its edits are in no log or History. The Connect panel sets up
   Claude Code and Antigravity (MCP-05). In FL Studio on the M1 Mac the user connected Antigravity, had it make a sound, and found
   the panel's lines clear. No sign-in begun from SYNOMBIE has been seen to end well (Google asked to verify the account).
@@ -14,7 +15,7 @@ _Updated 2027-01-01 (delete a sound)_
 - Save (LIB-09) works in FL Studio on the M1 Mac. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-1. With the user in FL Studio, in a new chat of Claude Code or Antigravity: ask for a dark reese bass. Does a name appear unasked, does "a bit
+1. With the user in FL Studio: is the header clear now, with one name? In a new chat of Claude Code or Antigravity: ask for a dark reese bass. Does a name appear unasked, does "a bit
    brighter" keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions first. Then part 3 of
    `docs/plans/2027-01-01-names-delete-no-key-view-design.md` (approved): it needs its plan first.
 2. With the user in FL Studio: is a saved sound in Library after a restart and in a second project? Does Antigravity's row say
@@ -45,5 +46,5 @@ _Updated 2027-01-01 (delete a sound)_
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up; they play with the mod wheel at rest.
 - The wobble bass's sound guide is 8 characters under its limit (`SoundGuideTests.cpp`): shorten it before adding.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
-- A route or LFO shape edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
+- A route, LFO shape or sound name edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
 - `docs/design/` is exported from working documents that lack: LIB-08 to LIB-10, MCP-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 06, REL-04 to 06, R1, PO-10, `PLAN.md`'s ticks, the TDD's agent loop, preset keys, taste, host notices and MCP names sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules, the runbook's "When a build or check trips".

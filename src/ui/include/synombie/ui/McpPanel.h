@@ -18,17 +18,18 @@ namespace synombie::ui
     said yes. The switch for the local endpoint
     (MCP-06) is here too, a line to copy for when the button does not do, and a new token, which cuts off every app
     connected before (NFR-07) and so is asked for twice. The token is never shown: it goes to the clipboard only.
+    One line says what the apps call this instance (HST-04), and a click on the name edits it.
 
-    The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status and,
-    with claudeCode or antigravity in front, State, First, Second and Copy) for tests and accessibility. Message
-    thread. */
+    The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status,
+    instanceLabel, instanceName and, with claudeCode or antigravity in front, State, First, Second and Copy) for tests
+   and accessibility. Message thread. */
 class McpPanel : public juce::Component
 {
 public:
     explicit McpPanel (engine::SynthProcessor& processor);
 
     static constexpr int preferredWidth = 640;
-    static constexpr int preferredHeight = 200; // padding, 2 rows, 2 apps, two lines of status, gaps
+    static constexpr int preferredHeight = 228; // padding, 3 rows, 2 apps, two lines of status, gaps
 
     /** Shows everything as it is now; the editor calls it while the panel is open. */
     void refresh();
@@ -69,7 +70,7 @@ private:
     engine::SynthProcessor& processor;
     juce::TextButton toggleButton, newTokenButton;
     std::array<Row, engine::agentApps.size()> rows; // by AgentApp
-    juce::Label status;
+    juce::Label status, instanceLabel, instanceName;
 
     std::optional<engine::AgentApp> asked; // Connect was pressed once
     std::optional<engine::AgentApp> last;  // the one that was last connected or signed in

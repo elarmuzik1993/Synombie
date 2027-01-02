@@ -108,10 +108,20 @@ std::string SynthProcessor::getInstanceName()
 
 std::string SynthProcessor::getSoundName() const
 {
-    const auto now = describe();
-    const auto isSaid =
-        juce::String::fromUTF8 (now.name.c_str()).equalsIgnoreCase (juce::String::fromUTF8 (now.patch.c_str()));
-    return isSaid ? std::string() : now.patch;
+    return describe().patch;
+}
+
+void SynthProcessor::renameSound (const juce::String& name)
+{
+    const auto clean = cleanName (name).toStdString();
+    if (clean == getSoundName())
+        return;
+    patchBinding.edit (
+        [&clean] (patch::Patch& p)
+        {
+            p.setName (clean.empty() ? std::string (patch::unnamed) : clean);
+            return true;
+        });
 }
 
 void SynthProcessor::renameInstance (const juce::String& name)

@@ -110,13 +110,16 @@ public:
     /** The local MCP endpoint this instance shares with every other in the process (RDD MCP-01, MCP-03, MCP-06). */
     McpHub& getMcpHub() noexcept { return *hub; }
 
-    /** What this instance is called, in its window and by agents (HST-04): the name the user typed, else the DAW's
+    /** What agents call this instance, as its Connect panel says (HST-04): the name the user typed, else the DAW's
         track name, else the patch's, else the product's; numbered when another has it. Message thread. */
     std::string getInstanceName();
 
-    /** The sound's own name when the instance goes by another, typed or the track's (SND-06); empty when it has none
-        or both are the same but for case. Message thread. */
+    /** The sound's own name (SND-06), as one short line; empty when it has none. Message thread. */
     std::string getSoundName() const;
+
+    /** The user's name for the sound, kept in the patch; an empty one takes its name away. No undo step: Undo and
+        Reject bring the earlier name back with the earlier sound. Message thread. */
+    void renameSound (const juce::String& name);
 
     /** The user's own name for this instance, kept with the DAW project and not in the patch; an empty one gives the
         choice back. Message thread. */

@@ -19,6 +19,7 @@ constexpr int appRow = 40; // two lines of text
 constexpr int dotSize = 8;
 constexpr int dotGap = 2; // the text has a border of its own
 constexpr int copyWidth = 160;
+constexpr int calledWidth = 180;
 
 juce::String readable (std::string_view text)
 {
@@ -65,6 +66,23 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
     newTokenButton.onClick = [this] { newToken(); };
     newTokenButton.setTooltip ("Makes a new private code (the MCP token). Every app connected so far has to be "
                                "connected again.");
+
+    add (instanceLabel, "instanceLabel");
+    add (instanceName, "instanceName");
+    instanceLabel.setVisible (true);
+    instanceLabel.setText ("AI apps call this window:", juce::dontSendNotification);
+    instanceName.setVisible (true);
+    instanceName.setMinimumHorizontalScale (1.0f);
+    instanceName.setColour (juce::Label::outlineColourId, findColour (juce::TextEditor::outlineColourId));
+    instanceName.setTitle ("What AI apps call this window");
+    instanceName.setTooltip ("Tells your SYNOMBIEs apart when several are open. Click to change it; empty gives it the "
+                             "track's or the sound's name again.");
+    instanceName.setEditable (true);
+    instanceName.onTextChange = [this]
+    {
+        processor.renameInstance (instanceName.getText());
+        refresh();
+    };
 
     for (const auto app : engine::agentApps)
     {
@@ -306,6 +324,8 @@ void McpPanel::refresh()
     for (const auto app : engine::agentApps)
         showRow (app);
     status.setText (statusText(), juce::dontSendNotification);
+    if (! instanceName.isBeingEdited())
+        instanceName.setText (readable (processor.getInstanceName()), juce::dontSendNotification);
 }
 
 void McpPanel::paint (juce::Graphics& g)
@@ -342,6 +362,11 @@ void McpPanel::resized()
         r.second.setBounds (line.removeFromRight (buttonWidth).withSizeKeepingCentre (buttonWidth, row));
         r.state.setBounds (line.withTrimmedLeft (dotSize + dotGap));
     }
+
+    area.removeFromTop (gap);
+    auto called = area.removeFromTop (row);
+    instanceLabel.setBounds (called.removeFromLeft (calledWidth));
+    instanceName.setBounds (called);
 
     auto bottom = area.removeFromBottom (row);
     for (auto& r : rows)
