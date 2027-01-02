@@ -12,6 +12,9 @@ namespace
 using json = nlohmann::json;
 
 constexpr const char* chatKey = "chat";
+constexpr const char* chatViewKey = "chatView";
+constexpr const char* appsView = "apps";
+constexpr const char* chatPanelView = "chat";
 constexpr const char* mcpKey = "mcp";
 constexpr const char* windowScaleKey = "windowScale";
 
@@ -31,6 +34,8 @@ UserSettings::UserSettings (juce::File settingsFile)
     const auto content = read (file);
     if (const auto chat = content.find (chatKey); chat != content.end() && chat->is_boolean())
         chatOn = chat->get<bool>();
+    if (const auto view = content.find (chatViewKey); view != content.end())
+        chatView = *view == appsView ? ChatView::apps : *view == chatPanelView ? ChatView::chat : ChatView::automatic;
     if (const auto mcp = content.find (mcpKey); mcp != content.end() && mcp->is_boolean())
         mcpOn = mcp->get<bool>();
     if (const auto scale = content.find (windowScaleKey); scale != content.end() && scale->is_number())
@@ -65,6 +70,15 @@ bool UserSettings::setChatOn (bool on)
 {
     chatOn = on;
     return write (chatKey, on);
+}
+
+bool UserSettings::setChatView (ChatView view)
+{
+    chatView = view;
+    return write (chatViewKey,
+                  view == ChatView::apps       ? appsView
+                      : view == ChatView::chat ? chatPanelView
+                                               : "automatic");
 }
 
 bool UserSettings::setMcpOn (bool on)

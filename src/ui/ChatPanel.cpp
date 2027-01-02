@@ -36,8 +36,9 @@ constexpr std::array chipTable { Chip { "darker", "Darker", 68 }, Chip { "wider"
 using Turn = engine::ChatWorker::Turn;
 } // namespace
 
-ChatPanel::ChatPanel (engine::ChatWorker& worker)
-    : chat (worker)
+ChatPanel::ChatPanel (engine::ChatWorker& worker, std::vector<engine::ProviderChoice> providers)
+    : chat (worker),
+      choices (std::move (providers))
 {
     int itemId = 1;
     for (const auto& c : choices)
@@ -73,6 +74,12 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         refreshKey();
     };
     removeKeyButton.onClick = [this] { askToRemoveKey(); };
+    useAppsButton.setTooltip ("Shows your AI apps here in place of the chat. The conversation is kept.");
+    useAppsButton.onClick = [this]
+    {
+        if (onUseApps != nullptr)
+            onUseApps();
+    };
 
     prompt.setTitle ("Message");
     prompt.setTextToShowWhenEmpty ("Describe a sound or a change", juce::Colours::grey);
@@ -82,7 +89,8 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
     newChatButton.setTooltip ("Forget this conversation. The sound stays; changes still waiting are accepted.");
     newChatButton.onClick = [this]
     {
-        chat.startNewChat();
+        if (chat.startNewChat() && onNewChat != nullptr)
+            onNewChat();
         refresh();
     };
     undoButton.setTooltip ("Take back the last message you accepted, or sound you loaded. Knobs you moved since stay.");
@@ -129,9 +137,10 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker)
         component.setComponentID (id);
         addAndMakeVisible (component);
     }
-    for (auto [component, id] : { Named { newKey, "newKey" }, Named { saveKeyButton, "saveKey" },
-                                  Named { keepKeyButton, "keepKey" }, Named { replaceKeyButton, "replaceKey" },
-                                  Named { removeKeyButton, "removeKey" }, Named { keyHint, "keyHint" } })
+    for (auto [component, id] :
+         { Named { newKey, "newKey" }, Named { saveKeyButton, "saveKey" }, Named { keepKeyButton, "keepKey" },
+           Named { replaceKeyButton, "replaceKey" }, Named { removeKeyButton, "removeKey" },
+           Named { keyHint, "keyHint" }, Named { useAppsButton, "useApps" } })
     {
         component.setComponentID (id);
         addChildComponent (component);
@@ -256,6 +265,7 @@ void ChatPanel::refreshKey()
     removeKeyButton.setVisible (replaceKeyButton.isVisible());
     // While changes wait to be decided there is only room for what went wrong.
     keyHint.setVisible (open && canSave && (! diff.isVisible() || ! now.problem.empty()));
+    useAppsButton.setVisible (open && ! diff.isVisible());
     resized();
 }
 
@@ -437,6 +447,7 @@ void ChatPanel::refresh()
     cancelButton.setVisible (now.busy);
     cancelButton.setEnabled (now.busy);
     newChatButton.setEnabled (! now.busy);
+    useAppsButton.setEnabled (! now.busy);
     using Rating = engine::History::Rating;
     undoButton.setVisible (now.canUndo);
     likeButton.setVisible (now.rateable != 0);
@@ -494,6 +505,11 @@ void ChatPanel::resized()
         if (keyHint.isVisible())
         {
             keyHint.setBounds (area.removeFromTop (hintHeight));
+            area.removeFromTop (gap);
+        }
+        if (useAppsButton.isVisible())
+        {
+            useAppsButton.setBounds (area.removeFromTop (row));
             area.removeFromTop (gap);
         }
     }

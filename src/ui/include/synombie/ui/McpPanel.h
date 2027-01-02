@@ -1,26 +1,23 @@
 #pragma once
 
 #include "synombie/engine/SynthProcessor.h"
-#include "synombie/ui/AgentRow.h"
+#include "synombie/ui/AgentRows.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
 #include <functional>
-#include <optional>
-#include <string>
 
 namespace synombie::ui
 {
 
-/** Connects the user's AI apps, Claude Code, Antigravity and Codex (RDD MCP-05): each has a row that says how it stands
-    and offers the next step (AgentRow.h): get it, sign in, or have the app's own command add SYNOMBIE, once the user
-    has said yes. The switch for the local endpoint (MCP-06) is here too, a line to copy for when the button does not
-    do, and a new token, which cuts off every app connected before (NFR-07) and so is asked for twice. The token is
-    never shown: it goes to the clipboard only.
+/** Connects the user's AI apps, Claude Code, Antigravity and Codex (RDD MCP-05), each in a row of AgentRows. The
+    switch for the local endpoint (MCP-06) is here too, a line to copy for when the button does not do, and a new token,
+    which cuts off every app connected before (NFR-07) and so is asked for twice. The token is never shown: it goes to
+    the clipboard only.
 
-    The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status and,
-    with claudeCode, antigravity or codex in front, State, First, Second and Copy) for tests and accessibility. Message
+    The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status, apps
+    for the rows and, with claudeCode, antigravity or codex in front, Copy) for tests and accessibility. Message
     thread. */
 class McpPanel : public juce::Component
 {
@@ -46,37 +43,18 @@ public:
     void resized() override;
 
 private:
-    struct Row
-    {
-        juce::Label name, state;
-        juce::TextButton first, second, copy;
-        AgentRow shown;
-        bool gotPage = false; // its page was opened from here
-    };
-    Row& rowOf (engine::AgentApp app) { return rows[static_cast<std::size_t> (app)]; }
-
     void toggle();
     void newToken();
-    void press (engine::AgentApp app, RowAction action);
-    void connect (engine::AgentApp app);
     void copy (engine::AgentApp app);
-    void test();
     /** Forgets what was asked or said before, for a press that begins something else. */
     void startAfresh();
-    void showRow (engine::AgentApp app);
-    juce::String statusText() const;
 
     engine::SynthProcessor& processor;
     juce::TextButton toggleButton, newTokenButton;
-    std::array<Row, engine::agentApps.size()> rows; // by AgentApp
+    AgentRows rows;
+    std::array<juce::TextButton, engine::agentApps.size()> copyButtons; // by AgentApp
     juce::Label status;
-
-    std::optional<engine::AgentApp> asked; // Connect was pressed once
-    std::optional<engine::AgentApp> last;  // the one that was last connected or signed in
-    bool asksForToken = false;             // New token was pressed once
-    juce::String note;                     // what the last press came to
-    bool showsTest = false;
-    bool waitsForSignIn = false; // Sign in was pressed while the other app signs in
+    bool asksForToken = false; // New token was pressed once
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (McpPanel)
 };

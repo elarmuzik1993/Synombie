@@ -1,11 +1,11 @@
 // The Connect panel (MCP-05): Claude Code, Antigravity and Codex each have a line that says how they stand, and a
 // button for the next step. Each test has a fake runner and ports of its own, so none touches the user's apps,
 // clipboard or a SYNOMBIE that is open.
-#include "fakes/FakeCommandRunner.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/SynthEditor.h"
+#include "ui/ConnectFixture.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -22,15 +22,8 @@ using State = engine::AgentApps::Status::State;
 
 namespace
 {
-/** A port that is free now: these tests run side by side, and a DAW may hold the plugin's own. */
-int freePort()
-{
-    juce::StreamingSocket socket;
-    return socket.createListener (0, "127.0.0.1") ? socket.getBoundPort() : 47850;
-}
-
 /** The panel in an editor, on a hub with a fake runner. */
-struct Panel
+struct Panel : test::FakeApps
 {
     Panel()
     {
@@ -48,56 +41,31 @@ struct Panel
     /** Waits for the worker, with the message loop running. */
     void until (const std::function<bool()>& isSo)
     {
-        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds (5);
-        while (! isSo() && std::chrono::steady_clock::now() < end)
-            juce::MessageManager::getInstance()->runDispatchLoopUntil (2);
+        test::waitUntil (isSo);
         panel.refresh();
     }
 
     void settle()
     {
-        until (
-            [this]
-            {
-                for (const auto app : engine::agentApps)
-                    if (const auto now = hub->getApps().status (app);
-                        now.state == State::looking || now.state == State::working || now.signingIn)
-                        return false;
-                return true;
-            });
+        until ([this] { return isSettled(); });
     }
 
     juce::TextButton& button (const char* id)
     {
-        auto* found = dynamic_cast<juce::TextButton*> (panel.findChildWithID (id));
+        auto* found = dynamic_cast<juce::TextButton*> (test::findIn (panel, id));
         REQUIRE (found != nullptr);
         return *found;
     }
 
     juce::String text (const char* id)
     {
-        auto* found = dynamic_cast<juce::Label*> (panel.findChildWithID (id));
+        auto* found = dynamic_cast<juce::Label*> (test::findIn (panel, id));
         REQUIRE (found != nullptr);
         return found->getText();
     }
 
     bool isOn() const { return hub->getServer().isRunning(); }
 
-    /** The commands that change an app's settings; the others only ask. */
-    std::vector<engine::Command> changes() const
-    {
-        std::vector<engine::Command> found;
-        for (const auto& command : runner->commands())
-            if (command[2] == "add" || command[2] == "remove")
-                found.push_back (command);
-        return found;
-    }
-
-    const int port = freePort();
-    std::shared_ptr<test::FakeCommandRunner::State> runner = std::make_shared<test::FakeCommandRunner::State>();
-    std::shared_ptr<engine::McpHub> hub = std::make_shared<engine::McpHub> (
-        std::make_shared<storage::UserSettings>(), std::make_shared<storage::McpToken>(),
-        std::make_shared<engine::AgentApps> (std::make_unique<test::FakeCommandRunner> (runner)), port);
     engine::SynthProcessor synth { std::make_shared<storage::UserSettings>(), nullptr, nullptr,
                                    std::make_shared<engine::KeyRing>(), hub };
     ui::SynthEditor editor { synth };
@@ -556,31 +524,27 @@ TEST_CASE ("SYNOMBIE can be turned on from the row of an app that needs it (MCP-
     CHECK (p.text ("claudeCodeState") == "Connected");
 }
 
-TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
+namespace
 {
-    Panel p;
-    const auto scale = GENERATE (0.6, 1.0, 1.5);
-    const auto& content = p.editor.getContent();
-    p.editor.setSize (juce::roundToInt (content.getWidth() * scale), juce::roundToInt (content.getHeight() * scale));
+/** What the apps' rows can show, and how a test gets them there. */
+enum class Shown
+{
+    ready,
+    asked,
+    gone,
+    signedOut,
+    unknown,
+    signingIn,
+    failed,
+    almost,
+    connected,
+    expired,
+    off
+};
 
-    enum class Shown
-    {
-        ready,
-        asked,
-        gone,
-        signedOut,
-        unknown,
-        signingIn,
-        failed,
-        almost,
-        connected,
-        expired,
-        off
-    };
-    const auto shows =
-        GENERATE (Shown::ready, Shown::asked, Shown::gone, Shown::signedOut, Shown::unknown, Shown::signingIn,
-                  Shown::failed, Shown::almost, Shown::connected, Shown::expired, Shown::off);
-    INFO ("state " << static_cast<int> (shows));
+/** False when the test has to be skipped: the port was taken meanwhile. */
+bool bringTo (Panel& p, Shown shows)
+{
     using engine::SignIn;
     if (shows == Shown::gone)
         p.runner->hasClaude = p.runner->hasAntigravity = p.runner->hasCodex = false;
@@ -600,7 +564,7 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
     if (shows == Shown::failed || shows == Shown::almost)
     {
         if (! p.hub->hasUsualPort())
-            SKIP ("the port was taken meanwhile");
+            return false;
         if (shows == Shown::failed)
             p.runner->answers = { { false, false, -1, {} } };
         p.button ("claudeCodeFirst").onClick();
@@ -615,31 +579,55 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
     if (shows == Shown::off)
         p.hub->switchOn (false);
     p.panel.refresh();
+    return true;
+}
 
-    for (const auto* id : { "claudeCodeState", "antigravityState", "codexState", "status" })
-    {
-        const auto& label = dynamic_cast<juce::Label&> (*p.panel.findChildWithID (id));
-        INFO (label.getText());
-        const auto room = label.getBorderSize().subtractedFrom (label.getLocalBounds());
-        juce::AttributedString text;
-        text.append (label.getText(), label.getFont());
-        juce::TextLayout laidOut;
-        laidOut.createLayout (text, static_cast<float> (room.getWidth()));
-        CHECK (laidOut.getHeight() <= static_cast<float> (room.getHeight()));
-    }
+Shown anyShown()
+{
+    return GENERATE (Shown::ready, Shown::asked, Shown::gone, Shown::signedOut, Shown::unknown, Shown::signingIn,
+                     Shown::failed, Shown::almost, Shown::connected, Shown::expired, Shown::off);
+}
+
+} // namespace
+
+TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    const auto scale = GENERATE (0.6, 1.0, 1.5);
+    const auto& content = p.editor.getContent();
+    p.editor.setSize (juce::roundToInt (content.getWidth() * scale), juce::roundToInt (content.getHeight() * scale));
+    const auto shows = anyShown();
+    INFO ("state " << static_cast<int> (shows));
+    if (! bringTo (p, shows))
+        SKIP ("the port was taken meanwhile");
     CHECK (content.getLocalBounds().contains (p.panel.getBounds()));
-    std::vector<juce::Component*> shown;
-    for (auto* child : p.panel.getChildren())
-        if (child->isVisible())
-        {
-            INFO (child->getComponentID().toStdString());
-            CHECK_FALSE (child->getBounds().isEmpty());
-            CHECK (p.panel.getLocalBounds().contains (child->getBounds()));
-            for (auto* other : shown)
-                CHECK_FALSE (child->getBounds().intersects (other->getBounds()));
-            shown.push_back (child);
-        }
-    for (auto* child : shown)
-        if (auto* label = dynamic_cast<juce::Label*> (child))
-            CHECK_FALSE (label->getText().contains ("MCP"));
+    test::checkFits (p.panel);
+}
+
+TEST_CASE ("the apps' rows fit the chat's column (CHT-07)", "[ui][connect]")
+{
+    Panel p;
+    const auto shows = anyShown();
+    INFO ("state " << static_cast<int> (shows));
+    if (! bringTo (p, shows))
+        SKIP ("the port was taken meanwhile");
+
+    using Layout = ui::AgentRows::Layout;
+    ui::AgentRows rows (*p.hub, Layout::narrow);
+    rows.setSize (ui::ModulationPanel::preferredWidth - 12, ui::AgentRows::heightFor (Layout::narrow));
+    rows.refresh();
+    if (shows == Shown::asked)
+        dynamic_cast<juce::TextButton&> (*rows.findChildWithID ("antigravityFirst")).onClick();
+    test::checkFits (rows);
+}
+
+TEST_CASE ("what the rows say of a failure holds wherever they are (CHT-07)", "[ui][connect]")
+{
+    Panel p;
+    if (! bringTo (p, Shown::failed))
+        SKIP ("the port was taken meanwhile");
+    ui::AgentRows rows (*p.hub, ui::AgentRows::Layout::narrow);
+    CHECK (rows.message()
+           == "SYNOMBIE could not start Claude Code's setup. Copy its line from the Connect panel into a terminal "
+              "instead.");
 }
