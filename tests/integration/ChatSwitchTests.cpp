@@ -108,6 +108,29 @@ TEST_CASE ("the window's size is remembered beside the chat's switch", "[storage
     CHECK (storage::UserSettings (temp.file).getWindowScale() == Catch::Approx (1.0));
 }
 
+TEST_CASE ("the choice between the chat and the AI apps is remembered (CHT-07)", "[storage][chat]")
+{
+    using storage::ChatView;
+    const TemporaryFile temp;
+    const auto reopened = [&temp] { return storage::UserSettings (temp.file).getChatView(); };
+    storage::UserSettings settings (temp.file);
+    CHECK (settings.getChatView() == ChatView::automatic);
+    REQUIRE (settings.setChatOn (false));
+
+    CHECK (settings.setChatView (ChatView::apps));
+    CHECK (settings.getChatView() == ChatView::apps);
+    CHECK (reopened() == ChatView::apps);
+    CHECK (settings.setChatView (ChatView::chat));
+    CHECK (reopened() == ChatView::chat);
+    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
+
+    for (const auto* other : { R"({"chatView": 7})", R"({"chatView": "x"})" })
+    {
+        REQUIRE (temp.file.replaceWithText (other));
+        CHECK (reopened() == ChatView::automatic);
+    }
+}
+
 TEST_CASE ("every instance in the process shares one settings object", "[storage][chat]")
 {
     const auto a = storage::UserSettings::shared(), b = storage::UserSettings::shared(); // reads only

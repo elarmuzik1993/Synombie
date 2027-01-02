@@ -13,8 +13,8 @@ namespace synombie::ui
 {
 
 /** The user's AI apps, a row each: how it stands, and a button for the next step (AgentRow.h): get it, sign in, or have
-    the app's own command add SYNOMBIE, once the user has said yes (MCP-05). The Connect panel and the view without a key
-    (CHT-07) both have them.
+    the app's own command add SYNOMBIE, once the user has said yes (MCP-05). The Connect panel and the view without a
+   key (CHT-07) both have them.
 
     Children carry component ids (claudeCode, antigravity or codex, with Name, State, First and Second behind) for tests
     and accessibility. Message thread. */
