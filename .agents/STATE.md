@@ -1,11 +1,11 @@
 # State
 
-_Updated 2027-01-02 (one name in the header; the first-open question is next to design)_
+_Updated 2027-01-02 (the view without a key and one name in the header are built; the first-open question is next to build)_
 
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-23 play, and every knob is heard (env2, env3 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
-- Chat with Undo, History, Library, ratings and taste (SND-04, SND-05), and the AI naming its sound (SND-06), tested with a scripted model only: no real model, DAW or by-hand check of anything after Undo.
+- Chat with Undo, History, Library, ratings and taste (SND-04, SND-05), and the AI naming its sound (SND-06), tested with a scripted model only: no real model, DAW or by-hand check of anything after Undo. With no API key its place shows the AI apps (CHT-07): tested with fakes, and seen by the user, who had its instruction reworded.
 - The header shows the sound's name only, and a click changes it; what AI apps call the window is in the Connect panel (HST-04). Not yet seen in a DAW.
 - MCP: one endpoint for all instances in a DAW, each with a name; its edits are in no log or History. The Connect panel sets up
   Claude Code, Antigravity and Codex (MCP-05). In FL Studio on the M1 Mac the user connected Antigravity and had it make a sound. Codex: tests with
@@ -14,10 +14,10 @@ _Updated 2027-01-02 (one name in the header; the first-open question is next to 
 
 ## Next
 1. With the user in FL Studio on the Mac: task 4, step 4 of `docs/plans/2027-01-02-connect-codex.md` (Connect Codex, a sound, a new token).
-2. Design the one question at the first opening that connects every AI app found (`docs/ROADMAP.md`, M3; the user asked for it, nothing is written).
-   Read part 3 of `docs/plans/2027-01-01-names-delete-no-key-view-design.md` with it: both decide what a new user sees first.
+2. Build the one question at the first opening, on `feat/first-question`: task 5 of `docs/plans/2027-01-02-first-question.md` (design approved). Ask the user
+   first about the plan's last section: a "no" for an armed Connect, and the chat link's words for a local model. In FL Studio: do both links work, does macOS ask for no password?
 3. With the user in FL Studio: is the header clear now, with one name? In a new chat of any of the three apps: ask for a dark reese bass. Does a name appear unasked, does "a bit brighter"
-   keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions. Then plan that part 3 (approved). Also: is a saved
+   keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions. Also: is a saved
    sound in Library after a restart and in a second project? Does an app left open while FL Studio restarts show Connected after a sound?
 4. The test release: `docs/plans/2026-12-30-test-release.md`, from task 1 (the user has not yet said to start). Tasks 1, 2 and 5 can
    start on Linux; 3, 4 and 7 need the user's Mac and Windows PC, and testers' names.
@@ -43,4 +43,4 @@ _Updated 2027-01-02 (one name in the header; the first-open question is next to 
 - The ears give no pitch for some low or wobbling notes, a wrong one for the wobble recipe high up; the mod wheel is at rest. The wobble bass's sound guide is 8 characters under its limit (`SoundGuideTests.cpp`): shorten it before adding.
 - CPU (NFR-03, budget 10%): 3.1% on the M1; 6 to 9% on the Windows PC before the reverb and ENG-13. Envelope times step per block.
 - A route, LFO shape or sound name edited by hand while a chat turn is open or undecided is the turn's: Reject takes it back. Knobs have no undo.
-- `docs/design/` is exported from working documents that lack: LIB-08 to LIB-10, MCP-07, Codex in MCP-05 and NFR-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 06, REL-04 to 06, R1, PO-10, `PLAN.md`'s ticks, the TDD's agent loop, preset keys, taste, host notices and MCP names sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules, the runbook's "When a build or check trips".
+- `docs/design/` is exported from working documents that lack: CHT-07, LIB-08 to LIB-10, MCP-07, Codex in MCP-05 and NFR-07, ENG-12 to 16, ENG-20 to 23, EAR-05, SND-01 to 06, REL-04 to 06, R1, PO-10, `PLAN.md`'s ticks, the TDD's agent loop, preset keys, taste, host notices and MCP names sections, `AUDIO-THREAD.md`'s bend, pedal and R11 rules, the runbook's "When a build or check trips".

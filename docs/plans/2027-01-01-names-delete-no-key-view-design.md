@@ -76,7 +76,7 @@ Make sounds with your AI app
 ● Claude Code    Connected                    [ Test ]
 ● Antigravity    Sign-in needed              [ Sign in ]
 
-Then ask it for a sound:
+Open your AI app and describe your sound there. Example:
 "Make a dark reese bass in SYNOMBIE"           [ Copy ]
 
 [ Save this sound ]   [ Library ]

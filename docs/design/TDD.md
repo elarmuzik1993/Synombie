@@ -26,7 +26,7 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | Audio engine | Oscillators, filter, envelopes, LFOs, mod matrix, FX | Audio | ENG-01 to ENG-08 |
 | Ears (analyser) | Offline engine copy that renders a test note and measures it | Worker | EAR-01 to EAR-04 |
 | Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04, LIB-09, LIB-10 |
-| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Save box, Connect panel | Message | CHT-01, CHT-06, LIB-09, LIB-10, MCP-05 |
+| UI | Knob page, chat panel, diff card, chat on/off toggle, the AI apps in the chat's place, History, Save box, Connect panel | Message | CHT-01, CHT-06, CHT-07, LIB-09, LIB-10, MCP-05 |
 
 The Python prototype (now `reference/` in the repository) implements the same split; each C++ component is a port of its Python module and must pass the same tests. The code modules each component lives in, and which may use which: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -140,6 +140,8 @@ One chat turn runs on a worker thread and ends with an open transaction that the
 4. If the reply has tool calls, run each through the registry and append the results; go back to step 2.
 5. Stop when the reply has no tool calls, or a budget runs out: 8 steps, 24 tool calls or 120 s (CHT-02). Calls past the 24th are answered with an error asking the model to sum up; if it asks for more tools after that, the turn stops. Time is checked before each request, so the last one may run past 120 s, up to its own timeout. Cancel ends a request in progress and stops before the next request or tool. A turn that fails (CHT-05) puts the patch back and is not remembered.
 6. Show the final text and the diff card; Accept commits, Reject restores (PAT-05). A new prompt accepts what still waits. Until it is decided, MCP edits are refused with the reason, so an agent cannot close the user's turn. When the host loads a project during a turn, the turn's later edits are refused. The result goes to History either way (LIB-01).
+
+**The chat's place (CHT-07):** `ui::ChatArea` shows the chat or the user's AI apps. The user's choice is a setting (`chatView`) beside the chat's switch; without one, a known API key decides. A turn that runs or waits for a decision always shows the chat.
 
 **Chat off (CHT-06):** a toggle in the editor header switches the chat on and off. The choice is a user setting, not part of the patch or the DAW project: `settings.json` in the app data folder (`storage::UserSettings`), read at start and shared by every instance in the process, so flipping it in one window updates the others. Off hides the chat panel and diff card, whose room the mod routes above them take; the agent loop takes no prompts and the HTTPS client makes no provider calls. Switching off during a turn works like Cancel followed by Reject: the turn stops at the next step boundary, the patch goes back to before the turn, and the turn is logged as cancelled. Changes that wait for a decision are accepted, as by a new prompt, since the card that decides them goes. Session history is kept, so switching back on continues the same chat. MCP has its own switch (MCP-06) and works with the chat off.
 

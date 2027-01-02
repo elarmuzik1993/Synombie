@@ -483,7 +483,8 @@ TEST_CASE ("the editor has room for the chat beside the knobs, under the routes"
 {
     engine::SynthProcessor p;
     ui::SynthEditor editor (p);
-    const auto& panel = editor.getChatPanel();
+    const auto& panel = editor.getChatArea(); // the chat fills it
+    CHECK (editor.getChatPanel().getBounds() == panel.getLocalBounds());
 
     CHECK (panel.getHeight() == ui::ChatPanel::preferredHeight);
     CHECK (editor.getContent().getLocalBounds().contains (panel.getBounds()));
@@ -702,6 +703,7 @@ TEST_CASE ("an example fills in the message and sends nothing (UX-02)", "[ui][ch
 TEST_CASE ("the switch in the header hides the chat in every editor, and brings it back (CHT-06)", "[ui][chat]")
 {
     const auto settings = std::make_shared<storage::UserSettings>();
+    settings->setChatView (storage::ChatView::chat); // there is no key
     engine::SynthProcessor p (settings), q (settings);
     ui::SynthEditor editor (p), other (q);
     const auto full = editor.getHeight();

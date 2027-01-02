@@ -8,6 +8,14 @@
 namespace synombie::storage
 {
 
+/** What is shown in the chat's place. */
+enum class ChatView
+{
+    automatic, // the user has not chosen: the AI apps while there is no API key
+    apps,
+    chat
+};
+
 /** The user's choices, which belong to no patch or DAW project (TDD "Chat off"): settings.json in the
     app data folder. Read once, when made; written when a choice changes. Without a file they last as
     long as the object: for tests and headless use. Reading a choice is safe on any thread. */
@@ -29,6 +37,12 @@ public:
         once; false when it could not be written, and so will not be remembered. */
     bool setChatOn (bool on);
 
+    /** What the user wants in the chat's place (CHT-07). */
+    ChatView getChatView() const noexcept { return chatView.load(); }
+
+    /** As setChatOn. */
+    bool setChatView (ChatView view);
+
     /** Whether the user has switched the MCP endpoint on; it is off until then (MCP-06). */
     bool isMcpOn() const noexcept { return mcpOn.load(); }
 
@@ -47,6 +61,7 @@ private:
 
     juce::File file;
     std::atomic<bool> chatOn { true };
+    std::atomic<ChatView> chatView { ChatView::automatic };
     std::atomic<bool> mcpOn { false };
     std::atomic<double> windowScale { 1.0 };
 
