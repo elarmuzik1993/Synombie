@@ -264,7 +264,8 @@ TEST_CASE ("each way connecting can fail is told in one sentence (MCP-05)", "[ag
     SECTION ("refused: the old connection is left alone")
     {
         c.runner->answers = { { true, false, 1, "settings are damaged, " + token } };
-        sentence = "Claude Code refused the connection. Copy the line below into a terminal to see why.";
+        sentence =
+            "Claude Code refused the connection. Copy its line from the Connect panel into a terminal to see why.";
     }
     SECTION ("removed, but not added again")
     {
@@ -277,17 +278,19 @@ TEST_CASE ("each way connecting can fail is told in one sentence (MCP-05)", "[ag
     {
         c.runner->answers = { hasItAlready, { true, false, 1, {} } };
         commands = 2;
-        sentence = "Claude Code refused the connection. Copy the line below into a terminal to see why.";
+        sentence =
+            "Claude Code refused the connection. Copy its line from the Connect panel into a terminal to see why.";
     }
     SECTION ("no answer")
     {
         c.runner->answers = { { true, true, -1, {} } };
-        sentence = "Claude Code did not answer within 20 s. Try again, or copy the line below.";
+        sentence = "Claude Code did not answer within 20 s. Try again, or copy its line from the Connect panel.";
     }
     SECTION ("not started")
     {
         c.runner->answers = { { false, false, -1, {} } };
-        sentence = "SYNOMBIE could not start Claude Code's setup. Copy the line below into a terminal instead.";
+        sentence = "SYNOMBIE could not start Claude Code's setup. Copy its line from the Connect panel into a terminal "
+                   "instead.";
     }
     CHECK (c.connect (AgentApp::claudeCode) == AgentApps::Status { State::found, sentence, SignIn::yes });
     CHECK (c.runner->commands().size() == commands);
@@ -436,7 +439,9 @@ TEST_CASE ("an app that reached SYNOMBIE from an unusual place stays connected (
     c.apps.connect (AgentApp::claudeCode, url, token);
     const auto now = c.apps.status (AgentApp::claudeCode);
     CHECK (now.state == State::connected);
-    CHECK (now.problem == "SYNOMBIE cannot find Claude Code's command. Copy the line below into a terminal instead.");
+    CHECK (
+        now.problem
+        == "SYNOMBIE cannot find Claude Code's command. Copy its line from the Connect panel into a terminal instead.");
     CHECK (c.runner->commands().empty());
 }
 

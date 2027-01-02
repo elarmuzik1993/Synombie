@@ -29,6 +29,17 @@ int freePort()
     return socket.createListener (0, "127.0.0.1") ? socket.getBoundPort() : 47850;
 }
 
+/** The one with this id in it, however deep. */
+juce::Component* findIn (juce::Component& parent, const char* id)
+{
+    if (auto* found = parent.findChildWithID (id))
+        return found;
+    for (auto* child : parent.getChildren())
+        if (auto* found = findIn (*child, id))
+            return found;
+    return nullptr;
+}
+
 /** The panel in an editor, on a hub with a fake runner. */
 struct Panel
 {
@@ -69,14 +80,14 @@ struct Panel
 
     juce::TextButton& button (const char* id)
     {
-        auto* found = dynamic_cast<juce::TextButton*> (panel.findChildWithID (id));
+        auto* found = dynamic_cast<juce::TextButton*> (findIn (panel, id));
         REQUIRE (found != nullptr);
         return *found;
     }
 
     juce::String text (const char* id)
     {
-        auto* found = dynamic_cast<juce::Label*> (panel.findChildWithID (id));
+        auto* found = dynamic_cast<juce::Label*> (findIn (panel, id));
         REQUIRE (found != nullptr);
         return found->getText();
     }
@@ -556,31 +567,27 @@ TEST_CASE ("SYNOMBIE can be turned on from the row of an app that needs it (MCP-
     CHECK (p.text ("claudeCodeState") == "Connected");
 }
 
-TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
+namespace
 {
-    Panel p;
-    const auto scale = GENERATE (0.6, 1.0, 1.5);
-    const auto& content = p.editor.getContent();
-    p.editor.setSize (juce::roundToInt (content.getWidth() * scale), juce::roundToInt (content.getHeight() * scale));
+/** What the apps' rows can show, and how a test gets them there. */
+enum class Shown
+{
+    ready,
+    asked,
+    gone,
+    signedOut,
+    unknown,
+    signingIn,
+    failed,
+    almost,
+    connected,
+    expired,
+    off
+};
 
-    enum class Shown
-    {
-        ready,
-        asked,
-        gone,
-        signedOut,
-        unknown,
-        signingIn,
-        failed,
-        almost,
-        connected,
-        expired,
-        off
-    };
-    const auto shows =
-        GENERATE (Shown::ready, Shown::asked, Shown::gone, Shown::signedOut, Shown::unknown, Shown::signingIn,
-                  Shown::failed, Shown::almost, Shown::connected, Shown::expired, Shown::off);
-    INFO ("state " << static_cast<int> (shows));
+/** False when the test has to be skipped: the port was taken meanwhile. */
+bool bringTo (Panel& p, Shown shows)
+{
     using engine::SignIn;
     if (shows == Shown::gone)
         p.runner->hasClaude = p.runner->hasAntigravity = p.runner->hasCodex = false;
@@ -600,7 +607,7 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
     if (shows == Shown::failed || shows == Shown::almost)
     {
         if (! p.hub->hasUsualPort())
-            SKIP ("the port was taken meanwhile");
+            return false;
         if (shows == Shown::failed)
             p.runner->answers = { { false, false, -1, {} } };
         p.button ("claudeCodeFirst").onClick();
@@ -615,31 +622,94 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
     if (shows == Shown::off)
         p.hub->switchOn (false);
     p.panel.refresh();
+    return true;
+}
 
-    for (const auto* id : { "claudeCodeState", "antigravityState", "codexState", "status" })
+Shown anyShown()
+{
+    return GENERATE (Shown::ready, Shown::asked, Shown::gone, Shown::signedOut, Shown::unknown, Shown::signingIn,
+                     Shown::failed, Shown::almost, Shown::connected, Shown::expired, Shown::off);
+}
+
+/** What a person sees in it: the rows' parts, not the rows as one. */
+std::vector<juce::Component*> partsOf (juce::Component& parent)
+{
+    std::vector<juce::Component*> parts;
+    for (auto* child : parent.getChildren())
+        if (auto* rows = dynamic_cast<ui::AgentRows*> (child))
+            for (auto* part : partsOf (*rows))
+                parts.push_back (part);
+        else if (child->isVisible())
+            parts.push_back (child);
+    return parts;
+}
+
+void checkFits (juce::Component& parent)
+{
+    std::vector<juce::Rectangle<int>> taken;
+    for (auto* part : partsOf (parent))
     {
-        const auto& label = dynamic_cast<juce::Label&> (*p.panel.findChildWithID (id));
-        INFO (label.getText());
-        const auto room = label.getBorderSize().subtractedFrom (label.getLocalBounds());
-        juce::AttributedString text;
-        text.append (label.getText(), label.getFont());
-        juce::TextLayout laidOut;
-        laidOut.createLayout (text, static_cast<float> (room.getWidth()));
-        CHECK (laidOut.getHeight() <= static_cast<float> (room.getHeight()));
-    }
-    CHECK (content.getLocalBounds().contains (p.panel.getBounds()));
-    std::vector<juce::Component*> shown;
-    for (auto* child : p.panel.getChildren())
-        if (child->isVisible())
+        INFO (part->getComponentID().toStdString());
+        const auto bounds = parent.getLocalArea (part, part->getLocalBounds());
+        CHECK_FALSE (bounds.isEmpty());
+        CHECK (parent.getLocalBounds().contains (bounds));
+        for (const auto& other : taken)
+            CHECK_FALSE (bounds.intersects (other));
+        taken.push_back (bounds);
+
+        if (const auto* label = dynamic_cast<juce::Label*> (part))
         {
-            INFO (child->getComponentID().toStdString());
-            CHECK_FALSE (child->getBounds().isEmpty());
-            CHECK (p.panel.getLocalBounds().contains (child->getBounds()));
-            for (auto* other : shown)
-                CHECK_FALSE (child->getBounds().intersects (other->getBounds()));
-            shown.push_back (child);
-        }
-    for (auto* child : shown)
-        if (auto* label = dynamic_cast<juce::Label*> (child))
+            INFO (label->getText());
             CHECK_FALSE (label->getText().contains ("MCP"));
+            const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds());
+            juce::AttributedString text;
+            text.append (label->getText(), label->getFont());
+            juce::TextLayout laidOut;
+            laidOut.createLayout (text, static_cast<float> (room.getWidth()));
+            CHECK (laidOut.getHeight() <= static_cast<float> (room.getHeight()));
+        }
+    }
+}
+} // namespace
+
+TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "[ui][mcp][connect]")
+{
+    Panel p;
+    const auto scale = GENERATE (0.6, 1.0, 1.5);
+    const auto& content = p.editor.getContent();
+    p.editor.setSize (juce::roundToInt (content.getWidth() * scale), juce::roundToInt (content.getHeight() * scale));
+    const auto shows = anyShown();
+    INFO ("state " << static_cast<int> (shows));
+    if (! bringTo (p, shows))
+        SKIP ("the port was taken meanwhile");
+    CHECK (content.getLocalBounds().contains (p.panel.getBounds()));
+    checkFits (p.panel);
+}
+
+TEST_CASE ("the apps' rows fit the chat's column (CHT-07)", "[ui][connect]")
+{
+    Panel p;
+    const auto shows = anyShown();
+    INFO ("state " << static_cast<int> (shows));
+    if (! bringTo (p, shows))
+        SKIP ("the port was taken meanwhile");
+
+    using Layout = ui::AgentRows::Layout;
+    ui::AgentRows rows (*p.hub, Layout::narrow);
+    rows.setSize (ui::ModulationPanel::preferredWidth - 12, ui::AgentRows::heightFor (Layout::narrow));
+    rows.refresh();
+    if (shows == Shown::asked)
+        dynamic_cast<juce::TextButton&> (*rows.findChildWithID ("antigravityFirst")).onClick();
+    checkFits (rows);
+}
+
+TEST_CASE ("what the rows say of a failure holds wherever they are (CHT-07)", "[ui][connect]")
+{
+    Panel p;
+    if (! bringTo (p, Shown::failed))
+        SKIP ("the port was taken meanwhile");
+    ui::AgentRows rows (*p.hub, ui::AgentRows::Layout::narrow);
+    CHECK (rows.message()
+           == "SYNOMBIE could not start Claude Code's setup. Copy its line from the Connect panel into a terminal "
+              "instead.");
 }

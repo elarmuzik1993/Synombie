@@ -134,12 +134,14 @@ AgentApps::Status AgentApps::outcomeOf (AgentApp app, const std::string& program
                  name + " is no longer connected: the old connection was removed, and the new one failed. Try again." };
     if (! answer.started)
         return { State::found,
-                 "SYNOMBIE could not start " + name + "'s setup. Copy the line below into a terminal instead." };
+                 "SYNOMBIE could not start " + name
+                     + "'s setup. Copy its line from the Connect panel into a terminal instead." };
     if (answer.timedOut)
         return { State::found,
                  name + " did not answer within " + std::to_string (timeoutMs / 1000)
-                     + " s. Try again, or copy the line below." };
-    return { State::found, name + " refused the connection. Copy the line below into a terminal to see why." };
+                     + " s. Try again, or copy its line from the Connect panel." };
+    return { State::found,
+             name + " refused the connection. Copy its line from the Connect panel into a terminal to see why." };
 }
 
 void AgentApps::connect (AgentApp app, const std::string& url, const std::string& token)
@@ -151,7 +153,7 @@ void AgentApps::connect (AgentApp app, const std::string& url, const std::string
                 const auto state = a.status.state;
                 if (a.program.empty() && state == State::connected) // from where SYNOMBIE does not look
                     a.status.problem = "SYNOMBIE cannot find " + std::string (nameOf (app))
-                        + "'s command. Copy the line below into a terminal instead.";
+                        + "'s command. Copy its line from the Connect panel into a terminal instead.";
                 if (a.program.empty() || state == State::working || state == State::looking)
                     return;
                 program = a.program;
