@@ -23,13 +23,14 @@ public:
     struct State
     {
         std::mutex mutex;
-        bool hasClaude = true, hasAntigravity = true;
+        bool hasClaude = true, hasAntigravity = true, hasCodex = true;
         std::deque<Result> answers; // one per run; when they are used up, it ends well and says nothing
         std::vector<engine::Command> ran;
         std::atomic<bool> hangs { false }; // run() waits while this is set, until `stop`
 
         // Signing in, and asking whether anyone is, takes no answer from the queue and is not in `ran`.
-        engine::SignIn claudeSignIn = engine::SignIn::yes, antigravitySignIn = engine::SignIn::yes;
+        engine::SignIn claudeSignIn = engine::SignIn::yes, antigravitySignIn = engine::SignIn::yes,
+                       codexSignIn = engine::SignIn::yes;
         engine::SignIn signInEndsAs = engine::SignIn::yes; // what signing in comes to, unless it is stopped
         std::atomic<bool> signInHangs { false };           // as a browser page nobody has answered
         std::vector<engine::Command> signedIn;             // each sign-in that was begun
@@ -58,9 +59,11 @@ public:
     std::string find (const std::vector<std::string>& programs) override
     {
         const std::scoped_lock lock (state->mutex);
-        const bool isClaude = programs.front().find ("claude") != std::string::npos;
-        if (isClaude)
+        const auto isFor = [&programs] (const char* name) { return programs.front().find (name) != std::string::npos; };
+        if (isFor ("claude"))
             return state->hasClaude ? "/fake/claude" : "";
+        if (isFor ("codex"))
+            return state->hasCodex ? "/fake/codex" : "";
         return state->hasAntigravity ? "/fake/agy" : "";
     }
 
@@ -90,7 +93,16 @@ public:
 private:
     engine::SignIn& signInOf (engine::AgentApp app) const
     {
-        return app == engine::AgentApp::claudeCode ? state->claudeSignIn : state->antigravitySignIn;
+        switch (app)
+        {
+            case engine::AgentApp::claudeCode:
+                return state->claudeSignIn;
+            case engine::AgentApp::antigravity:
+                return state->antigravitySignIn;
+            case engine::AgentApp::codex:
+                break;
+        }
+        return state->codexSignIn;
     }
 
     Result signInAnswer (engine::AgentApp app) const
@@ -102,6 +114,13 @@ private:
             if (is == engine::SignIn::yes)
                 return { true, false, 0, std::string (R"({"loggedIn": true, "email": ")") + email + "\"}" };
             return { true, false, 1, is == engine::SignIn::no ? R"({"loggedIn": false})" : "error: unknown command" };
+        }
+        if (app == engine::AgentApp::codex)
+        {
+            if (is == engine::SignIn::yes)
+                return { true, false, 0, std::string ("Logged in using ChatGPT as ") + email };
+            return { true, false, is == engine::SignIn::no ? 1 : 2,
+                     is == engine::SignIn::no ? "Not logged in" : "error: unrecognized subcommand" };
         }
         if (is == engine::SignIn::yes)
             return { true, false, 0, std::string ("Signed in as ") + email };

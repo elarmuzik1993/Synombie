@@ -25,6 +25,21 @@ juce::String readable (std::string_view text)
     return juce::String::fromUTF8 (text.data(), static_cast<int> (text.size()));
 }
 
+/** What the ids of its row begin with. */
+juce::String idOf (engine::AgentApp app)
+{
+    switch (app)
+    {
+        case engine::AgentApp::claudeCode:
+            return "claudeCode";
+        case engine::AgentApp::antigravity:
+            return "antigravity";
+        case engine::AgentApp::codex:
+            break;
+    }
+    return "codex";
+}
+
 juce::Colour colourOf (Tone tone)
 {
     switch (tone)
@@ -69,7 +84,7 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
     for (const auto app : engine::agentApps)
     {
         auto& r = rowOf (app);
-        const auto id = juce::String (app == engine::AgentApp::claudeCode ? "claudeCode" : "antigravity");
+        const auto id = idOf (app);
         const auto name = readable (engine::nameOf (app));
         add (r.name, id + "Name");
         add (r.state, id + "State");
@@ -230,7 +245,7 @@ void McpPanel::showRow (engine::AgentApp app)
     {
         button.setVisible (as.action != RowAction::none);
         button.setButtonText (as.text);
-        button.setTitle (as.text + ": " + name); // both rows have the same words
+        button.setTitle (as.text + ": " + name); // every row has the same words
         button.setDescription (view.line);
         button.setTooltip (as.action == RowAction::test ? "Checks that SYNOMBIE answers as it should." : "");
     };

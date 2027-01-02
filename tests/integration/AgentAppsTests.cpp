@@ -1,4 +1,4 @@
-// Connecting an AI app with its own setup command (MCP-05). No test here runs a real claude or agy.
+// Connecting an AI app with its own setup command (MCP-05). No test here runs a real claude, agy or codex.
 #include "fakes/FakeCommandRunner.h"
 #include "synombie/engine/AgentApps.h"
 #include "synombie/engine/AgentCommands.h"
@@ -24,6 +24,7 @@ namespace
 {
 const std::string url = "http://127.0.0.1:47800/mcp";
 const std::string token = "made-up-token";
+const auto codexAddress = url + "?token=T&app=codex"; // it can store no header
 
 using State = AgentApps::Status::State;
 using Runner = synombie::test::FakeCommandRunner;
@@ -43,7 +44,7 @@ AgentApps::Status settled (const AgentApps& apps, AgentApp app)
     return now;
 }
 
-/** Both apps on a fake runner, already looked for. */
+/** The apps on a fake runner, already looked for. */
 struct Connecting
 {
     Connecting()
@@ -51,6 +52,7 @@ struct Connecting
         apps.look ({}, false);
         settled (apps, AgentApp::claudeCode);
         settled (apps, AgentApp::antigravity);
+        settled (apps, AgentApp::codex);
     }
 
     AgentApps::Status connect (AgentApp app)
@@ -80,6 +82,11 @@ TEST_CASE ("each app is connected with its own command (MCP-05)", "[agents]")
     CHECK_FALSE (removeCommand (AgentApp::antigravity, "/a").has_value()); // adding replaces the old one
     CHECK (lookCommand (AgentApp::claudeCode, "/c") == Command { "/c", "mcp", "get", "synombie" });
     CHECK (lookCommand (AgentApp::antigravity, "/a") == Command { "/a", "mcp", "list" });
+
+    CHECK (addCommand (AgentApp::codex, "/x", url, "T")
+           == Command { "/x", "mcp", "add", "synombie", "--url", codexAddress });
+    CHECK_FALSE (removeCommand (AgentApp::codex, "/x").has_value()); // adding replaces the old one
+    CHECK (lookCommand (AgentApp::codex, "/x") == Command { "/x", "mcp", "get", "synombie" });
 }
 
 TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-05)", "[agents]")
@@ -98,6 +105,17 @@ TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-
     CHECK_FALSE (isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  http://127.0.0.1:47801/mcp", url, true));
     CHECK_FALSE (
         isSetUp (AgentApp::antigravity, 0, "synombie  http  enabled  x\nother  http  enabled  " + url, url, true));
+
+    const auto codex = [] (const std::string& at, const std::string& on)
+    { return "synombie\n  enabled: " + on + "\n  transport: streamable_http\n  url: " + at + "\n"; };
+    CHECK (isSetUp (AgentApp::codex, 0, codex (codexAddress, "true"), url, true));
+    CHECK (isSetUp (AgentApp::codex, 0, codex (codexAddress, "true"), url, false));
+    CHECK_FALSE (isSetUp (AgentApp::codex, 0, codex (codexAddress, "false"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::codex, 0, "synombie (disabled)\n", url, true));
+    CHECK_FALSE (
+        isSetUp (AgentApp::codex, 0, codex ("http://127.0.0.1:47801/mcp?token=T&app=codex", "true"), url, true));
+    CHECK_FALSE (isSetUp (AgentApp::codex, 0, codex (url, "true"), url, true)); // by hand, with no token in it
+    CHECK_FALSE (isSetUp (AgentApp::codex, 1, "Error: No MCP server named 'synombie' found.", url, true));
 }
 
 TEST_CASE ("each app is asked for its sign-in, and signed in, by its own command (MCP-05)", "[agents]")
@@ -106,6 +124,8 @@ TEST_CASE ("each app is asked for its sign-in, and signed in, by its own command
     CHECK (signInCheckCommand (AgentApp::antigravity, "/a") == Command { "/a", "login", "--status" });
     CHECK (signInCommand (AgentApp::claudeCode, "/c") == Command { "/c", "auth", "login" });
     CHECK (signInCommand (AgentApp::antigravity, "/a") == Command { "/a", "login" });
+    CHECK (signInCheckCommand (AgentApp::codex, "/x") == Command { "/x", "login", "status" });
+    CHECK (signInCommand (AgentApp::codex, "/x") == Command { "/x", "login" });
     for (const auto app : agentApps)
         CHECK_THAT (std::string (pageOf (app)), StartsWith ("https://"));
 }
@@ -127,6 +147,12 @@ TEST_CASE ("signed in or out only when the app says so (MCP-05)", "[agents]")
     CHECK (signInFrom (agy, 1, "Error: not signed in; run 'agy login' to sign in") == SignIn::no);
     CHECK (signInFrom (agy, 1, "Error: no network") == SignIn::unknown);
     CHECK (signInFrom (agy, 2, "Usage: agy login [flags]") == SignIn::unknown);
+
+    constexpr auto codex = AgentApp::codex;
+    CHECK (signInFrom (codex, 0, "Logged in using ChatGPT") == SignIn::yes);
+    CHECK (signInFrom (codex, 1, "Not logged in") == SignIn::no);
+    CHECK (signInFrom (codex, 1, "Error: failed to load bootstrap configuration") == SignIn::unknown);
+    CHECK (signInFrom (codex, 2, "error: unrecognized subcommand 'status'") == SignIn::unknown);
 }
 
 TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")
@@ -142,13 +168,18 @@ TEST_CASE ("the line to copy works as pasted (MCP-05)", "[agents]")
     CHECK_THAT (lineToCopy (AgentApp::antigravity, {}, Platform::other, url, "T"), StartsWith ("agy mcp add"));
     CHECK_THAT (lineToCopy (AgentApp::antigravity, "C:\\A B\\agy.exe", Platform::windows, url, "T"),
                 StartsWith ("& \"C:\\A B\\agy.exe\" mcp add")); // PowerShell runs a quoted program only so
+    CHECK (lineToCopy (AgentApp::codex, "/x", Platform::macOS, url, "T")
+           == "/x mcp add synombie --url \"" + codexAddress + "\""); // a shell would act on ? and &
+    CHECK_THAT (lineToCopy (AgentApp::codex, {}, Platform::other, url, "T"), StartsWith ("codex mcp add"));
 }
 
 TEST_CASE ("an app is known by the name it gives the server (MCP-05)", "[agents]")
 {
     CHECK (appCalled ("claude-code") == AgentApp::claudeCode);
     CHECK (appCalled ("Antigravity-client") == AgentApp::antigravity);
-    CHECK_FALSE (appCalled ("codex").has_value());
+    CHECK (appCalled ("codex") == AgentApp::codex);
+    CHECK (appCalled ("codex-mcp-client") == AgentApp::codex);
+    CHECK_FALSE (appCalled ("cursor").has_value());
     CHECK_FALSE (appCalled ("").has_value());
 }
 
@@ -161,6 +192,9 @@ TEST_CASE ("each app is looked for where its installer puts it (MCP-05)", "[agen
     CHECK (programsFor (AgentApp::claudeCode, Platform::macOS).back()
            == "~/Library/Application Support/Claude/claude-code/*/*/claude.app/Contents/MacOS/claude");
     CHECK (programsFor (AgentApp::claudeCode, Platform::windows).front() == "~/.local/bin/claude.exe");
+    // The one that needs no node on the PATH, which a DAW does not have
+    CHECK (programsFor (AgentApp::codex, Platform::macOS).front()
+           == "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex");
 }
 
 TEST_CASE ("without a runner no app is found and nothing is run (MCP-05)", "[agents]")
@@ -183,9 +217,11 @@ TEST_CASE ("looking for the apps changes nothing in them (MCP-05)", "[agents]")
     c.apps.look (url, true);
     CHECK (settled (c.apps, AgentApp::claudeCode).state == State::found);
     CHECK (settled (c.apps, AgentApp::antigravity).state == State::setUp);
+    CHECK (settled (c.apps, AgentApp::codex).state == State::found);
     CHECK (c.runner->commands()
            == std::vector<Command> { lookCommand (AgentApp::claudeCode, "/fake/claude"),
-                                     lookCommand (AgentApp::antigravity, "/fake/agy") });
+                                     lookCommand (AgentApp::antigravity, "/fake/agy"),
+                                     lookCommand (AgentApp::codex, "/fake/codex") });
 }
 
 TEST_CASE ("an app that is gone is no longer shown as found (MCP-05)", "[agents]")
@@ -257,7 +293,7 @@ TEST_CASE ("each way connecting can fail is told in one sentence (MCP-05)", "[ag
 TEST_CASE ("an app that reaches SYNOMBIE is connected, until a new token (MCP-05, NFR-07)", "[agents]")
 {
     Connecting c;
-    c.apps.heardFrom ("codex"); // not one of these
+    c.apps.heardFrom ("cursor"); // not one of these
     CHECK (c.apps.status (AgentApp::claudeCode).state == State::found);
     c.apps.heardFrom ("claude-code");
     CHECK (c.apps.status (AgentApp::claudeCode).state == State::connected);
@@ -306,7 +342,7 @@ TEST_CASE ("looking finds out whether anyone is signed in, and keeps nothing els
     {
         {
             const std::scoped_lock lock (c.runner->mutex);
-            c.runner->claudeSignIn = c.runner->antigravitySignIn = is;
+            c.runner->claudeSignIn = c.runner->antigravitySignIn = c.runner->codexSignIn = is;
         }
         c.apps.look ({}, false);
         for (const auto app : agentApps)

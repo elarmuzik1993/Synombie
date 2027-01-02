@@ -15,9 +15,10 @@ namespace synombie::engine
 enum class AgentApp
 {
     claudeCode,
-    antigravity
+    antigravity,
+    codex
 };
-inline constexpr std::array agentApps { AgentApp::claudeCode, AgentApp::antigravity };
+inline constexpr std::array agentApps { AgentApp::claudeCode, AgentApp::antigravity, AgentApp::codex };
 
 enum class Platform
 {
@@ -35,6 +36,7 @@ std::string_view nameOf (AgentApp app);
 /** Where its command may be, the likeliest first. "~/" is the home folder and "*" any one folder. */
 std::vector<std::string> programsFor (AgentApp app, Platform platform);
 
+/** Codex can store no header, so its token and name go in the address (net::addressWith). */
 Command addCommand (AgentApp app, const std::string& program, const std::string& url, const std::string& token);
 
 /** For an app that refuses to add what it has already; none for one that replaces it. */
