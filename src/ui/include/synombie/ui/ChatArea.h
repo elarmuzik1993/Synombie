@@ -50,7 +50,7 @@ KeyKnown anyKey (const std::vector<engine::ProviderChoice>& choices, const engin
 /** The chat's place in the editor: the built-in chat, or the user's AI apps while there is no API key, with a way from
     each to the other that is remembered (CHT-07). Until it is answered once on this computer, it first asks whether
     to connect the apps it finds, unless the user has begun something here by then (MCP-05). While the chat is switched
-   off (CHT-06) it shows and looks for nothing. Message thread. */
+   off (CHT-06) that question is all it shows, and once it is answered it looks for nothing. Message thread. */
 class ChatArea : public juce::Component
 {
 public:
@@ -64,6 +64,12 @@ public:
     AiAppsView& getAppsView() noexcept { return appsView; }
 
     ConnectQuestion& getQuestion() noexcept { return question; }
+
+    /** The question of the first opening waits for its answer, which it does with the chat off too. */
+    bool isAsking() const { return question.isVisible(); }
+
+    /** The user has begun something elsewhere in the window: the question does not come in this one. */
+    void noteBegun() noexcept { hasBegun = true; }
 
     /** For the status line. */
     std::function<void (const juce::String&)> onMessage;

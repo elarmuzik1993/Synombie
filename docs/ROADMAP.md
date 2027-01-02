@@ -132,7 +132,7 @@ result here as a dated line.
         off cancels a running turn, puts the patch back and contacts no provider
   - [ ] The Monolit Beatz look ([design](plans/2027-01-02-monolit-look-design.md), [plan](plans/2027-01-02-monolit-look.md)), before R1
     - [x] Colours, typeface, knobs and logo: `ui::Look`
-    - [ ] Cards, the routes below them, the chat as a column that is hidden until asked for
+    - [x] Cards, the routes below them, the chat as a column that is hidden until asked for
     - [ ] Red on what an AI changed
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP

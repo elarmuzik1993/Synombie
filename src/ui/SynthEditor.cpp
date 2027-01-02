@@ -118,6 +118,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
 
     knobs.onEditShape = [this] (const juce::String& lfo)
     {
+        chatArea.noteBegun();
         drawing.open (lfo);
         drawing.setVisible (true);
     };
@@ -131,7 +132,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     chatArea.onMessage = [this] (const juce::String& message) { tell (message); };
     chatArea.getAppsView().onSave = [this] { showSave (true); };
     chatArea.getAppsView().onLibrary = [this] { libraryButton.onClick(); };
-    chatArea.setVisible (chat.isOn());
+    chatArea.setVisible (chat.isOn() || chatArea.isAsking());
+    chatIsOn = chat.isOn();
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
     tell (chat.isOn() ? hintWithChat : hintWithoutChat);
 
@@ -215,6 +217,7 @@ void SynthEditor::showConnect (bool open)
     if (open)
     {
         showSave (false);
+        chatArea.noteBegun();
         mcpPanel.reopen();
     }
     mcpPanel.setVisible (open);
@@ -223,7 +226,10 @@ void SynthEditor::showConnect (bool open)
 void SynthEditor::showSave (bool open)
 {
     if (open)
+    {
         showConnect (false);
+        chatArea.noteBegun();
+    }
     savePanel.setVisible (open);
     if (open)
         savePanel.open();
@@ -245,12 +251,17 @@ void SynthEditor::followChatSwitch()
 {
     chatArea.refresh(); // another window may have changed what belongs there too
     const auto on = chat.isOn();
-    if (on == chatArea.isVisible())
+    const auto shows = on || chatArea.isAsking();
+    if (on == chatIsOn && shows == chatArea.isVisible())
         return;
 
-    chatArea.setVisible (on);
-    chatSwitch.setToggleState (on, juce::dontSendNotification);
-    tell (on ? hintWithChat : hintWithoutChat);
+    if (on != chatIsOn)
+    {
+        chatIsOn = on;
+        chatSwitch.setToggleState (on, juce::dontSendNotification);
+        tell (on ? hintWithChat : hintWithoutChat);
+    }
+    chatArea.setVisible (shows);
     layOut();
 }
 
@@ -293,11 +304,15 @@ void SynthEditor::layOut()
     savePanel.setBounds (saveButton.getRight() - SavePanel::preferredWidth, saveButton.getBottom() + 4,
                          SavePanel::preferredWidth, SavePanel::preferredHeight);
 
-    if (chatArea.isVisible())
-    {
-        chatArea.setBounds (area.removeFromRight (ChatPanel::preferredWidth));
+    auto column = area.removeFromRight (ChatPanel::preferredWidth);
+    if (chatIsOn)
         area.removeFromRight (gap);
+    else
+    {
+        area = area.getUnion (column);
+        column.setHeight (ConnectQuestion::preferredHeight); // over the cards
     }
+    chatArea.setBounds (column);
     const auto all = area;
     knobs.setBounds (area.removeFromTop (knobs.getHeightForWidth (area.getWidth())));
     modulation.setBounds (area.withTrimmedTop (gap));

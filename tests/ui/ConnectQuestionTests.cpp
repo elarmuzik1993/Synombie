@@ -4,6 +4,7 @@
 #include "synombie/ui/ModulationPanel.h"
 #include "synombie/ui/SynthEditor.h"
 #include "ui/ChatAreaFixture.h"
+#include "ui/Pictures.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -83,6 +84,32 @@ juce::TextEditor& prompt (ui::ChatArea& area)
     REQUIRE (editor != nullptr);
     return *editor;
 }
+
+/** The same with the chat hidden, as it is on a new computer (CHT-06). */
+struct HiddenChat : FirstTime
+{
+    HiddenChat() { settings->setChatOn (false); }
+
+    /** Does the work of the editor's timer until the question is there. */
+    bool comes (ui::SynthEditor& editor)
+    {
+        return test::waitUntil (
+            [&editor]
+            {
+                editor.followChatSwitch();
+                return editor.getChatArea().isAsking();
+            });
+    }
+
+    /** Whether the apps have been looked for and the question still is not there. */
+    bool staysAway (ui::SynthEditor& editor)
+    {
+        if (! test::waitUntil ([this] { return isSettled() && ! runner->commands().empty(); }))
+            return false;
+        editor.followChatSwitch();
+        return ! editor.getChatArea().isAsking() && ! editor.getChatArea().isVisible();
+    }
+};
 
 const juce::String connecting ("Connecting your AI apps. Press Connect to see how they are doing.");
 } // namespace
@@ -243,14 +270,16 @@ TEST_CASE ("when the question is not asked (MCP-05)", "[ui][connect][question]")
         CHECK (i.staysQuiet (area));
         CHECK (i.isSetUp (AgentApp::codex));
     }
-    SECTION ("the chat is off")
+    SECTION ("the chat is hidden and the question has been answered")
     {
         REQUIRE (i.settings->setChatOn (false));
+        REQUIRE (i.settings->setAskedToConnect (true));
         ui::ChatArea area (i.synth, choicesWithoutKeys());
         area.refresh();
         CHECK (i.isSettled());
-        CHECK (i.runner->commands().empty());
-        CHECK_FALSE (area.getQuestion().isVisible());
+        CHECK (i.runner->commands().empty()); // a hidden chat looks for nothing (CHT-06)
+        CHECK_FALSE (area.isAsking());
+        REQUIRE (i.settings->setAskedToConnect (false));
     }
     SECTION ("there is a conversation")
     {
@@ -476,4 +505,138 @@ TEST_CASE ("closing the window while the apps are connected is safe (MCP-05)", "
     i.runner->hangs = false;
     REQUIRE (test::waitUntil ([&i] { return i.isSettled(); }));
     CHECK (i.changes().size() == 3);
+}
+
+TEST_CASE ("with the chat hidden the question comes up over the cards (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    auto& content = editor.getContent();
+    auto& area = editor.getChatArea();
+    const auto& knobs = editor.getKnobPage();
+    CHECK_FALSE (area.isVisible());
+    REQUIRE (i.comes (editor));
+
+    CHECK (area.isVisible());
+    CHECK (area.getWidth() == 360);
+    CHECK (area.getHeight() == ui::ConnectQuestion::preferredHeight);
+    CHECK (area.getRight() == knobs.getRight());
+    CHECK (area.getY() == knobs.getY());
+    CHECK (content.getLocalBounds().contains (area.getBounds()));
+    CHECK (content.getIndexOfChildComponent (&area) > content.getIndexOfChildComponent (&knobs));
+    CHECK (knobs.getWidth() == 1236);
+    CHECK (area.getQuestion().getBounds() == area.getLocalBounds());
+    CHECK_FALSE (area.getChatPanel().isVisible());
+    CHECK_FALSE (area.getAppsView().isVisible());
+    CHECK_FALSE (i.synth.getChat().isOn());
+    test::checkFits (area.getQuestion());
+    area.getQuestion().say ("Another DAW already uses SYNOMBIE's address. Close SYNOMBIE there, then connect again.");
+    test::checkFits (area.getQuestion());
+}
+
+TEST_CASE ("its answer takes it away from the cards (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    auto& content = editor.getContent();
+    REQUIRE (i.comes (editor));
+    const auto before = text (content, "status");
+    SECTION ("Connect")
+    {
+        click (content, "connectAll");
+        if (! i.hub->hasUsualPort())
+            SKIP ("the port was taken meanwhile");
+        CHECK (text (content, "status") == connecting);
+        editor.followChatSwitch();
+        CHECK (text (content, "status") == connecting); // the going of the question says nothing
+        REQUIRE (test::waitUntil ([&i] { return i.isSettled(); }));
+        CHECK (i.changes().size() == 3);
+    }
+    SECTION ("Not now")
+    {
+        click (content, "notNow");
+        CHECK (text (content, "status") == before);
+        CHECK (i.changes().empty());
+    }
+    editor.followChatSwitch();
+    CHECK_FALSE (editor.getChatArea().isVisible());
+    CHECK (editor.getKnobPage().getWidth() == 1236);
+    CHECK_FALSE (i.synth.getChat().isOn());
+    CHECK (i.settings->wasAskedToConnect());
+
+    // What was found then is old by the time the chat is switched on (CHT-07).
+    const auto looked = i.runner->commands().size();
+    i.synth.getChat().setOn (true);
+    editor.followChatSwitch();
+    REQUIRE (test::waitUntil ([&i, looked] { return i.runner->commands().size() > looked; }));
+    REQUIRE (test::waitUntil ([&i] { return i.isSettled(); }));
+}
+
+TEST_CASE ("with the chat hidden the question waits while the user is busy (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    i.runner->hangs = true;
+    {
+        ui::SynthEditor editor (i.synth);
+        auto& content = editor.getContent();
+        SECTION ("in the Save box")
+        {
+            click (content, "saveSound");
+        }
+        SECTION ("in the Connect panel")
+        {
+            click (content, "connect");
+        }
+        SECTION ("drawing an LFO")
+        {
+            click (content, "edit.lfo1");
+        }
+        i.runner->hangs = false;
+        CHECK (i.staysAway (editor));
+        editor.getSavePanel().setVisible (false);
+        editor.getMcpPanel().setVisible (false);
+        editor.getLfoDrawingPanel().setVisible (false);
+        CHECK (i.staysAway (editor)); // nor later in this window
+    }
+    CHECK_FALSE (i.settings->wasAskedToConnect());
+    ui::SynthEditor next (i.synth);
+    CHECK (i.comes (next));
+}
+
+TEST_CASE ("the question does not come up under a mouse that is turning a knob (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    const juce::ScopedValueSetter<juce::ModifierKeys> held (
+        juce::ModifierKeys::currentModifiers, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier));
+    CHECK (i.staysAway (editor));
+    juce::ModifierKeys::currentModifiers = {};
+    CHECK (i.comes (editor)); // once it is let go
+}
+
+TEST_CASE ("switching the chat on moves the question into its column (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    REQUIRE (i.comes (editor));
+    auto& area = editor.getChatArea();
+    i.synth.getChat().setOn (true);
+    editor.followChatSwitch();
+    CHECK (area.isAsking());
+    CHECK (area.getX() >= editor.getKnobPage().getRight());
+    CHECK (area.getHeight() >= ui::ChatPanel::preferredHeight);
+
+    i.synth.getChat().setOn (false); // and back
+    editor.followChatSwitch();
+    CHECK (area.isAsking());
+    CHECK (area.getHeight() == ui::ConnectQuestion::preferredHeight);
+    CHECK (editor.getKnobPage().getWidth() == 1236);
+}
+
+TEST_CASE ("pictures of the first question", "[.pictures]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    REQUIRE (i.comes (editor));
+    test::writePictures (editor, "question");
 }

@@ -21,7 +21,7 @@ juce::String foundWords (const std::vector<engine::AgentApp>& apps);
 juce::String connectWords (const std::vector<engine::AgentApp>& apps);
 
 /** The one question of the first opening (MCP-05): may SYNOMBIE be added to the AI apps on this computer? It changes
-    nothing itself. As large as ChatPanel.
+    nothing itself. As wide as ChatPanel.
 
     Children carry component ids (questionTitle, found, questionWords, connectAll, notNow, questionStatus) for tests and
     accessibility. Message thread. */
@@ -29,6 +29,8 @@ class ConnectQuestion : public juce::Component
 {
 public:
     ConnectQuestion();
+
+    static constexpr int preferredHeight = 260; // over the cards, while the chat is hidden
 
     /** Asks about these, which are not none. */
     void ask (std::vector<engine::AgentApp> apps);
