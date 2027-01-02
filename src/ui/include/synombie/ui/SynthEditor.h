@@ -7,6 +7,7 @@
 #include "synombie/ui/KnobPage.h"
 #include "synombie/ui/LfoDrawingPanel.h"
 #include "synombie/ui/LibraryButton.h"
+#include "synombie/ui/Look.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/ModulationPanel.h"
 #include "synombie/ui/SavePanel.h"
@@ -72,6 +73,7 @@ private:
     void showSave (bool open);
     void showName();
 
+    const juce::SharedResourcePointer<SharedLook> sharedLook; // before every component
     engine::SynthProcessor& synth;
     engine::ChatWorker& chat;
     juce::Component content; // before what lies on it

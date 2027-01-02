@@ -71,7 +71,7 @@ an AI changed last, and the knobs, menus and routes ask it.
   - `"text is drawn in Inter"`: with an editor open, `juce::Font (juce::FontOptions (13.0f)).getTypefacePtr()->getName()` is `Inter`, and
     the bold one's style is `Bold`.
   - `"the logo is there"`: `Look::logo()` is valid, 960 wide.
-  - Hidden, `[.look]`, `"pictures of the editor"`: writes the editor with `createComponentSnapshot` at scale 1 and 1.5 as PNG files into
+  - Hidden, `[.pictures]`, `"pictures of the editor"`: writes the editor with `createComponentSnapshot` at scale 1 and 1.5 as PNG files into
     the folder in `SYNOMBIE_LOOK_DIR`; skipped without it. Later tasks look at their work with it.
 - [ ] **Step 4:** Build: fails, `Look.h` is missing.
 - [ ] **Step 5: Implement.** `Look` sets the colour ids of ResizableWindow, GroupComponent (outline `line`, text `text`), TextButton (off: `card`, text
