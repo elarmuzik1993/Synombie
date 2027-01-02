@@ -1,5 +1,8 @@
 #include "synombie/ui/ChatPanel.h"
 
+#include "synombie/ui/Look.h"
+#include "synombie/ui/Palette.h"
+
 #include <algorithm>
 #include <array>
 #include <initializer_list>
@@ -48,7 +51,6 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker, std::vector<engine::ProviderCh
     baseUrl.setTitle ("Base URL");
     model.setTitle ("Model");
     connection.setTooltip ("Which AI answers: the provider, its address and the model");
-    connection.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     connection.onClick = [this] { showConnection (! connection.getToggleState()); };
     model.onTextChange = [this] { showConnection (connection.getToggleState()); };
     status.setFont (juce::FontOptions (13.0f));
@@ -82,9 +84,10 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker, std::vector<engine::ProviderCh
     };
 
     prompt.setTitle ("Message");
-    prompt.setTextToShowWhenEmpty ("Describe a sound or a change", juce::Colours::grey);
+    prompt.setTextToShowWhenEmpty ("Describe a sound or a change", palette::muted);
     prompt.onReturnKey = [this] { send(); };
     sendButton.onClick = [this] { send(); };
+    setMain (sendButton);
     cancelButton.onClick = [this] { cancel(); };
     newChatButton.setTooltip ("Forget this conversation. The sound stays; changes still waiting are accepted.");
     newChatButton.onClick = [this]
@@ -105,8 +108,6 @@ ChatPanel::ChatPanel (engine::ChatWorker& worker, std::vector<engine::ProviderCh
     likeButton.onClick = [this] { rate (engine::History::Rating::up); };
     dislikeButton.onClick = [this] { rate (engine::History::Rating::down); };
     noteButton.onClick = [this] { askForNote(); };
-    for (auto* button : { &likeButton, &dislikeButton })
-        button->setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     diff.onAccept = [this]
     {
         chat.accept();
@@ -253,7 +254,7 @@ void ChatPanel::refreshKey()
                  juce::dontSendNotification);
     newKey.setTextToShowWhenEmpty (c->keyIsSet && ! isSaved ? "Paste one to use instead of " + c->keyVariable
                                                             : juce::String ("Paste your API key"),
-                                   juce::Colours::grey);
+                                   palette::muted);
     keyHint.setText (now.problem.empty() ? keys.about() : now.problem, juce::dontSendNotification);
     keyHint.setTooltip (keyHint.getText());
 
@@ -471,8 +472,7 @@ bool ChatPanel::isInUse() const
 
 void ChatPanel::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     g.drawText ("Chat", getLocalBounds().reduced (padding).removeFromTop (row).removeFromLeft (titleWidth),

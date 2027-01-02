@@ -1,5 +1,7 @@
 #include "synombie/ui/McpPanel.h"
 
+#include "synombie/ui/Look.h"
+
 namespace synombie::ui
 {
 
@@ -133,9 +135,7 @@ void McpPanel::refresh()
 
 void McpPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId)); // it lies over the knobs
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     g.drawText ("Connect your AI app", getLocalBounds().reduced (padding).removeFromTop (row),

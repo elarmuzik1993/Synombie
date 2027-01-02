@@ -2,6 +2,7 @@
 
 #include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/ui/Look.h"
 
 #include <algorithm>
 #include <functional>
@@ -217,8 +218,7 @@ void ModulationPanel::layoutRows()
 
 void ModulationPanel::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     g.drawText ("Modulation", getLocalBounds().reduced (padding).removeFromTop (line),

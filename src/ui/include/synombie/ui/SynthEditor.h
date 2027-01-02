@@ -7,6 +7,7 @@
 #include "synombie/ui/KnobPage.h"
 #include "synombie/ui/LfoDrawingPanel.h"
 #include "synombie/ui/LibraryButton.h"
+#include "synombie/ui/Look.h"
 #include "synombie/ui/McpPanel.h"
 #include "synombie/ui/ModulationPanel.h"
 #include "synombie/ui/SavePanel.h"
@@ -23,6 +24,8 @@ namespace synombie::ui
    stay. Save and Connect each open a panel over the knobs, one at a time; a click elsewhere closes it. An LFO's Edit
    shape opens the drawing panel over the knobs above the LFOs, whose own stay in reach; it follows the LFO tabs and
    stays until it is closed.
+
+    At the foot are the status line (component id status) and the Monolit Beatz logo (logo).
 
     Everything lies on one component of a fixed size, which is scaled to the window: dragging the
     corner scales the whole editor, and the size is a user setting. Message thread. */
@@ -72,12 +75,14 @@ private:
     void showSave (bool open);
     void showName();
 
+    const juce::SharedResourcePointer<SharedLook> sharedLook; // before every component
     engine::SynthProcessor& synth;
     engine::ChatWorker& chat;
     juce::Component content; // before what lies on it
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
     juce::Label soundName;
-    juce::Label hint;
+    juce::Label hint; // the status line at the foot
+    juce::ImageComponent logo;
     juce::ToggleButton chatSwitch { "Chat" };
     juce::TextButton connectButton { "Connect" };
     HistoryButton historyButton;

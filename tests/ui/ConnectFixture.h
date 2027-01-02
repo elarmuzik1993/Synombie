@@ -5,6 +5,7 @@
 #include "fakes/FakeCommandRunner.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/ui/AgentRows.h"
+#include "synombie/ui/Look.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -68,6 +69,7 @@ struct FakeApps
         return found;
     }
 
+    const juce::SharedResourcePointer<ui::SharedLook> look; // texts are measured in the typeface they are drawn in
     const int port = freePort();
     std::shared_ptr<FakeCommandRunner::State> runner = std::make_shared<FakeCommandRunner::State>();
     std::shared_ptr<engine::McpHub> hub = std::make_shared<engine::McpHub> (

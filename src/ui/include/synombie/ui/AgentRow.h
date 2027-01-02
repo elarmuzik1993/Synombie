@@ -11,10 +11,10 @@ namespace synombie::ui
 enum class Tone
 {
     idle,      // grey: nothing to do here
-    next,      // blue: on its way
-    attention, // yellow: something is left to do
+    next,      // silver: on its way
+    attention, // amber: something is left to do
     good,      // green
-    bad        // red
+    bad        // amber: it did not work
 };
 
 enum class RowAction

@@ -8,6 +8,15 @@ JUCE (https://juce.com): used under AGPLv3. Fetched at configure time; not store
 Catch2 (https://github.com/catchorg/Catch2): Boost Software License 1.0. Tests only.
 nlohmann/json (https://github.com/nlohmann/json): MIT. Fetched at configure time; not stored here.
 
+Inter (https://github.com/rsms/inter): Copyright 2020 The Inter Project Authors, SIL Open Font
+License 1.1 (src/ui/assets/OFL-Inter.txt). src/ui/assets/Inter-Regular.ttf and Inter-Bold.ttf.
+
+Names and logo
+--------------
+The names SYNOMBIE and Monolit Beatz and the Monolit Beatz logo (src/ui/assets/monolit-beatz.png) are
+trademarks of Boris Miscenco. The AGPL covers the code; it gives no right to the names or the logo
+(section 7e).
+
 Borrowed code
 -------------
 When code from another project is reused (for example from Vital, Surge XT or Odin 2, all

@@ -217,7 +217,7 @@ TEST_CASE ("closing the window while it saves is safe, and the sound is saved (L
     CHECK (b.closed == 0);
 }
 
-TEST_CASE ("what came of a save is told in the header when the box was closed meanwhile (LIB-09)", "[save][ui]")
+TEST_CASE ("what came of a save is told in the status line when the box was closed meanwhile (LIB-09)", "[save][ui]")
 {
     Box b;
     b.save ("Dark Reese");

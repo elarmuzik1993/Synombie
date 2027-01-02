@@ -3,6 +3,7 @@
 #include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 #include "synombie/schema/ValueText.h"
+#include "synombie/ui/Look.h"
 
 #include <string>
 
@@ -74,6 +75,7 @@ DiffCard::DiffCard()
             onReject();
     };
 
+    setMain (accept);
     list.setComponentID ("changes");
     accept.setComponentID ("accept");
     reject.setComponentID ("reject");
@@ -96,8 +98,7 @@ void DiffCard::show (std::span<const patch::Change> changes)
 
 void DiffCard::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
 }
 
 void DiffCard::resized()

@@ -24,6 +24,37 @@ TEST_CASE ("the window is at most 720 px tall, with the chat on or off", "[ui][w
     CHECK (editor.getContent().getWidth() <= 1360);
 }
 
+TEST_CASE ("the foot of the window has the status line and the logo", "[ui][window]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    const auto* logo = content.findChildWithID ("logo");
+    const auto* status = content.findChildWithID ("status");
+    REQUIRE (logo != nullptr);
+    REQUIRE (status != nullptr);
+
+    const auto foot = content.getLocalBounds().removeFromBottom (36);
+    for (const auto* c : { logo, status })
+    {
+        CHECK (c->isVisible());
+        CHECK (foot.contains (c->getBounds()));
+        for (const auto* other : content.getChildren())
+            if (other != c && other->isVisible())
+            {
+                INFO (other->getComponentID().toStdString());
+                CHECK_FALSE (c->getBounds().intersects (other->getBounds()));
+            }
+    }
+    CHECK (logo->getHeight() == 14);
+    CHECK (std::abs (logo->getWidth() - 160) <= 1); // the picture's own shape
+    // JUCE's resize corner keeps its 18 px in a small window, where they cover more of what is designed.
+    const auto corner = juce::roundToInt (std::ceil (18.0 / SynthEditor::smallestScale));
+    CHECK_FALSE (
+        content.getLocalBounds().removeFromRight (corner).removeFromBottom (corner).intersects (logo->getBounds()));
+    CHECK (logo->getTitle() == "Monolit Beatz");
+}
+
 TEST_CASE ("the whole editor scales with the window", "[ui][window]")
 {
     engine::SynthProcessor p;
