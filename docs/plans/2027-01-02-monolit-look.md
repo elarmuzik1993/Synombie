@@ -249,7 +249,11 @@ the same id replaces the earlier one's `to`. `current` forgets for good each mar
   - `"a route an AI made or changed is red (PAT-07)"`: its row's `amount`; a route added by hand is not.
   - `"marks go though the patch stays as it is (PAT-07)"`: after `accept()` a `refresh()` clears them.
 - [ ] **Step 2:** Run: they fail.
-- [ ] **Step 3: Implement.** Both `refresh()`es compare the marks as well as the patch before they return early. The diff card draws the part after the arrow in `redText`.
+- [ ] **Step 3: Finish `setChanged`** (found in the review of PR 1), with a failing test for each:
+  - It rebuilds a slider's value box, so a value being typed is lost: a slider whose box is being edited is marked once that is over.
+    Only the timers' `refresh()` calls it, never a control's own callback.
+  - A changed menu, tab and switch differs by its colour alone: give it an outline of 2 px. Red text on a tab (`line`) has 3.8:1: make it 4.5.
+- [ ] **Step 3b: Implement.** Both `refresh()`es compare the marks as well as the patch before they return early. The diff card draws the part after the arrow in `redText`.
 - [ ] **Step 4:** Run `"[ui]"`: PASS.
 - [ ] **Step 5:** RDD PAT-07: "What an AI changed last is marked on its knob, menu, tab and route until it is accepted, rejected or turned by hand; an app's edits less than
   60 s apart count as one". `bash scripts/verify.sh`: exit 0.

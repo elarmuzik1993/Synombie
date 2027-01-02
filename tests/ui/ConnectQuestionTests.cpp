@@ -98,6 +98,7 @@ TEST_CASE ("the question's words fit the apps found (MCP-05)", "[ui][connect][qu
     CHECK (ui::connectWords (two) == "Connect both");
     CHECK (ui::connectWords (three) == "Connect all 3");
 
+    const juce::SharedResourcePointer<ui::SharedLook> look;
     ui::ConnectQuestion question;
     question.setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
     for (const auto& apps : { one, { AgentApp::antigravity }, { AgentApp::claudeCode }, two, three })

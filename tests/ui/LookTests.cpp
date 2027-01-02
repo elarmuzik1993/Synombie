@@ -146,6 +146,19 @@ TEST_CASE ("a changed knob differs in shape too", "[ui][look]")
     CHECK (pixelsOfKnob (knob, isLit) > atRest * 5 / 4);
 }
 
+TEST_CASE ("a main button has exactly the brand's red", "[ui][look]")
+{
+    const juce::SharedResourcePointer<ui::SharedLook> look;
+    juce::TextButton button ("Send");
+    button.setSize (80, 26);
+    ui::setMain (button);
+    const auto drawn = button.createComponentSnapshot (button.getLocalBounds(), true, 1.0f).getPixelAt (6, 13);
+    INFO (drawn.toDisplayString (false).toStdString());
+    CHECK (std::abs (drawn.getRed() - palette::red.getRed()) <= 1);
+    CHECK (std::abs (drawn.getGreen() - palette::red.getGreen()) <= 1);
+    CHECK (std::abs (drawn.getBlue() - palette::red.getBlue()) <= 1);
+}
+
 TEST_CASE ("no panel names a colour of its own", "[ui][look]")
 {
     const auto files = juce::File (SYNOMBIE_UI_SOURCE_DIR).findChildFiles (juce::File::findFiles, true, "*.cpp;*.h");

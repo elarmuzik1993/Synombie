@@ -17,6 +17,10 @@ public:
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font& font) override;
     juce::Font getTextButtonFont (juce::TextButton& button, int height) override;
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& colour, bool isOver,
+                               bool isDown) override;
+    void drawComboBox (juce::Graphics& g, int width, int height, bool isDown, int buttonX, int buttonY, int buttonWidth,
+                       int buttonHeight, juce::ComboBox& box) override;
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float position, float startAngle,
                            float endAngle, juce::Slider& slider) override;
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float position, float smallest,

@@ -17,6 +17,7 @@ constexpr int top = 12, bottom = 4; // the sides have `margin`
 constexpr int headerHeight = 48;
 constexpr int footerHeight = 24;
 constexpr int logoHeight = 14;
+constexpr int cornerWidth = 16; // beside the margin: room for the resize corner, in the smallest window too
 constexpr int gap = 8;
 constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
@@ -282,6 +283,7 @@ void SynthEditor::layOut()
     const auto& picture = logo.getImage();
     const auto logoWidth =
         juce::roundToInt (logoHeight * static_cast<double> (picture.getWidth()) / picture.getHeight());
+    footer.removeFromRight (cornerWidth);
     logo.setBounds (footer.removeFromRight (logoWidth).withSizeKeepingCentre (logoWidth, logoHeight));
     footer.removeFromRight (margin);
     hint.setBounds (footer.withSizeKeepingCentre (footer.getWidth(), 20));

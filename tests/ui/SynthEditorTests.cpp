@@ -48,7 +48,10 @@ TEST_CASE ("the foot of the window has the status line and the logo", "[ui][wind
     }
     CHECK (logo->getHeight() == 14);
     CHECK (std::abs (logo->getWidth() - 160) <= 1); // the picture's own shape
-    CHECK (content.getWidth() - logo->getRight() == 16);
+    // JUCE's resize corner keeps its 18 px in a small window, where they cover more of what is designed.
+    const auto corner = juce::roundToInt (std::ceil (18.0 / SynthEditor::smallestScale));
+    CHECK_FALSE (
+        content.getLocalBounds().removeFromRight (corner).removeFromBottom (corner).intersects (logo->getBounds()));
     CHECK (logo->getTitle() == "Monolit Beatz");
 }
 

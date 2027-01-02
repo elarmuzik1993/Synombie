@@ -109,6 +109,30 @@ juce::Font Look::getTextButtonFont (juce::TextButton& button, int height)
                               button.getProperties().contains (mainButton) ? juce::Font::bold : juce::Font::plain);
 }
 
+void Look::drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& colour, bool isOver,
+                                 bool isDown)
+{
+    // JUCE's own shifts the colour, so the brand's red would not be it.
+    constexpr auto corner = 6.0f;
+    const auto area = button.getLocalBounds().toFloat().reduced (0.5f);
+    const auto shown = isDown ? colour.darker (0.2f) : isOver ? colour.brighter (0.1f) : colour;
+    g.setColour (shown.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+    g.fillRoundedRectangle (area, corner);
+    const auto hasFocus = button.hasKeyboardFocus (true);
+    g.setColour (hasFocus ? palette::text : button.findColour (juce::ComboBox::outlineColourId));
+    g.drawRoundedRectangle (area, corner, 1.0f);
+}
+
+void Look::drawComboBox (juce::Graphics& g, int width, int height, bool isDown, int buttonX, int buttonY,
+                         int buttonWidth, int buttonHeight, juce::ComboBox& box)
+{
+    LookAndFeel_V4::drawComboBox (g, width, height, isDown, buttonX, buttonY, buttonWidth, buttonHeight, box);
+    if (! box.hasKeyboardFocus (true))
+        return;
+    g.setColour (box.findColour (juce::ComboBox::focusedOutlineColourId));
+    g.drawRoundedRectangle (box.getLocalBounds().toFloat().reduced (0.5f), 3.0f, 1.0f);
+}
+
 void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float position, float startAngle,
                              float endAngle, juce::Slider& slider)
 {
