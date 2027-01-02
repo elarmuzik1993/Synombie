@@ -57,7 +57,7 @@ struct Fixture
     void open()
     {
         panel = std::make_unique<ui::ChatPanel> (chat);
-        panel->setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
+        panel->setSize (ui::ChatPanel::preferredWidth, ui::ChatPanel::preferredHeight);
     }
 
     void click (const char* id) { child<juce::TextButton> (*panel, id).onClick(); }
@@ -479,17 +479,23 @@ TEST_CASE ("an empty message is not sent, and a failure is told in the conversat
     CHECK_FALSE (f.shows ("diff"));
 }
 
-TEST_CASE ("the editor has room for the chat beside the knobs, under the routes", "[ui][chat]")
+TEST_CASE ("the chat is a column beside the knobs and the routes", "[ui][chat]")
 {
-    engine::SynthProcessor p;
+    const auto settings = std::make_shared<storage::UserSettings>();
+    REQUIRE (settings->setChatOn (true));
+    engine::SynthProcessor p (settings);
     ui::SynthEditor editor (p);
     const auto& panel = editor.getChatArea(); // the chat fills it
+    const auto knobs = editor.getKnobPage().getBounds(), routes = editor.getModulationPanel().getBounds();
     CHECK (editor.getChatPanel().getBounds() == panel.getLocalBounds());
 
-    CHECK (panel.getHeight() == ui::ChatPanel::preferredHeight);
+    CHECK (panel.getWidth() == ui::ChatPanel::preferredWidth);
+    CHECK (panel.getHeight() >= ui::ChatPanel::preferredHeight);
+    CHECK (panel.getY() == knobs.getY());
+    CHECK (panel.getBottom() == routes.getBottom());
+    CHECK (panel.getX() >= knobs.getRight());
+    CHECK (panel.getX() >= routes.getRight());
     CHECK (editor.getContent().getLocalBounds().contains (panel.getBounds()));
-    CHECK (panel.getX() >= editor.getKnobPage().getRight());
-    CHECK (panel.getY() >= editor.getModulationPanel().getBottom());
 }
 
 TEST_CASE ("the provider folds away, and the chat says which one it is", "[ui][chat]")
@@ -531,7 +537,7 @@ TEST_CASE ("a key is pasted once, then replaced or removed, and never shown agai
                              nullptr, ring);
     ui::ChatPanel panel (chat), other (chat); // as in two windows
     for (auto* p : { &panel, &other })
-        p->setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
+        p->setSize (ui::ChatPanel::preferredWidth, ui::ChatPanel::preferredHeight);
     const auto shows = [&panel] (const char* id) { return child<juce::Component> (panel, id).isVisible(); };
     const auto click = [&panel] (const char* id) { child<juce::TextButton> (panel, id).onClick(); };
     auto& field = child<juce::TextEditor> (panel, "newKey");
@@ -707,7 +713,7 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     engine::SynthProcessor p (settings), q (settings);
     ui::SynthEditor editor (p), other (q);
     const auto full = editor.getHeight();
-    const auto routes = editor.getModulationPanel().getHeight();
+    const auto routes = editor.getModulationPanel().getBounds();
     const auto knobs = editor.getKnobPage().getBounds();
     auto& chatSwitch = child<juce::ToggleButton> (editor.getContent(), "chatSwitch");
     CHECK (chatSwitch.getToggleState());
@@ -715,11 +721,11 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     chatSwitch.setToggleState (false, juce::sendNotificationSync);
     CHECK_FALSE (p.getChat().isOn());
     CHECK_FALSE (editor.getChatPanel().isVisible());
-    CHECK (editor.getHeight() == full); // the routes take its room
-    CHECK (editor.getModulationPanel().getHeight() > routes);
+    CHECK (editor.getHeight() == full); // the cards and the routes take its room
+    CHECK (editor.getKnobPage().getWidth() == 1236);
+    CHECK (editor.getModulationPanel().getWidth() == 1236);
     CHECK (child<juce::Component> (editor.getContent(), "history").isVisible()); // both work with the chat off
     CHECK (child<juce::Component> (editor.getContent(), "library").isVisible());
-    CHECK (editor.getKnobPage().getBounds() == knobs);
 
     other.followChatSwitch(); // its timer's work
     CHECK_FALSE (other.getChatPanel().isVisible());
@@ -729,6 +735,8 @@ TEST_CASE ("the switch in the header hides the chat in every editor, and brings 
     chatSwitch.setToggleState (true, juce::sendNotificationSync);
     CHECK (editor.getChatPanel().isVisible());
     CHECK (editor.getHeight() == full);
+    CHECK (editor.getKnobPage().getBounds() == knobs);
+    CHECK (editor.getModulationPanel().getBounds() == routes);
 }
 
 TEST_CASE ("the card names what changed as the knobs do", "[ui][names]")

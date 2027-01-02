@@ -11,7 +11,7 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int mainWidth = 868; // the knobs: the LFOs and the drive fill it
+constexpr int mainWidth = 868; // the knobs and the routes, with the chat beside them
 constexpr int margin = 16;
 constexpr int top = 12, bottom = 4; // the sides have `margin`
 constexpr int headerHeight = 48;
@@ -23,7 +23,7 @@ constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
 constexpr int titleWidth = 130;
 constexpr int refreshHz = 10;
-constexpr int smallestRoutes = 212; // the mod routes above the chat
+constexpr int smallestRoutes = 188; // the mod routes under the knobs: four in sight
 constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
 const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound to the AI.";
@@ -137,8 +137,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
     const auto body =
-        juce::jmax (knobs.getHeightForWidth (mainWidth), smallestRoutes + gap + ChatPanel::preferredHeight);
-    content.setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin,
+        juce::jmax (knobs.getHeightForWidth (mainWidth) + gap + smallestRoutes, ChatPanel::preferredHeight);
+    content.setSize (mainWidth + gap + ChatPanel::preferredWidth + 2 * margin,
                      top + headerHeight + body + footerHeight + bottom);
     layOut();
 
@@ -293,16 +293,15 @@ void SynthEditor::layOut()
     savePanel.setBounds (saveButton.getRight() - SavePanel::preferredWidth, saveButton.getBottom() + 4,
                          SavePanel::preferredWidth, SavePanel::preferredHeight);
 
-    auto column = area.removeFromRight (ModulationPanel::preferredWidth);
-    area.removeFromRight (gap);
     if (chatArea.isVisible())
     {
-        chatArea.setBounds (column.removeFromBottom (ChatPanel::preferredHeight));
-        column.removeFromBottom (gap);
+        chatArea.setBounds (area.removeFromRight (ChatPanel::preferredWidth));
+        area.removeFromRight (gap);
     }
-    modulation.setBounds (column);
-    knobs.setBounds (area);
-    drawing.setBounds (area.withHeight (knobs.getGroupBounds ("lfo1").getY() - gap));
+    const auto all = area;
+    knobs.setBounds (area.removeFromTop (knobs.getHeightForWidth (area.getWidth())));
+    modulation.setBounds (area.withTrimmedTop (gap));
+    drawing.setBounds (all.withTrimmedTop (knobs.getGroupBounds ("lfo1").getBottom() + gap));
 }
 
 } // namespace synombie::ui

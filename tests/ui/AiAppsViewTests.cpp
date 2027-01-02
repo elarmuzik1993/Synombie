@@ -15,7 +15,7 @@ struct View
 {
     View()
     {
-        view.setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
+        view.setSize (ui::ChatPanel::preferredWidth, ui::ChatPanel::preferredHeight);
         view.onCopy = [this] (const juce::String& text) { copied = text; };
         open();
     }

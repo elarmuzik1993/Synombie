@@ -267,15 +267,21 @@ TEST_CASE ("a drag is heard before the mouse is let go, at the timer's pace", "[
     CHECK (f.points()[1].y == Approx (1.0).margin (1e-9));
 }
 
-TEST_CASE ("the panel lies over the knobs above the LFOs, follows their tabs and closes", "[ui][window][lfo]")
+TEST_CASE ("the panel lies under the LFOs, follows their tabs and closes", "[ui][window][lfo]")
 {
     Fixture f;
     auto& page = f.editor.getKnobPage();
     const auto size = f.editor.getBounds();
     const auto lfos = page.getGroupBounds ("lfo2") + page.getPosition();
     CHECK_FALSE (f.panel.getBounds().intersects (lfos)); // so the rate can be turned while drawing
-    CHECK (page.getBounds().contains (f.panel.getBounds()));
-    CHECK (f.panel.getHeight() > 300);
+    CHECK (f.editor.getContent().getLocalBounds().contains (f.panel.getBounds()));
+    CHECK (f.panel.getHeight() > 280);
+    CHECK (f.panel.getWidth() == page.getWidth());
+    f.processor.getChat().setOn (! f.processor.getChat().isOn()); // the cards move
+    f.editor.followChatSwitch();
+    CHECK_FALSE (f.panel.getBounds().intersects (page.getGroupBounds ("lfo2") + page.getPosition()));
+    CHECK (f.panel.getHeight() > 280);
+    CHECK (f.panel.getWidth() == page.getWidth());
     CHECK (f.panel.getLfo() == "lfo2");
 
     page.showGroup ("lfo4");

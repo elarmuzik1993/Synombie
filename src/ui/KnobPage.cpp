@@ -12,16 +12,19 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int cellWidth = 69; // five rows at the window's own width
-constexpr int labelHeight = 18;
-constexpr int widgetHeight = 70;
+constexpr int cellWidth = 59; // both oscillators fit beside the chat
+constexpr int labelHeight = 16;
+constexpr int widgetHeight = 68;
 constexpr int cellHeight = labelHeight + widgetHeight;
-constexpr int groupHeader = 22;
+constexpr int groupHeader = 28;
+constexpr int headerRow = 22; // the height of what is in it
 constexpr int groupPadding = 6;
 constexpr int gap = 8;
-constexpr int tabWidth = 70;
-constexpr int editWidth = 92;
+constexpr int envTabWidth = 70, lfoTabWidth = 52;
+constexpr int editWidth = 80;
+constexpr int menuWidth = 130;
 constexpr int switchLeft = 52, switchWidth = 52; // after the box's name
+constexpr int boxHeight = groupHeader + cellHeight + groupPadding;
 constexpr int refreshHz = 15;
 constexpr float idleAlpha = 0.4f;
 
@@ -43,9 +46,21 @@ bool isBoxSwitch (const schema::ParamSpec& spec)
     return spec.kind == schema::Kind::boolean && spec.name() == "enabled";
 }
 
+/** The menu that says what the whole box is, which goes at the right of its header. */
+bool isBoxMenu (const schema::ParamSpec& spec)
+{
+    return spec.kind == schema::Kind::choice
+        && (spec.name() == "wavetable" || spec.name() == "type" || spec.name() == "shape");
+}
+
+int tabWidthOf (const juce::String& family)
+{
+    return family == "lfo" ? lfoTabWidth : envTabWidth;
+}
+
 int cellsFor (const schema::ParamSpec& spec)
 {
-    if (isBoxSwitch (spec))
+    if (isBoxSwitch (spec) || isBoxMenu (spec))
         return 0;
     return spec.kind == schema::Kind::choice ? 2 : 1; // a menu needs room for its option names
 }
@@ -67,7 +82,7 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state, engine::PatchBind
             {
                 auto slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag,
                                                               juce::Slider::TextBoxBelow);
-                slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, cellWidth - 4, 16);
+                slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, cellWidth, 16);
                 c.slider =
                     std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramId, *slider);
                 c.widget = std::move (slider);
@@ -105,10 +120,11 @@ KnobPage::KnobPage (juce::AudioProcessorValueTreeState& state, engine::PatchBind
 
         c.label = std::make_unique<juce::Label> (juce::String(), toString (schema::shortName (spec)));
         c.label->setJustificationType (juce::Justification::centred);
-        c.label->setFont (juce::FontOptions (13.0f));
+        c.label->setFont (juce::FontOptions (12.0f));
+        c.label->setBorderSize ({});
 
         addChildComponent (*c.label);
-        c.label->setVisible (! isBoxSwitch (spec));
+        c.label->setVisible (cellsFor (spec) > 0);
         addAndMakeVisible (*c.widget);
 
         if (groups.empty() || groups.back().name != toString (schema::sectionOf (spec)))
@@ -192,7 +208,7 @@ void KnobPage::showGroup (const juce::String& name)
                 group.edit->setVisible (group.shown);
             for (size_t i = group.first; i < group.first + group.count; ++i)
             {
-                controls[i].label->setVisible (group.shown);
+                controls[i].label->setVisible (group.shown && cellsFor (*controls[i].spec) > 0);
                 controls[i].widget->setVisible (group.shown);
             }
         }
@@ -213,77 +229,106 @@ KnobPage::~KnobPage()
     stopTimer();
 }
 
-int KnobPage::layout (int width, bool apply)
+int KnobPage::leastWidthOf (const Box& box) const
 {
-    constexpr auto boxHeight = groupHeader + cellHeight + groupPadding;
-    int x = 0, y = 0;
+    int cells = 0;
+    bool hasMenu = false, hasEdit = false;
+    for (size_t g = box.first; g < box.end; ++g)
+    {
+        int ofGroup = 0;
+        for (size_t i = groups[g].first; i < groups[g].first + groups[g].count; ++i)
+        {
+            ofGroup += cellsFor (*controls[i].spec);
+            hasMenu = hasMenu || isBoxMenu (*controls[i].spec);
+        }
+        cells = juce::jmax (cells, ofGroup);
+        hasEdit = hasEdit || groups[g].edit != nullptr;
+    }
+    const auto& family = groups[box.first].family;
+    const auto tabs = static_cast<int> (box.end - box.first) * tabWidthOf (family);
+    const auto header = (family.isNotEmpty() ? tabs : switchLeft + switchWidth) + (hasMenu ? gap + menuWidth : 0)
+        + (hasEdit ? gap + editWidth : 0);
+    return juce::jmax (cells * cellWidth, hasMenu || hasEdit ? header : 0) + 2 * groupPadding;
+}
 
+std::vector<std::vector<KnobPage::Box>> KnobPage::rowsFor (int width) const
+{
+    std::vector<std::vector<Box>> rows;
+    int used = 0;
     for (size_t first = 0; first < groups.size();)
     {
-        // The groups of one box, which is as wide as its widest: one, or a family's, one per tab.
-        auto end = first + 1;
-        while (end < groups.size() && groups[first].family.isNotEmpty() && groups[end].family == groups[first].family)
-            ++end;
+        Box box { first, first + 1, 0 };
+        while (box.end < groups.size() && groups[first].family.isNotEmpty()
+               && groups[box.end].family == groups[first].family)
+            ++box.end;
+        box.width = leastWidthOf (box);
 
-        int widest = 0;
-        for (size_t g = first; g < end; ++g)
+        if (rows.empty() || used + gap + box.width > width)
         {
-            int cells = 0;
-            for (size_t i = groups[g].first; i < groups[g].first + groups[g].count; ++i)
-                cells += cellsFor (*controls[i].spec);
-            widest = juce::jmax (widest, cells);
+            rows.emplace_back();
+            used = -gap;
         }
-        const auto boxWidth = widest * cellWidth + 2 * groupPadding;
-
-        if (x > 0 && x + boxWidth > width) // wrap to the next row
-        {
-            x = 0;
-            y += boxHeight + gap;
-        }
-
-        for (size_t g = first; apply && g < end; ++g)
-        {
-            auto& group = groups[g];
-            group.bounds = { x, y, boxWidth, boxHeight };
-            if (group.tab != nullptr)
-                group.tab->setBounds (x + groupPadding + static_cast<int> (g - first) * tabWidth, y + 2, tabWidth - 4,
-                                      groupHeader - 4);
-            if (group.edit != nullptr)
-                group.edit->setBounds (x + boxWidth - groupPadding - editWidth, y + 2, editWidth, groupHeader - 4);
-            auto cellX = x + groupPadding;
-            const auto cellY = y + groupHeader;
-
-            for (size_t i = group.first; i < group.first + group.count; ++i)
-            {
-                auto& c = controls[i];
-                if (isBoxSwitch (*c.spec))
-                {
-                    c.widget->setBounds (x + switchLeft, y + 1, switchWidth, groupHeader - 2);
-                    continue;
-                }
-                const auto w = cellsFor (*c.spec) * cellWidth;
-                juce::Rectangle<int> cell { cellX, cellY, w, cellHeight };
-                c.label->setBounds (cell.removeFromTop (labelHeight));
-
-                if (c.spec->kind == schema::Kind::floating || c.spec->kind == schema::Kind::integer)
-                    c.widget->setBounds (cell);
-                else
-                    c.widget->setBounds (
-                        cell.withSizeKeepingCentre (c.spec->kind == schema::Kind::choice ? w - 8 : 28, 24));
-                cellX += w;
-            }
-        }
-
-        x += boxWidth + gap;
-        first = end;
+        used += gap + box.width;
+        rows.back().push_back (box);
+        first = box.end;
     }
 
-    return y + boxHeight;
+    for (auto& row : rows) // what is left over goes to each by its size
+    {
+        int least = 0;
+        for (const auto& box : row)
+            least += box.width;
+        auto toShare = width - static_cast<int> (row.size() - 1) * gap;
+        for (auto& box : row)
+        {
+            const auto share = box.width * toShare / least;
+            least -= box.width;
+            toShare -= share;
+            box.width = share;
+        }
+    }
+    return rows;
+}
+
+void KnobPage::place (Group& group, int tabIndex, juce::Rectangle<int> box)
+{
+    group.bounds = box;
+    auto area = box.reduced (groupPadding, 0);
+    auto header = area.removeFromTop (groupHeader).withSizeKeepingCentre (area.getWidth(), headerRow);
+    const auto tabWidth = tabWidthOf (group.family);
+    if (group.tab != nullptr)
+        group.tab->setBounds (header.getX() + tabIndex * tabWidth, header.getY(), tabWidth - 4, headerRow);
+    if (group.edit != nullptr)
+    {
+        group.edit->setBounds (header.removeFromRight (editWidth));
+        header.removeFromRight (gap);
+    }
+
+    for (size_t i = group.first; i < group.first + group.count; ++i)
+    {
+        auto& c = controls[i];
+        if (isBoxSwitch (*c.spec))
+        {
+            c.widget->setBounds (box.getX() + switchLeft, header.getY(), switchWidth, headerRow);
+            continue;
+        }
+        if (isBoxMenu (*c.spec))
+        {
+            c.widget->setBounds (header.removeFromRight (menuWidth));
+            continue;
+        }
+        auto cell = area.removeFromLeft (cellsFor (*c.spec) * cellWidth).withHeight (cellHeight);
+        const auto isMenu = c.spec->kind == schema::Kind::choice;
+        c.label->setBounds (cell.removeFromTop (labelHeight));
+        if (isMenu || c.spec->kind == schema::Kind::boolean)
+            cell = cell.withSizeKeepingCentre (isMenu ? cell.getWidth() - 8 : 28, 24);
+        c.widget->setBounds (cell);
+    }
 }
 
 int KnobPage::getHeightForWidth (int width)
 {
-    return layout (width, false);
+    return static_cast<int> (rowsFor (width).size()) * (boxHeight + gap) - gap;
 }
 
 juce::Component* KnobPage::findControl (std::string_view schemaId) const
@@ -315,7 +360,18 @@ void KnobPage::paint (juce::Graphics& g)
 
 void KnobPage::resized()
 {
-    layout (getWidth(), true);
+    int y = 0;
+    for (const auto& row : rowsFor (getWidth()))
+    {
+        int x = 0;
+        for (const auto& box : row)
+        {
+            for (size_t g = box.first; g < box.end; ++g)
+                place (groups[g], static_cast<int> (g - box.first), { x, y, box.width, boxHeight });
+            x += box.width + gap;
+        }
+        y += boxHeight + gap;
+    }
 }
 
 } // namespace synombie::ui

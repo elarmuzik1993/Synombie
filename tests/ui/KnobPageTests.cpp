@@ -1,11 +1,16 @@
 // The knob page against the processor, with no window (docs/ARCHITECTURE.md: ui tests): every
 // schema row has a control of its kind, attached to its host parameter both ways (RDD SCH-06).
 #include "synombie/engine/Parameters.h"
+#include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <algorithm>
+#include <vector>
 
 using namespace synombie;
 
@@ -16,6 +21,36 @@ juce::RangedAudioParameter& parameter (engine::SynthProcessor& p, std::string_vi
     auto* param = p.getState().getParameter (engine::params::idFor (id).getParamID());
     REQUIRE (param != nullptr);
     return *param;
+}
+
+/** A page with the knobs laid out at this width. */
+struct Page
+{
+    explicit Page (int width) { page.setSize (width, page.getHeightForWidth (width)); }
+
+    juce::Rectangle<int> bounds (const char* id) const { return page.findControl (id)->getBounds(); }
+
+    /** The cards, one for the groups that share one. */
+    std::vector<juce::Rectangle<int>> cards() const
+    {
+        std::vector<juce::Rectangle<int>> found;
+        for (const auto& spec : schema::parameters())
+            if (const auto card = page.getGroupBounds (juce::String (schema::sectionOf (spec)));
+                std::find (found.begin(), found.end(), card) == found.end())
+                found.push_back (card);
+        return found;
+    }
+
+    engine::SynthProcessor processor;
+    ui::KnobPage page { processor.getState(), processor.getPatchBinding() };
+};
+
+const juce::Label* valueBoxOf (const juce::Slider& slider)
+{
+    for (const auto* child : slider.getChildren())
+        if (const auto* label = dynamic_cast<const juce::Label*> (child))
+            return label;
+    return nullptr;
 }
 } // namespace
 
@@ -188,11 +223,89 @@ TEST_CASE ("each effect has its box, and a box's switch is beside its name", "[u
     engine::SynthProcessor p;
     ui::KnobPage page (p.getState(), p.getPatchBinding());
     page.setSize (868, page.getHeightForWidth (868));
-    CHECK (page.getHeight() <= 612); // five rows: the window does not grow
 
     const auto bounds = [&page] (const char* id) { return page.findControl (id)->getBounds(); };
-    CHECK (bounds ("fx.reverb_decay_ms").getX() - bounds ("fx.delay_mix").getRight() > 10); // two boxes
+    CHECK (bounds ("fx.delay_ms").getX() - bounds ("fx.drive_mix").getRight() > 10); // two boxes
     CHECK (bounds ("fx.delay_mix").getX() == bounds ("fx.delay_feedback").getRight());
     CHECK (bounds ("osc1.enabled").getBottom() <= bounds ("osc1.level").getY());
-    CHECK (bounds ("filter.enabled").getBottom() <= bounds ("filter.type").getY());
+    CHECK (bounds ("filter.enabled").getBottom() <= bounds ("filter.cutoff_hz").getY());
+}
+
+TEST_CASE ("both oscillators stand side by side with the chat open", "[ui]")
+{
+    const Page p (868);
+    CHECK (p.page.getGroupBounds ("osc1").getY() == p.page.getGroupBounds ("osc2").getY());
+    CHECK (p.page.getHeight() <= 496);           // four rows
+    CHECK (Page (1236).page.getHeight() <= 370); // three, with the chat hidden
+}
+
+TEST_CASE ("a card's main menu is in its header", "[ui]")
+{
+    const Page p (GENERATE (868, 1236));
+    const auto isInHeader =
+        [&p] (const char* menu, const char* knob, std::initializer_list<juce::Rectangle<int>> beside)
+    {
+        INFO (menu);
+        const auto bounds = p.bounds (menu);
+        CHECK (bounds.getWidth() >= 110);
+        CHECK (bounds.getBottom() <= p.bounds (knob).getY());
+        for (const auto& other : beside)
+            CHECK_FALSE (bounds.intersects (other));
+    };
+    isInHeader ("osc1.wavetable", "osc1.level", { p.bounds ("osc1.enabled") });
+    isInHeader ("filter.type", "filter.cutoff_hz", { p.bounds ("filter.enabled") });
+    isInHeader ("lfo1.shape", "lfo1.rate_hz",
+                { p.page.findChildWithID ("tab.lfo1")->getBounds(), p.page.findChildWithID ("tab.lfo4")->getBounds(),
+                  p.page.findChildWithID ("edit.lfo1")->getBounds() });
+}
+
+TEST_CASE ("the cards fill each row", "[ui]")
+{
+    const auto width = GENERATE (868, 1236);
+    const Page p (width);
+    const auto cards = p.cards();
+    for (const auto& card : cards)
+    {
+        INFO (card.toString().toStdString());
+        int right = 0;
+        for (const auto& other : cards)
+        {
+            if (other.getY() == card.getY())
+                right = std::max (right, other.getRight());
+            if (other != card)
+                CHECK_FALSE (card.intersects (other));
+        }
+        CHECK (right == width);
+    }
+}
+
+TEST_CASE ("every name and value has room", "[ui]")
+{
+    const juce::SharedResourcePointer<ui::SharedLook> look;
+    Page p (868);
+    for (const auto& spec : schema::parameters())
+    {
+        auto* slider = dynamic_cast<juce::Slider*> (p.page.findControl (spec.id));
+        if (slider == nullptr)
+            continue;
+        INFO (std::string (spec.id));
+        const auto fits = [] (const juce::Label& label, const juce::String& text)
+        {
+            INFO (text.toStdString());
+            const auto room = label.getBorderSize().subtractedFrom (label.getLocalBounds()).getWidth();
+            CHECK (juce::GlyphArrangement::getStringWidthInt (label.getFont(), text) <= room);
+        };
+        const auto* value = valueBoxOf (*slider);
+        REQUIRE (value != nullptr);
+        for (const auto v : { spec.minimum, spec.defaultValue, spec.maximum })
+            fits (*value, slider->getTextFromValue (v));
+
+        const juce::Label* name = nullptr;
+        for (const auto* child : p.page.getChildren())
+            if (const auto* label = dynamic_cast<const juce::Label*> (child);
+                label != nullptr && label->getText() == juce::String (schema::shortName (spec)))
+                name = label;
+        REQUIRE (name != nullptr);
+        fits (*name, name->getText());
+    }
 }

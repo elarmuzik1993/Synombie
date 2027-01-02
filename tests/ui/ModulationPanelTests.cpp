@@ -6,8 +6,10 @@
 #include "synombie/ui/SynthEditor.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <memory>
 #include <string>
 
 using namespace synombie;
@@ -165,26 +167,59 @@ TEST_CASE ("an LFO to an LFO's depth is refused with the reason (ENG-23)", "[ui]
     click (panel, "modAdd");
     CHECK (panel.getNumRows() == 0);
     CHECK (status (panel).contains ("An LFO cannot move an LFO's depth"));
+    auto* line = dynamic_cast<juce::Label*> (panel.findChildWithID ("modStatus"));
+    REQUIRE (line != nullptr);
+    CHECK (line->getTooltip() == line->getText()); // one line cuts a long one
     pick (panel, "modwheel", "lfo2.depth");
     click (panel, "modAdd");
     CHECK (panel.getNumRows() == 1);
 }
 
-TEST_CASE ("the editor shows the modulation panel beside the knobs", "[ui][mod]")
+TEST_CASE ("the editor shows the modulation panel under the knobs", "[ui][mod]")
 {
-    engine::SynthProcessor p;
-    REQUIRE (p.getPatchBinding().addModulation ("lfo1", "osc2.level", 0.2).ok());
+    const auto settings = std::make_shared<storage::UserSettings>();
+    REQUIRE (settings->setChatOn (GENERATE (true, false)));
+    engine::SynthProcessor p (settings);
+    for (const auto* target : { "osc2.level", "osc1.level", "fx.reverb_damping", "osc2.unison_detune" })
+        if (schema::find (target)->modulatable)
+            REQUIRE (p.getPatchBinding().addModulation ("modwheel", target, 0.2).ok());
     ui::SynthEditor editor (p);
     auto& panel = editor.getModulationPanel();
+    const auto knobs = editor.getKnobPage().getBounds();
 
     CHECK (editor.getContent().getLocalBounds().contains (panel.getBounds()));
-    CHECK_FALSE (panel.getBounds().intersects (editor.getKnobPage().getBounds()));
-    auto* row = panel.findRow ("lfo1", "osc2.level");
-    REQUIRE (row != nullptr);
-    for (const auto* id : { "amount", "remove" })
+    CHECK (panel.getY() >= knobs.getBottom());
+    CHECK (panel.getWidth() == knobs.getWidth());
+    for (const auto* child : panel.getChildren())
+        if (const auto* viewport = dynamic_cast<const juce::Viewport*> (child))
+            CHECK (viewport->getHeight() >= 4 * 30); // four routes in sight
+}
+
+TEST_CASE ("a route is one line", "[ui][mod]")
+{
+    const juce::SharedResourcePointer<ui::SharedLook> look;
+    engine::SynthProcessor p;
+    ui::ModulationPanel panel (p.getPatchBinding());
+    panel.setSize (868, 188);
+    for (const auto& spec : schema::parameters())
     {
-        const auto& control = child<juce::Component> (*row, id);
-        CHECK_FALSE (control.getBounds().isEmpty());
-        CHECK (row->getLocalBounds().contains (control.getBounds()));
+        if (! spec.modulatable)
+            continue;
+        INFO (std::string (spec.id));
+        REQUIRE (p.getPatchBinding().addModulation ("modwheel", spec.id, 0.2).ok());
+        panel.refresh();
+        auto* row = panel.findRow ("modwheel", juce::String (std::string (spec.id)));
+        REQUIRE (row != nullptr);
+        const auto& amount = child<juce::Slider> (*row, "amount");
+        const auto& remove = child<juce::Button> (*row, "remove");
+        const auto& name = child<juce::Label> (*row, "name");
+        CHECK (row->getHeight() == 26);
+        CHECK (name.getRight() <= amount.getX());
+        CHECK (amount.getRight() <= remove.getX());
+        CHECK (row->getLocalBounds().contains (remove.getBounds()));
+        CHECK (amount.getWidth() > 300);
+        CHECK (juce::GlyphArrangement::getStringWidthInt (name.getFont(), name.getText())
+               <= name.getBorderSize().subtractedFrom (name.getLocalBounds()).getWidth());
+        REQUIRE (p.getPatchBinding().removeModulation ("modwheel", spec.id).ok());
     }
 }

@@ -53,7 +53,7 @@ result here as a dated line.
         chunk of at most 32 samples and moving in a line between; a voice with a modulated cutoff
         or resonance filters on its own coefficients. Routes reach the audio thread through
         `engine::LockFreeHandOver` (R21) and glide over 20 ms (R26); the mod wheel is CC 1
-  - [x] Modulation panel (ENG-05): `ui::ModulationPanel`, a row per route beside the knobs, to add,
+  - [x] Modulation panel (ENG-05): `ui::ModulationPanel`, a row per route under the knobs, to add,
         change and remove them by hand; agents' and presets' routes show up too
         ([plan](plans/2026-12-21-modulation-panel.md))
   - [x] Drive and delay (ENG-06): the prototype's, once on the sum of the voices

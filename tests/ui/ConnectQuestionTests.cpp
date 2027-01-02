@@ -100,7 +100,7 @@ TEST_CASE ("the question's words fit the apps found (MCP-05)", "[ui][connect][qu
 
     const juce::SharedResourcePointer<ui::SharedLook> look;
     ui::ConnectQuestion question;
-    question.setSize (ui::ModulationPanel::preferredWidth, ui::ChatPanel::preferredHeight);
+    question.setSize (ui::ChatPanel::preferredWidth, ui::ChatPanel::preferredHeight);
     for (const auto& apps : { one, { AgentApp::antigravity }, { AgentApp::claudeCode }, two, three })
     {
         question.ask (apps);

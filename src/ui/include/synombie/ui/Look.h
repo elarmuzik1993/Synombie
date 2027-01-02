@@ -16,6 +16,8 @@ public:
     static juce::Image logo();
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font& font) override;
+    juce::Font getComboBoxFont (juce::ComboBox& box) override;
+    juce::Label* createSliderTextBox (juce::Slider& slider) override;
     juce::Font getTextButtonFont (juce::TextButton& button, int height) override;
     void drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& colour, bool isOver,
                                bool isDown) override;

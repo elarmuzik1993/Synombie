@@ -31,7 +31,8 @@ public:
                         std::vector<engine::ProviderChoice> providers = engine::providerChoices());
     ~ChatPanel() override;
 
-    static constexpr int preferredHeight = 412; // in a column as wide as ModulationPanel::preferredWidth
+    static constexpr int preferredWidth = 360;  // the chat's column
+    static constexpr int preferredHeight = 412; // the least it needs
 
     /** The user would rather have the AI apps here (CHT-07). */
     std::function<void()> onUseApps;
