@@ -25,6 +25,8 @@ namespace synombie::ui
    shape opens the drawing panel over the knobs above the LFOs, whose own stay in reach; it follows the LFO tabs and
    stays until it is closed.
 
+    At the foot are the status line (component id status) and the Monolit Beatz logo (logo).
+
     Everything lies on one component of a fixed size, which is scaled to the window: dragging the
     corner scales the whole editor, and the size is a user setting. Message thread. */
 class SynthEditor
@@ -79,7 +81,8 @@ private:
     juce::Component content; // before what lies on it
     juce::Label title { {}, SYNOMBIE_PLUGIN_PRODUCT_NAME };
     juce::Label soundName;
-    juce::Label hint;
+    juce::Label hint; // the status line at the foot
+    juce::ImageComponent logo;
     juce::ToggleButton chatSwitch { "Chat" };
     juce::TextButton connectButton { "Connect" };
     HistoryButton historyButton;

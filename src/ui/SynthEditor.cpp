@@ -1,5 +1,7 @@
 #include "synombie/ui/SynthEditor.h"
 
+#include "synombie/ui/Palette.h"
+
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -11,7 +13,10 @@ namespace
 {
 constexpr int mainWidth = 868; // the knobs: the LFOs and the drive fill it
 constexpr int margin = 16;
-constexpr int headerHeight = 56;
+constexpr int top = 12, bottom = 4; // the sides have `margin`
+constexpr int headerHeight = 48;
+constexpr int footerHeight = 24;
+constexpr int logoHeight = 14;
 constexpr int gap = 8;
 constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
@@ -40,7 +45,14 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
 {
     title.setJustificationType (juce::Justification::centredLeft);
     title.setFont (juce::FontOptions (22.0f, juce::Font::bold));
+    title.setColour (juce::Label::textColourId, palette::text);
+    hint.setComponentID ("status");
+    hint.setFont (juce::FontOptions (13.0f));
     hint.setJustificationType (juce::Justification::centredLeft);
+    logo.setComponentID ("logo");
+    logo.setTitle ("Monolit Beatz");
+    logo.setImage (Look::logo(), juce::RectanglePlacement::stretchToFit);
+    logo.setInterceptsMouseClicks (false, false);
 
     soundName.setComponentID ("soundName");
     soundName.setFont (juce::FontOptions (16.0f));
@@ -86,6 +98,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (soundName);
     content.addAndMakeVisible (chatSwitch);
     content.addAndMakeVisible (hint);
+    content.addAndMakeVisible (logo);
     content.addAndMakeVisible (connectButton);
     historyButton.setComponentID ("history");
     libraryButton.setComponentID ("library");
@@ -124,7 +137,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
     const auto body =
         juce::jmax (knobs.getHeightForWidth (mainWidth), smallestRoutes + gap + ChatPanel::preferredHeight);
-    content.setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin, headerHeight + body + 2 * margin);
+    content.setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin,
+                     top + headerHeight + body + footerHeight + bottom);
     layOut();
 
     const auto designed = content.getLocalBounds();
@@ -251,7 +265,7 @@ void SynthEditor::resized()
 
 void SynthEditor::layOut()
 {
-    auto area = content.getLocalBounds().reduced (margin);
+    auto area = content.getLocalBounds().reduced (margin, 0).withTrimmedTop (top).withTrimmedBottom (bottom);
     auto header = area.removeFromTop (headerHeight);
     chatSwitch.setBounds (header.removeFromRight (switchWidth).removeFromTop (30));
     for (auto* button :
@@ -263,7 +277,15 @@ void SynthEditor::layOut()
     auto names = header.removeFromTop (30);
     title.setBounds (names.removeFromLeft (titleWidth));
     soundName.setBounds (names);
-    hint.setBounds (header.removeFromTop (20));
+
+    auto footer = area.removeFromBottom (footerHeight);
+    const auto& picture = logo.getImage();
+    const auto logoWidth =
+        juce::roundToInt (logoHeight * static_cast<double> (picture.getWidth()) / picture.getHeight());
+    logo.setBounds (footer.removeFromRight (logoWidth).withSizeKeepingCentre (logoWidth, logoHeight));
+    footer.removeFromRight (margin);
+    hint.setBounds (footer.withSizeKeepingCentre (footer.getWidth(), 20));
+
     mcpPanel.setBounds (connectButton.getRight() - McpPanel::preferredWidth, connectButton.getBottom() + 4,
                         McpPanel::preferredWidth, McpPanel::preferredHeight);
     savePanel.setBounds (saveButton.getRight() - SavePanel::preferredWidth, saveButton.getBottom() + 4,
