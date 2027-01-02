@@ -176,7 +176,7 @@ void McpHub::stop()
 void McpHub::lookForApps()
 {
     const bool isOn = server.isRunning();
-    apps->look (endpointUrl (isOn ? server.getPort() : firstPort), isOn);
+    apps->look (endpointUrl (isOn ? server.getPort() : firstPort), isOn, token->current());
 }
 
 juce::String McpHub::getAddressProblem() const

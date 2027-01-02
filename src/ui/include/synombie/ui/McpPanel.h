@@ -13,23 +13,23 @@
 namespace synombie::ui
 {
 
-/** Connects the user's AI apps, Claude Code and Antigravity (RDD MCP-05): each has a row that says how it stands and
-    offers the next step (AgentRow.h): get it, sign in, or have the app's own command add SYNOMBIE, once the user has
-    said yes. The switch for the local endpoint
-    (MCP-06) is here too, a line to copy for when the button does not do, and a new token, which cuts off every app
-    connected before (NFR-07) and so is asked for twice. The token is never shown: it goes to the clipboard only.
-    One line says what the apps call this instance (HST-04), and a click on the name edits it.
+/** Connects the user's AI apps, Claude Code, Antigravity and Codex (RDD MCP-05): each has a row that says how it stands
+    and offers the next step (AgentRow.h): get it, sign in, or have the app's own command add SYNOMBIE, once the user
+    has said yes. The switch for the local endpoint (MCP-06) is here too, a line to copy for when the button does not
+    do, and a new token, which cuts off every app connected before (NFR-07) and so is asked for twice. The token is
+    never shown: it goes to the clipboard only. One line says what the apps call this instance (HST-04), and a click on
+    the name edits it.
 
     The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status,
-    instanceLabel, instanceName and, with claudeCode or antigravity in front, State, First, Second and Copy) for tests
-   and accessibility. Message thread. */
+    instanceLabel, instanceName and, with claudeCode, antigravity or codex in front, State, First, Second and Copy) for
+    tests and accessibility. Message thread. */
 class McpPanel : public juce::Component
 {
 public:
     explicit McpPanel (engine::SynthProcessor& processor);
 
     static constexpr int preferredWidth = 640;
-    static constexpr int preferredHeight = 228; // padding, 3 rows, 2 apps, two lines of status, gaps
+    static constexpr int preferredHeight = 272; // padding, 3 rows, 3 apps, two lines of status, gaps
 
     /** Shows everything as it is now; the editor calls it while the panel is open. */
     void refresh();

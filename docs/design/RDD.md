@@ -126,7 +126,7 @@ There are 65 MVP requirements in 12 areas. Every one is a Must for the MVP; each
 | MCP-02 | Server instructions carry the same schema and workflow as the chat's system prompt | Text equality test |
 | MCP-03 | One endpoint per process; list\_instances tool and an instance id on every call | Two instances addressed separately from Claude Code |
 | MCP-04 | MCP edits appear live in the plugin and can be undone | Edit from Codex, Undo in the plugin restores |
-| MCP-05 | The Connect panel connects Claude Code and Antigravity with a button, by their own setup commands and only after the user confirms; each app has one line that says how it stands, sign-in included, and a button for the next step; it tests the connection, and copies a line for a terminal when the button does not do. Codex gets an entry to copy | With a fake runner: the commands run, each failure told, nothing changed before the second press or when another DAW has the port, the token on the clipboard only. By hand: each app connects by button and by line |
+| MCP-05 | The Connect panel connects Claude Code, Antigravity and Codex with a button, by their own setup commands and only after the user confirms; each app has one line that says how it stands, sign-in included, and a button for the next step; it tests the connection, and copies a line for a terminal when the button does not do | With a fake runner: the commands run, each failure told, nothing changed before the second press or when another DAW has the port, the token on the clipboard only. By hand: each app connects by button and by line |
 | MCP-06 | MCP can be switched off; it is off until the user turns it on | Fresh install: port closed |
 | MCP-07 | An agent can undo its own last edit with an undo tool; it never undoes a change the user made | Undo after an MCP edit restores the patch bytes; after a later knob move it is refused with a hint and the patch is unchanged |
 
@@ -202,7 +202,7 @@ For the test release (R1); REL-01 to REL-03 are the public one's.
 | NFR-04 | A typical chat turn finishes in under 30 s with a hosted model | Median from the eval logs |
 | NFR-05 | Input tokens per turn stay under 10k at the MVP parameter count | Token report from EVL-04 |
 | NFR-06 | API keys live in the OS keychain, never in presets, projects or logs | Grep presets, projects and logs for key patterns: none found |
-| NFR-07 | MCP binds to 127.0.0.1 only, checks the Origin header and requires a per-install token | Request from another host, a web origin or without token is refused |
+| NFR-07 | MCP binds to 127.0.0.1 only, checks the Origin header and requires a per-install token, in a header or, from an app that can send none, in the address | Request from another host, a web origin or without token is refused |
 | NFR-08 | Nothing leaves the machine except calls to the provider the user picked | Network capture during a turn shows one destination |
 | NFR-09 | Platforms: macOS 13+ (Apple silicon and Intel), Windows 10+ x64 and Linux x64 (Ubuntu 22.04+ as the reference distribution) | Builds and host matrix on all three |
 | NFR-10 | All code and dependencies are AGPLv3-compatible, and borrowed code is credited | Licence review before each phase gate; every borrowed file named in the repository's NOTICE |

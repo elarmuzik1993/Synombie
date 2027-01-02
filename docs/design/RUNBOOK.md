@@ -64,7 +64,7 @@ The template's presets are the only build commands: dev, release, asan, tsan and
 
 ## Test setups
 
-Eight ways in, matching the provider matrix in the test plan. The line for Codex is still to be tried with a real Codex.
+Eight ways in, matching the provider matrix in the test plan. Codex's commands were tried in an empty settings folder; the whole way from the panel to a sound is still to be tried.
 
 **Built-in chat**
 
@@ -78,7 +78,7 @@ Eight ways in, matching the provider matrix in the test plan. The line for Codex
 
 **Agents over MCP** (switch MCP on in the plugin first; it is off by default)
 
-The Connect panel does this for Claude Code and Antigravity. By hand, with the token that its Copy buttons fill in:
+The Connect panel does this for all three. By hand, with the token that its Copy buttons fill in:
 
 ```bash
 # Claude Code (--scope user: in every folder). It refuses a second entry, so remove the old one first
@@ -90,14 +90,14 @@ claude mcp add --scope user --transport http synombie http://127.0.0.1:47800/mcp
 ~/.gemini/bin/agy mcp add --header "Authorization: Bearer <token>" --header "X-Synombie-App: antigravity" \
   synombie http://127.0.0.1:47800/mcp
 
+# Codex. ChatGPT.app has the command inside it; the quotes are needed
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex mcp add synombie \
+  --url "http://127.0.0.1:47800/mcp?token=<token>&app=codex"
+
 # Is anyone signed in? Sign in
 claude auth status; claude auth login
 ~/.gemini/bin/agy login --status; ~/.gemini/bin/agy login
-
-# Codex
-export SYNOMBIE_MCP_TOKEN=<token>
-codex mcp add synombie --url http://127.0.0.1:47800/mcp \
-  --bearer-token-env-var SYNOMBIE_MCP_TOKEN
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex login status # or: login
 ```
 
 **Smoke test for each way in:** ask for "dark reese bass", check a diff card or live feed entry appears, press Undo, and confirm the turn is in the log.

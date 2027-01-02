@@ -9,3 +9,30 @@ CMakeUserPresets.json
 __pycache__/
 .pytest_cache/
 .venv/
+
+# Secrets: never committed. An example file without values may be.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.keychain
+*.keychain-db
+*.mobileprovision
+id_rsa*
+id_ed25519*
+credentials.json
+
+# Logs: chat turn logs hold the user's prompts
+*.log
+/Logs/
+
+# Local agent files, for one machine only
+CLAUDE.local.md
+AGENTS.local.md
+AGENTS.override.md
+.claude/settings.local.json
+.claude/*.local.json

@@ -61,9 +61,9 @@ public:
     /** Its command, as found; may be empty. */
     std::string programOf (AgentApp app) const;
 
-    /** Looks for both apps, and asks each whether anyone is signed in and whether it has this address, if there is one.
-        `isOn` says whether the endpoint runs there now. */
-    void look (const std::string& url, bool isOn);
+    /** Looks for each app, and asks it whether anyone is signed in and whether it has this address, if there is one.
+        `isOn` says whether the endpoint runs there now, and `token` is the one it takes, empty when not known. */
+    void look (const std::string& url, bool isOn, const std::string& token = {});
 
     /** Runs the app's own sign-in, which opens the browser, on a worker of its own: it waits for a person, and holds up
         nothing else. Does nothing for an app that is not found or is being connected, or while either signs in. */

@@ -17,6 +17,50 @@ constexpr int invalidRequest = -32600;
 constexpr int methodNotFound = -32601;
 constexpr int invalidParams = -32602;
 
+constexpr std::string_view hexDigits = "0123456789ABCDEF";
+
+std::string encoded (std::string_view text)
+{
+    constexpr std::string_view plain = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    std::string result;
+    for (const auto c : text)
+    {
+        if (plain.find (c) != std::string_view::npos)
+        {
+            result += c;
+            continue;
+        }
+        const auto byte = static_cast<unsigned char> (c);
+        result += '%';
+        result += hexDigits[byte >> 4];
+        result += hexDigits[byte & 15];
+    }
+    return result;
+}
+
+/** What is no escape stays as it stands. */
+std::string decoded (std::string_view text)
+{
+    const auto valueOf = [] (char c) { return hexDigits.find (c >= 'a' && c <= 'f' ? static_cast<char> (c - 32) : c); };
+    std::string result;
+    for (std::size_t i = 0; i < text.size(); ++i)
+    {
+        if (text[i] == '%' && i + 2 < text.size())
+        {
+            const auto high = valueOf (text[i + 1]);
+            const auto low = valueOf (text[i + 2]);
+            if (high != std::string_view::npos && low != std::string_view::npos)
+            {
+                result += static_cast<char> (high * 16 + low);
+                i += 2;
+                continue;
+            }
+        }
+        result += text[i];
+    }
+    return result;
+}
+
 McpReply result (const json& id, json value)
 {
     return { 200, json { { "jsonrpc", "2.0" }, { "id", id }, { "result", std::move (value) } }.dump() };
@@ -90,6 +134,31 @@ McpReply callTool (const json& id, const json& params, IMcpTools& tools)
                      { "isError", called.isError } });
 }
 } // namespace
+
+std::string addressWith (const std::string& url, std::string_view token, std::string_view app)
+{
+    return url + "?token=" + encoded (token) + "&app=" + encoded (app);
+}
+
+McpTarget readTarget (std::string_view target)
+{
+    const auto mark = target.find ('?');
+    McpTarget found { std::string (target.substr (0, mark)), {}, {} };
+    auto rest = mark == std::string_view::npos ? std::string_view() : target.substr (mark + 1);
+    const auto take = [] (std::string& into, std::string_view part, std::string_view name)
+    {
+        if (into.empty() && part.starts_with (name))
+            into = decoded (part.substr (name.size()));
+    };
+    while (! rest.empty())
+    {
+        const auto part = rest.substr (0, rest.find ('&'));
+        take (found.token, part, "token=");
+        take (found.app, part, "app=");
+        rest.remove_prefix (std::min (part.size() + 1, rest.size()));
+    }
+    return found;
+}
 
 McpReply handleMcpMessage (std::string_view body, IMcpTools& tools, std::string_view serverVersion)
 {

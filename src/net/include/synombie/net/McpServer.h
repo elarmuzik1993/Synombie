@@ -18,7 +18,7 @@ namespace synombie::net
 
     Security (NFR-07): listens on 127.0.0.1 only; refuses a Host that is not this machine (DNS
     rebinding), any Origin that is not localhost (a web page) and any request without
-    `Authorization: Bearer <token>`.
+    `Authorization: Bearer <token>` or, when it has no such header, the token in its address (readTarget).
 
     It knows nothing of instances: engine::McpHub owns the one of the process and hands calls on (MCP-03). */
 class McpServer final : private juce::Thread

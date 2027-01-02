@@ -168,6 +168,10 @@ result here as a dated line.
         (SND-06, HST-04) ([plan](plans/2027-01-02-sound-name-header.md)). Not yet seen in a DAW
   - [ ] With no API key the chat's area shows the AI apps instead (CHT-07): part 3 of the
         [design](plans/2027-01-01-names-delete-no-key-view-design.md)
+  - [x] Codex in the Connect panel, with the same row as the other two (MCP-05), ahead of R1
+        ([plan](plans/2027-01-02-connect-codex.md)). Not yet tried from the panel with a real Codex; Windows untried
+  - [ ] The first time SYNOMBIE opens, one question connects every AI app it finds (MCP-05): "Connect" or "Not now", and
+        nothing changes before the answer. After Codex; needs its design
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
@@ -185,6 +189,8 @@ result here as a dated line.
         download
   - [ ] Install, update and uninstall tried on a clean machine of each kind, then a build to named testers
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
+  - Evidence for WT-01 to WT-03, and engine and ears ideas to decide on: a recorded bass one patch could not match
+    ([test outcome](plans/2027-01-02-two-layer-sound-match.md))
 
 ## After a go
 

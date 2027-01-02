@@ -55,7 +55,7 @@ SignIn AgentApps::askSignIn (AgentApp app, const std::string& program)
     return answer.started && ! answer.timedOut ? signInFrom (app, answer.exitCode, answer.output) : SignIn::unknown;
 }
 
-void AgentApps::look (const std::string& url, bool isOn)
+void AgentApps::look (const std::string& url, bool isOn, const std::string& token)
 {
     if (runner == nullptr)
         return;
@@ -68,7 +68,7 @@ void AgentApps::look (const std::string& url, bool isOn)
                         a.status.state = State::looking;
                 });
         worker.post (
-            [this, app, url, isOn]
+            [this, app, url, isOn, token]
             {
                 if (stop)
                     return;
@@ -80,8 +80,8 @@ void AgentApps::look (const std::string& url, bool isOn)
                 if (! program.empty() && ! url.empty())
                 {
                     const auto answer = runner->run (lookCommand (app, program), timeoutMs, stop);
-                    has =
-                        answer.started && ! answer.timedOut && isSetUp (app, answer.exitCode, answer.output, url, isOn);
+                    has = answer.started && ! answer.timedOut
+                        && isSetUp (app, answer.exitCode, answer.output, url, isOn, token);
                 }
                 change (app,
                         [&] (App& a)
