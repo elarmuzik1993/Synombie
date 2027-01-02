@@ -1,7 +1,7 @@
 # The Monolit Beatz look: design
 
-_The look, the layout, "red means changed" and a chat hidden by default were approved by the user in chat, 2027-01-02. The
-points under "My calls, to check" came up while writing this down and were not._
+_Approved by the user in chat, 2027-01-02, with the five calls below; the 60 seconds in call 2 came up in planning.
+Build plan: [2027-01-02-monolit-look.md](2027-01-02-monolit-look.md)._
 
 ## Why
 
@@ -72,13 +72,14 @@ turning that knob by hand puts it back to silver. What does nothing in the patch
 3. **A web view from the reference's HTML.** The quickest copy, but it brings a browser into every DAW on three platforms, and the
    editor's tests would start again.
 
-## My calls, to check
+## Calls made while writing
 
 1. **The first question comes up over the cards.** It lives in the chat's area, so with the chat hidden it would never be asked and a new
    user would not learn about the AI. While the chat is hidden it opens once as a small panel at the right, over the cards, with the same
    words, answers and rules. After an answer it goes, and the status line says to press Connect.
 2. **Changes made by an AI app turn red too.** With the chat hidden, Claude Code, Antigravity and Codex are how most sounds will be made. They
-   have no Accept, so theirs stay red until the next change by an AI or until the knob is turned.
+   have no Accept, so theirs stay red until the next change by an AI or until the knob is turned. An app makes one sound in several
+   edits, so those less than 60 seconds apart count as one change.
 3. **The logo says "beatz"**, as on the website; Sledge's says "beats". It is a picture in the plugin at the lower right. `NOTICE` says
    that the name and logo are trademarks and not under the AGPL.
 4. **Inter is the typeface,** as in Monolithub (Open Font License, listed in `NOTICE`), so text is as wide on all three platforms.
@@ -92,11 +93,11 @@ turning that knob by hand puts it back to silver. What does nothing in the patch
 - Every function of today stays: tabs, Edit shape, route amounts, Save, Library, History, ratings, the Connect panel.
 - Text on its background has a contrast of at least 4.5:1, and the changed state also shows by a thicker ring, not by colour alone.
 - `#FF0044` on a card has 4.42:1, so small red text is `#FF3366`, Sledge's lighter red (4.9:1). White on a `#FF0044` button has 3.94:1:
-  enough for large bold text only (3:1), so those buttons have bold labels of at least 19 px at 100%, or near-black ones (5:1).
+  enough for large bold text only (3:1), so those buttons have near-black bold labels (5:1).
 
 ## Order
 
-1. #102 (the first question) and #98 (one sound name in the header; it has conflicts) merge first: both change the same files.
+1. #98 (one sound name in the header) merges first: it changes the same files. #102 (the first question) is in.
 2. PR 1, `feat/monolit-look`: colours, typeface, knobs, logo.
 3. PR 2, `feat/editor-layout`: the cards, the routes below, the chat's column, hidden by default, the question over the cards.
 4. PR 3, `feat/ai-changes-in-red`: red for what the chat and the AI apps changed.
@@ -105,5 +106,4 @@ Each changes its rows in the RDD (CHT-06, CHT-07, MCP-05) and the TDD ("Chat off
 
 ## Left to the builder
 
-Exact sizes, spacing and the knob's drawing; how the engine tells the editor which knobs an AI app changed; whether the logo is a
-PNG or drawn as a path.
+Spacing and the knob's exact drawing. The plan settles the sizes, the marks and the logo's file.
