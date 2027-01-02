@@ -115,6 +115,9 @@ TEST_CASE ("an app counts as set up only for this address, in every folder (MCP-
     CHECK_FALSE (
         isSetUp (AgentApp::codex, 0, codex ("http://127.0.0.1:47801/mcp?token=T&app=codex", "true"), url, true));
     CHECK_FALSE (isSetUp (AgentApp::codex, 0, codex (url, "true"), url, true)); // by hand, with no token in it
+    CHECK (isSetUp (AgentApp::codex, 0, codex (codexAddress, "true"), url, true, "T"));
+    CHECK_FALSE (isSetUp (AgentApp::codex, 0, codex (codexAddress, "true"), url, true, "T2")); // it has an old one
+    CHECK_FALSE (isSetUp (AgentApp::codex, 0, codex (url + "?token=T2&app=codex", "true"), url, true, "T"));
     CHECK_FALSE (isSetUp (AgentApp::codex, 1, "Error: No MCP server named 'synombie' found.", url, true));
 }
 

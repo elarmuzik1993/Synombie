@@ -182,14 +182,16 @@ std::string_view pageOf (AgentApp app)
     return namesOf (app).page;
 }
 
-bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn)
+bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn,
+              const std::string& token)
 {
     if (exitCode != 0)
         return false;
     if (app == AgentApp::claudeCode) // "Connected" is its own check, made with the token it has
         return has (output, "User config") && has (output, url) && (! isOn || has (output, "Connected"));
     if (app == AgentApp::codex) // it does not say whether it gets through
-        return has (output, "enabled: true") && has (output, url + "?token=");
+        return has (output, "enabled: true")
+            && has (output, token.empty() ? url + "?token=" : net::addressWith (url, token, namesOf (app).label));
 
     std::istringstream lines (output);
     for (std::string one; std::getline (lines, one);)

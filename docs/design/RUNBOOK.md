@@ -97,7 +97,7 @@ claude mcp add --scope user --transport http synombie http://127.0.0.1:47800/mcp
 # Is anyone signed in? Sign in
 claude auth status; claude auth login
 ~/.gemini/bin/agy login --status; ~/.gemini/bin/agy login
-codex login status; codex login
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex login status # or: login
 ```
 
 **Smoke test for each way in:** ask for "dark reese bass", check a diff card or live feed entry appears, press Undo, and confirm the turn is in the log.

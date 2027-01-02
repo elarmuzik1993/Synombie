@@ -43,9 +43,11 @@ Command addCommand (AgentApp app, const std::string& program, const std::string&
 std::optional<Command> removeCommand (AgentApp app, const std::string& program);
 
 /** Asks the app what it has; isSetUp() reads the answer. With `isOn` false, SYNOMBIE's endpoint does not run: the app
-    cannot have reached it, so having the address is enough. */
+    cannot have reached it, so having the address is enough. Codex also shows the token it has: another than `token`,
+    unless that is empty (not known yet), no longer works. */
 Command lookCommand (AgentApp app, const std::string& program);
-bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn);
+bool isSetUp (AgentApp app, int exitCode, const std::string& output, const std::string& url, bool isOn,
+              const std::string& token = {});
 
 /** Whether somebody is signed in to the app, as far as it says: an older one may not know the question. */
 enum class SignIn

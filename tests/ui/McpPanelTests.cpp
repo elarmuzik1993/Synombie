@@ -212,6 +212,22 @@ TEST_CASE ("Codex is connected like the others, its token in the address (MCP-05
     CHECK (p.text ("codexState") == "Connection expired. Connect again");
 }
 
+TEST_CASE ("after a restart Codex with an old token is not shown as set up (MCP-05, NFR-07)", "[ui][mcp][connect]")
+{
+    Panel p; // its hub has made no new token: that was before the restart
+    p.button ("toggle").onClick();
+    p.settle();
+    const auto lists = [&p] (const std::string& token)
+    {
+        const auto address = engine::endpointUrl (p.hub->getServer().getPort()) + "?token=" + token + "&app=codex";
+        p.runner->answers = { {}, {}, { true, false, 0, "synombie\n  enabled: true\n  url: " + address + "\n" } };
+        p.open();
+        return p.text ("codexState");
+    };
+    CHECK (lists ("old") == "Ready. Press Connect");
+    CHECK (lists (p.hub->getToken()) == "Almost done. Open a new chat in Codex and ask for a sound");
+}
+
 TEST_CASE ("while an app is being set up the panel says so, and then why it failed (MCP-05)", "[ui][mcp][connect]")
 {
     Panel p;

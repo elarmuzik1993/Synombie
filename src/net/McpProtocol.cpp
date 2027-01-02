@@ -143,7 +143,7 @@ std::string addressWith (const std::string& url, std::string_view token, std::st
 McpTarget readTarget (std::string_view target)
 {
     const auto mark = target.find ('?');
-    McpTarget result { std::string (target.substr (0, mark)), {}, {} };
+    McpTarget found { std::string (target.substr (0, mark)), {}, {} };
     auto rest = mark == std::string_view::npos ? std::string_view() : target.substr (mark + 1);
     const auto take = [] (std::string& into, std::string_view part, std::string_view name)
     {
@@ -153,11 +153,11 @@ McpTarget readTarget (std::string_view target)
     while (! rest.empty())
     {
         const auto part = rest.substr (0, rest.find ('&'));
-        take (result.token, part, "token=");
-        take (result.app, part, "app=");
+        take (found.token, part, "token=");
+        take (found.app, part, "app=");
         rest.remove_prefix (std::min (part.size() + 1, rest.size()));
     }
-    return result;
+    return found;
 }
 
 McpReply handleMcpMessage (std::string_view body, IMcpTools& tools, std::string_view serverVersion)

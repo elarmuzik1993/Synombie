@@ -60,6 +60,8 @@ extension. ChatGPT.app's copy is tried first: it runs with a DAW's bare `PATH`, 
 
 - ChatGPT.app, then VS Code's extension, then the usual install folders. In chat I had said the install folders first.
 - The Copy buttons keep their words: three fit in the panel's width.
+- From the review: Codex shows the token it has, so an entry with an old one counts as not set up, after a restart too. Of
+  Antigravity that cannot be known.
 - An entry that is switched off in Codex counts as not set up, so Connect is offered, and switches it on.
 
 ## Unknown until tried
