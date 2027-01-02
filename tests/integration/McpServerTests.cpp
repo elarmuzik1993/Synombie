@@ -168,6 +168,59 @@ TEST_CASE ("an app that goes on after the DAW was restarted is known without a n
     CHECK (tools.clients == std::vector<std::string> { "antigravity" });
 }
 
+TEST_CASE ("the address carries a token and an app's name unchanged (MCP-05)", "[mcp]")
+{
+    const std::string url = "http://127.0.0.1:47800/mcp";
+    CHECK (net::addressWith (url, "abc123", "codex") == url + "?token=abc123&app=codex");
+
+    const std::string odd = "a&b=c%d+e f?#\xc3\xa9"; // one that the user sets may hold anything
+    const auto address = net::addressWith (url, odd, "codex");
+    CHECK (address.find_first_of (" #") == std::string::npos);
+    const auto read = net::readTarget (address.substr (address.find ("/mcp")));
+    CHECK (read.path == "/mcp");
+    CHECK (read.token == odd);
+    CHECK (read.app == "codex");
+
+    CHECK (net::readTarget ("/mcp").path == "/mcp");
+    CHECK (net::readTarget ("/mcp").token.empty());
+    CHECK (net::readTarget ("/mcp?mytoken=x&app").token.empty());
+    CHECK (net::readTarget ("/mcp?token=a&token=b").token == "a"); // the first
+    CHECK (net::readTarget ("/mcp?token=a%4").token == "a%4");     // not an escape: as it stands
+}
+
+TEST_CASE ("an app that can send no header is let in by its address (MCP-05, NFR-07)", "[mcp][net]")
+{
+    FakeTools tools;
+    net::McpServer server (tools, "0.1.0");
+    storage::McpToken secret;
+    REQUIRE (secret.prepare().empty());
+    REQUIRE (server.start ([&secret] { return secret.current(); }, testFirstPort, testLastPort));
+    const auto port = server.getPort();
+    const auto token = secret.current();
+    const auto ask = [port] (const std::string& method, const std::string& target, const std::string& headers = {})
+    {
+        return sendRaw (port, method + " " + target + " HTTP/1.1\r\nHost: 127.0.0.1\r\n" + headers,
+                        method == "POST" ? rpc ("tools/list") : std::string());
+    };
+    const auto right = "/mcp?token=" + token + "&app=codex";
+
+    // What Codex sends while it is being added: nobody is at work yet
+    CHECK_THAT (ask ("GET", right), ContainsSubstring ("HTTP/1.1 405"));
+    CHECK_THAT (ask ("GET", "/.well-known/oauth-protected-resource/mcp"), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK_THAT (ask ("POST", "/mcp?token=wrong&app=codex"), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK_THAT (ask ("POST", "/mcp?token=&app=codex"), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK_THAT (ask ("POST", right, "Authorization: Bearer wrong\r\n"), ContainsSubstring ("HTTP/1.1 401"));
+    CHECK_THAT (ask ("POST", right, "Origin: https://evil.example\r\n"), ContainsSubstring ("HTTP/1.1 403"));
+    CHECK_THAT (ask ("POST", "/other?token=" + token), ContainsSubstring ("HTTP/1.1 404"));
+    CHECK (tools.clients.empty());
+
+    CHECK_THAT (ask ("POST", right), ContainsSubstring ("HTTP/1.1 200"));
+    CHECK (tools.clients == std::vector<std::string> { "codex" });
+
+    REQUIRE (secret.renew().empty());
+    CHECK_THAT (ask ("POST", right), ContainsSubstring ("HTTP/1.1 401"));
+}
+
 TEST_CASE ("initialize answers with the client's version when known, and the instructions", "[mcp]")
 {
     FakeTools tools;

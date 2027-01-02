@@ -1,6 +1,6 @@
-// The Connect panel (MCP-05): Claude Code and Antigravity each have a line that says how they stand, and a button for
-// the next step. Each test has a fake runner and ports of its own, so none touches the user's apps, clipboard or a
-// SYNOMBIE that is open.
+// The Connect panel (MCP-05): Claude Code, Antigravity and Codex each have a line that says how they stand, and a
+// button for the next step. Each test has a fake runner and ports of its own, so none touches the user's apps,
+// clipboard or a SYNOMBIE that is open.
 #include "fakes/FakeCommandRunner.h"
 #include "synombie/engine/McpHub.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -177,6 +177,55 @@ TEST_CASE ("an app is connected by a second press, not the first (MCP-05)", "[ui
     CHECK_FALSE (p.isOn());
     CHECK (p.text ("antigravityState") == "SYNOMBIE is turned off");
     CHECK_FALSE (p.button ("antigravitySecond").isVisible());
+}
+
+TEST_CASE ("Codex is connected like the others, its token in the address (MCP-05, NFR-07)", "[ui][mcp][connect]")
+{
+    Panel p;
+    CHECK (p.text ("codexState") == "Ready. Press Connect");
+    p.button ("codexFirst").onClick();
+    CHECK (p.text ("codexState") == "Add SYNOMBIE to Codex?");
+    CHECK (p.changes().empty());
+    p.button ("codexFirst").onClick();
+    p.settle();
+    if (! p.hub->hasUsualPort())
+        SKIP ("the port was taken meanwhile");
+    const auto url = engine::endpointUrl (p.port);
+    const auto token = p.hub->getToken();
+    CHECK (p.changes()
+           == std::vector<engine::Command> { engine::addCommand (AgentApp::codex, "/fake/codex", url, token) });
+    CHECK (p.text ("codexState") == "Almost done. Open a new chat in Codex and ask for a sound");
+
+    p.hub->clientConnected ("codex");
+    p.panel.refresh();
+    CHECK (p.text ("codexState") == "Connected");
+    p.button ("codexCopy").onClick();
+    CHECK (p.copied.contains (juce::String (token)));
+    CHECK_FALSE (allText (p.panel).contains (juce::String (token)));
+
+    // After a new token Codex still lists the address, with the old one in it
+    p.hub->renewToken();
+    p.runner->answers = { {},
+                          {},
+                          { true, false, 0, "synombie\n  enabled: true\n  url: " + url + "?token=old&app=codex\n" } };
+    p.open();
+    CHECK (p.text ("codexState") == "Connection expired. Connect again");
+}
+
+TEST_CASE ("after a restart Codex with an old token is not shown as set up (MCP-05, NFR-07)", "[ui][mcp][connect]")
+{
+    Panel p; // its hub has made no new token: that was before the restart
+    p.button ("toggle").onClick();
+    p.settle();
+    const auto lists = [&p] (const std::string& token)
+    {
+        const auto address = engine::endpointUrl (p.hub->getServer().getPort()) + "?token=" + token + "&app=codex";
+        p.runner->answers = { {}, {}, { true, false, 0, "synombie\n  enabled: true\n  url: " + address + "\n" } };
+        p.open();
+        return p.text ("codexState");
+    };
+    CHECK (lists ("old") == "Ready. Press Connect");
+    CHECK (lists (p.hub->getToken()) == "Almost done. Open a new chat in Codex and ask for a sound");
 }
 
 TEST_CASE ("while an app is being set up the panel says so, and then why it failed (MCP-05)", "[ui][mcp][connect]")
@@ -534,11 +583,11 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
     INFO ("state " << static_cast<int> (shows));
     using engine::SignIn;
     if (shows == Shown::gone)
-        p.runner->hasClaude = p.runner->hasAntigravity = false;
+        p.runner->hasClaude = p.runner->hasAntigravity = p.runner->hasCodex = false;
     if (shows == Shown::signedOut || shows == Shown::signingIn)
-        p.runner->claudeSignIn = p.runner->antigravitySignIn = SignIn::no;
+        p.runner->claudeSignIn = p.runner->antigravitySignIn = p.runner->codexSignIn = SignIn::no;
     if (shows == Shown::unknown)
-        p.runner->claudeSignIn = p.runner->antigravitySignIn = SignIn::unknown;
+        p.runner->claudeSignIn = p.runner->antigravitySignIn = p.runner->codexSignIn = SignIn::unknown;
     p.button ("toggle").onClick();
     p.settle();
     if (shows == Shown::asked)
@@ -559,7 +608,7 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
         p.settle();
     }
     if (shows == Shown::connected || shows == Shown::expired || shows == Shown::off)
-        for (const auto* name : { "claude-code", "antigravity" })
+        for (const auto* name : { "claude-code", "antigravity", "codex" })
             p.hub->clientConnected (name);
     if (shows == Shown::expired)
         p.hub->renewToken();
@@ -567,7 +616,7 @@ TEST_CASE ("the Connect panel speaks plainly and fits at every size (MCP-05)", "
         p.hub->switchOn (false);
     p.panel.refresh();
 
-    for (const auto* id : { "claudeCodeState", "antigravityState", "status" })
+    for (const auto* id : { "claudeCodeState", "antigravityState", "codexState", "status" })
     {
         const auto& label = dynamic_cast<juce::Label&> (*p.panel.findChildWithID (id));
         INFO (label.getText());
