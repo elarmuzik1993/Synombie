@@ -1,6 +1,7 @@
 #pragma once
 
 #include "synombie/engine/SynthProcessor.h"
+#include "synombie/ui/ChatArea.h"
 #include "synombie/ui/ChatPanel.h"
 #include "synombie/ui/HistoryButton.h"
 #include "synombie/ui/KnobPage.h"
@@ -53,7 +54,8 @@ public:
     juce::Component& getContent() noexcept { return content; }
 
     KnobPage& getKnobPage() noexcept { return knobs; }
-    ChatPanel& getChatPanel() noexcept { return chatPanel; }
+    ChatArea& getChatArea() noexcept { return chatArea; }
+    ChatPanel& getChatPanel() noexcept { return chatArea.getChatPanel(); }
     ModulationPanel& getModulationPanel() noexcept { return modulation; }
     McpPanel& getMcpPanel() noexcept { return mcpPanel; }
     SavePanel& getSavePanel() noexcept { return savePanel; }
@@ -88,7 +90,7 @@ private:
     LibraryButton libraryButton;
     KnobPage knobs;
     ModulationPanel modulation;
-    ChatPanel chatPanel;
+    ChatArea chatArea;
     LfoDrawingPanel drawing;
     McpPanel mcpPanel;
     SavePanel savePanel;

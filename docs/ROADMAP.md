@@ -164,12 +164,13 @@ result here as a dated line.
         ([plan](plans/2027-01-01-sound-names.md)). Not yet tried with a real AI
   - [x] Delete a sound from the library, to the system's trash (LIB-10): `Delete a sound` in the Library menu
         ([plan](plans/2027-01-01-delete-sounds.md)). Windows untried
-  - [ ] With no API key the chat's area shows the AI apps instead (CHT-07): part 3 of the
-        [design](plans/2027-01-01-names-delete-no-key-view-design.md)
+  - [x] With no API key the chat's area shows the AI apps instead (CHT-07): `ui::ChatArea`
+        ([plan](plans/2027-01-02-first-question.md), tasks 1 to 4). Not yet seen by the user in a DAW
   - [x] Codex in the Connect panel, with the same row as the other two (MCP-05), ahead of R1
         ([plan](plans/2027-01-02-connect-codex.md)). Not yet tried from the panel with a real Codex; Windows untried
   - [ ] The first time SYNOMBIE opens, one question connects every AI app it finds (MCP-05): "Connect" or "Not now", and
-        nothing changes before the answer. After Codex; needs its design
+        nothing changes before the answer. Next: task 5 of the same plan
+        ([design](plans/2027-01-02-first-question-design.md))
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a

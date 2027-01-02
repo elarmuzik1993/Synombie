@@ -20,7 +20,7 @@ constexpr int refreshHz = 10;
 constexpr int smallestRoutes = 212; // the mod routes above the chat
 constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
-const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound in the chat.";
+const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound to the AI.";
 const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
 const char* const noName = "name it";
 } // namespace
@@ -33,7 +33,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
       libraryButton (p.getChat()),
       knobs (p.getState(), p.getPatchBinding()),
       modulation (p.getPatchBinding()),
-      chatPanel (p.getChat()),
+      chatArea (p),
       drawing (p.getPatchBinding()),
       mcpPanel (p),
       savePanel (p.getChat(), p.getPatchBinding())
@@ -105,7 +105,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (libraryButton);
     content.addAndMakeVisible (knobs);
     content.addAndMakeVisible (modulation);
-    content.addChildComponent (chatPanel);
+    content.addChildComponent (chatArea);
     content.addChildComponent (drawing);
     content.addChildComponent (mcpPanel); // these two last: over the others
     content.addChildComponent (savePanel);
@@ -123,7 +123,10 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     };
     drawing.onClose = [this] { drawing.setVisible (false); };
 
-    chatPanel.setVisible (chat.isOn());
+    chatArea.onMessage = [this] (const juce::String& message) { tell (message); };
+    chatArea.getAppsView().onSave = [this] { showSave (true); };
+    chatArea.getAppsView().onLibrary = [this] { libraryButton.onClick(); };
+    chatArea.setVisible (chat.isOn());
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
     tell (chat.isOn() ? hintWithChat : hintWithoutChat);
 
@@ -261,11 +264,12 @@ void SynthEditor::mouseDown (const juce::MouseEvent& event)
 
 void SynthEditor::followChatSwitch()
 {
+    chatArea.refresh(); // another window may have changed what belongs there too
     const auto on = chat.isOn();
-    if (on == chatPanel.isVisible())
+    if (on == chatArea.isVisible())
         return;
 
-    chatPanel.setVisible (on);
+    chatArea.setVisible (on);
     chatSwitch.setToggleState (on, juce::dontSendNotification);
     tell (on ? hintWithChat : hintWithoutChat);
     layOut();
@@ -304,9 +308,9 @@ void SynthEditor::layOut()
 
     auto column = area.removeFromRight (ModulationPanel::preferredWidth);
     area.removeFromRight (gap);
-    if (chatPanel.isVisible())
+    if (chatArea.isVisible())
     {
-        chatPanel.setBounds (column.removeFromBottom (ChatPanel::preferredHeight));
+        chatArea.setBounds (column.removeFromBottom (ChatPanel::preferredHeight));
         column.removeFromBottom (gap);
     }
     modulation.setBounds (column);

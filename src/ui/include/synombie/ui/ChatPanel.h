@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -19,8 +20,8 @@ namespace synombie::ui
     closing the editor during a turn, or before deciding, loses nothing. The provider, its address, the
     model and the key fold into one button, which starts open when a key is missing. A saved key is never shown.
    Children carry component ids (connection, provider, baseUrl, model, key, newKey, saveKey, keepKey, replaceKey,
-   removeKey, keyHint, newChat, transcript, diff, status, undo, like, dislike, note, darker, wider, moreMovement,
-   punchier, prompt, send, cancel) for tests and accessibility. Message thread. */
+   removeKey, keyHint, useApps, newChat, transcript, diff, status, undo, like, dislike, note, darker, wider,
+   moreMovement, punchier, prompt, send, cancel) for tests and accessibility. Message thread. */
 class ChatPanel
     : public juce::Component
     , private juce::Timer
@@ -30,6 +31,9 @@ public:
     ~ChatPanel() override;
 
     static constexpr int preferredHeight = 412; // in a column as wide as ModulationPanel::preferredWidth
+
+    /** The user would rather have the AI apps here (CHT-07). */
+    std::function<void()> onUseApps;
 
     /** Shows the chat as it is now; a timer calls it, so a caller seldom has to. */
     void refresh();
@@ -78,6 +82,7 @@ private:
     juce::Label key, keyHint, status;
     juce::TextButton saveKeyButton { "Save" }, keepKeyButton { "Keep" }, replaceKeyButton { "Replace" },
         removeKeyButton { "Remove" };
+    juce::TextButton useAppsButton { "Use an AI app instead" };
     engine::KeyRing::Status shownKey;
     bool replacingKey = false;    // the field is open for a new one, though one is saved
     bool opensForMissing = false; // the panel is new and does not know yet whether a key is missing
