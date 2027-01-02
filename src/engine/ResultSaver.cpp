@@ -120,6 +120,11 @@ json tasteOf (const History::Entry& entry)
              { "tweaks", patch::describeDiff (entry.tweaks) } };
 }
 
+std::string createdOf (const History::Entry& entry)
+{
+    return entry.made.toISO8601 (true).toStdString();
+}
+
 SavedResult saveToLibrary (const storage::PresetLibrary& library, const History::Entry& entry,
                            const render::Tempo& tempo, const std::optional<PresetLabel>& label)
 {
@@ -153,7 +158,7 @@ SavedResult saveToLibrary (const storage::PresetLibrary& library, const History:
         tags = tools::tagsFor (prompt, measurements);
     state.meta = { { "name", name }, { "tags", std::move (tags) } };
 
-    json info { { "created", entry.made.toISO8601 (true).toStdString() },
+    json info { { "created", createdOf (entry) },
                 { "measurements", measurements },
                 { "parent", grewFrom.empty() ? json() : json (grewFrom) } };
     if (! prompt.empty())

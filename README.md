@@ -25,8 +25,8 @@ to your own preset library.
 
 Press **Save**, type a name and press Return. It saves the sound you hear now, made by you, the chat or an AI app, and
 **Library** lists it in every project. Tags are optional. A name you have used before is never replaced: SYNOMBIE offers a
-free one. The library is a folder of plain files: `Music/SYNOMBIE/Library` on a Mac, `Documents\SYNOMBIE\Library` on
-Windows, `~/SYNOMBIE/Library` on Linux.
+free one. **Delete a sound** in the Library menu moves one to your system's trash. The library is a folder of plain files:
+`Music/SYNOMBIE/Library` on a Mac, `Documents\SYNOMBIE\Library` on Windows, `~/SYNOMBIE/Library` on Linux.
 
 ## What the chat keeps and sends
 

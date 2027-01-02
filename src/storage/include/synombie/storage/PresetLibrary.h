@@ -2,10 +2,12 @@
 
 #include "synombie/patch/PatchState.h"
 #include "synombie/patch/Preset.h"
+#include "synombie/storage/ITrash.h"
 
 #include <juce_core/juce_core.h>
 #include <nlohmann/json.hpp>
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,8 +23,8 @@ namespace synombie::storage
 class PresetLibrary
 {
 public:
-    /** Creates nothing: the folder is made by the first save. */
-    explicit PresetLibrary (juce::File libraryFolder);
+    /** Creates nothing: the folder is made by the first save. Without a trash, remove() refuses. */
+    explicit PresetLibrary (juce::File libraryFolder, std::shared_ptr<ITrash> trashToUse = nullptr);
 
     /** Music/SYNOMBIE/Library on macOS, Documents\SYNOMBIE\Library on Windows, ~/SYNOMBIE/Library
         on Linux. */
@@ -69,8 +71,17 @@ public:
     /** Reads this one of list(), also when two share a name. Refused when it is gone. */
     patch::LoadedPreset load (const Entry& entry) const;
 
+    /** Moves this one of list() to the trash, its whole folder (LIB-10), if it is still there under that name.
+        Empty when done; otherwise one plain sentence, and nothing was deleted. */
+    std::string remove (const Entry& entry) const;
+
+    /** Whether the folder a preset was saved in still holds that one, by the `created` of its info.json: another
+        may have been saved there since. */
+    bool holds (const juce::File& presetFolder, const std::string& created) const;
+
 private:
     juce::File root;
+    std::shared_ptr<ITrash> trash;
 };
 
 } // namespace synombie::storage

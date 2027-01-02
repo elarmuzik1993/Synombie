@@ -2,6 +2,7 @@
 
 #include "synombie/net/JuceHttpClient.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/storage/SystemTrash.h"
 
 #include <nlohmann/json.hpp>
 
@@ -52,8 +53,8 @@ SynthProcessor::SynthProcessor (std::shared_ptr<storage::UserSettings> userSetti
       state (*this, nullptr, "State", params::createLayout()),
       volumeDb (rawParameter (state, schema::ids::masterVolumeDb)),
       chat (patchBinding, std::make_unique<net::JuceHttpClient>(),
-            storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), choices, std::move (turnLog),
-            storage::IoWorker::shared(), std::move (taste), std::move (keys)),
+            storage::PresetLibrary (storage::PresetLibrary::defaultFolder(), storage::systemTrash()), choices,
+            std::move (turnLog), storage::IoWorker::shared(), std::move (taste), std::move (keys)),
       hub (std::move (mcpHub))
 {
     for (const auto& spec : schema::parameters())

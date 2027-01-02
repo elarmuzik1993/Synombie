@@ -172,6 +172,15 @@ public:
         chat off too. Refused when a turn is running by then. */
     void loadPreset (const storage::PresetLibrary::Entry& preset, std::function<void (const LoadedFromLibrary&)> done);
 
+    /** Moves one of them to the system's trash (LIB-10) on the I/O worker; `done` hears why not, or nothing when it
+        is there, on the message thread, as saveResult()'s does. Not an edit: the sound that plays stays. */
+    void deletePreset (const storage::PresetLibrary::Entry& preset, std::function<void (const std::string&)> done);
+
+    /** Looks on the I/O worker whether the presets History was saved as are still there, for another window or the
+        user may have deleted them: an entry whose preset is gone counts as unsaved again. Then `done`, on the
+        message thread; at once when nothing was saved. */
+    void checkSaved (std::function<void()> done);
+
     /** This chat's messages, oldest first. Kept here, so that an editor closed and opened again shows
         them; getRevision() moves whenever they change. */
     const std::vector<Turn>& turns() const noexcept { return transcript; }

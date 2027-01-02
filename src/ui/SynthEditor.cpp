@@ -75,8 +75,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
         const auto saved = chat.setOn (chatSwitch.getToggleState());
         followChatSwitch();
         if (! saved)
-            hint.setText ("This choice could not be saved: it lasts until the host closes.",
-                          juce::dontSendNotification);
+            tell ("This choice could not be saved: it lasts until the host closes.");
     };
 
     connectButton.setComponentID ("connect");
@@ -99,8 +98,8 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     content.addAndMakeVisible (connectButton);
     historyButton.setComponentID ("history");
     libraryButton.setComponentID ("library");
-    historyButton.onMessage = libraryButton.onMessage = savePanel.onMessage = [this] (const juce::String& message)
-    { hint.setText (message, juce::dontSendNotification); };
+    historyButton.onMessage = libraryButton.onMessage =
+        savePanel.onMessage = [this] (const juce::String& message) { tell (message); };
     content.addAndMakeVisible (historyButton);
     content.addAndMakeVisible (saveButton);
     content.addAndMakeVisible (libraryButton);
@@ -126,7 +125,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
 
     chatPanel.setVisible (chat.isOn());
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
-    hint.setText (chat.isOn() ? hintWithChat : hintWithoutChat, juce::dontSendNotification);
+    tell (chat.isOn() ? hintWithChat : hintWithoutChat);
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
     const auto body =
@@ -223,6 +222,12 @@ void SynthEditor::placeNames()
         instanceName.setBounds (area);
 }
 
+void SynthEditor::tell (const juce::String& message)
+{
+    hint.setText (message, juce::dontSendNotification);
+    hint.setTooltip (message); // the line cuts off a long one
+}
+
 void SynthEditor::showConnect (bool open)
 {
     if (open)
@@ -262,7 +267,7 @@ void SynthEditor::followChatSwitch()
 
     chatPanel.setVisible (on);
     chatSwitch.setToggleState (on, juce::dontSendNotification);
-    hint.setText (on ? hintWithChat : hintWithoutChat, juce::dontSendNotification);
+    tell (on ? hintWithChat : hintWithoutChat);
     layOut();
 }
 

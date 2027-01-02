@@ -171,6 +171,7 @@ The aim: results that surprise the user with something better than they imagined
 | LIB-04 | The library is plain files in a user-owned folder | Copy folder to another machine: presets load |
 | LIB-08 | The chat and agents can list saved presets and load one by name | Save, change the patch, list, load: patch identical to the saved one; one undo brings back the patch from before the load; an unknown name is refused with close matches |
 | LIB-09 | One button saves the sound heard now, whoever made it, under a name and tags the user types | By hand, by an agent and by the chat: the saved preset loads identical; a taken name replaces nothing and a free one is offered |
+| LIB-10 | The user deletes a saved sound from the Library menu; it goes to the system's trash | The folder is in the trash and gone from the list; the playing sound is unchanged; Cancel changes nothing; a trash that refuses deletes nothing; the chat's sound can be saved again |
 
 ### Evaluation and logging (EVL)
 

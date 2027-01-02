@@ -77,8 +77,9 @@ patch::LoadedPreset refuse (std::string why)
 }
 } // namespace
 
-PresetLibrary::PresetLibrary (juce::File libraryFolder)
-    : root (std::move (libraryFolder))
+PresetLibrary::PresetLibrary (juce::File libraryFolder, std::shared_ptr<ITrash> trashToUse)
+    : root (std::move (libraryFolder)),
+      trash (std::move (trashToUse))
 {
 }
 
@@ -170,6 +171,33 @@ patch::LoadedPreset PresetLibrary::load (const Entry& entry) const
     if (! file.existsAsFile())
         return refuse ("'" + entry.name + "' is no longer in the library.");
     return patch::fromPresetJson (read (file));
+}
+
+std::string PresetLibrary::remove (const Entry& entry) const
+{
+    // Anything may have happened since the user saw the list, so look again: list() has only the library's own.
+    const auto now = list();
+    if (std::none_of (now.begin(), now.end(),
+                      [&] (const Entry& e) { return e.folder == entry.folder && e.name == entry.name; }))
+        return "'" + entry.name + "' is no longer in the library.";
+#if ! JUCE_WINDOWS // where a OneDrive folder can look like a link
+    if (entry.folder.isSymbolicLink())
+        return "'" + entry.name + "' is a link to a folder elsewhere. Delete it by hand.";
+#endif
+
+    const auto moved = trash == nullptr ? ITrash::Moved::failed : trash->move (entry.folder);
+    if (moved == ITrash::Moved::wouldDelete)
+        return "There is no Recycle Bin for this drive, so it would be gone for good. Delete its folder by hand: "
+            + entry.folder.getFullPathName().toStdString();
+    if (moved == ITrash::Moved::failed || entry.folder.exists())
+        return "The system could not move it to the " + std::string (trashName) + ".";
+    return {};
+}
+
+bool PresetLibrary::holds (const juce::File& presetFolder, const std::string& created) const
+{
+    return presetFolder.getChildFile (presetFile).existsAsFile()
+        && info ({ {}, {}, presetFolder }).value ("created", json()) == json (created);
 }
 
 patch::LoadedPreset PresetLibrary::load (std::string_view name) const

@@ -47,7 +47,15 @@ HistoryButton::HistoryButton (engine::ChatWorker& worker)
 {
     setTooltip (
         "Every sound the chat made since this SYNOMBIE was opened. Click one to load it, or save it to your library.");
-    onClick = [this] { menu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)); };
+    onClick = [this]
+    {
+        chat.checkSaved (
+            [self = juce::Component::SafePointer<HistoryButton> (this)]
+            {
+                if (self != nullptr)
+                    self->menu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (self.getComponent()));
+            });
+    };
     refresh();
     startTimerHz (refreshHz);
 }

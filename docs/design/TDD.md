@@ -25,8 +25,8 @@ Eleven components, all in one C++20/JUCE 9 plugin binary. The tool layer is the 
 | Real-time handoff | Publishes knob targets and structure swaps to the audio thread without locks | Message to audio | NFR-01, ENG-07 |
 | Audio engine | Oscillators, filter, envelopes, LFOs, mod matrix, FX | Audio | ENG-01 to ENG-08 |
 | Ears (analyser) | Offline engine copy that renders a test note and measures it | Worker | EAR-01 to EAR-04 |
-| Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04, LIB-09 |
-| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Save box, Connect panel | Message | CHT-01, CHT-06, LIB-09, MCP-05 |
+| Library | History and saved presets on disk | Worker for I/O | LIB-01 to LIB-04, LIB-09, LIB-10 |
+| UI | Knob page, chat panel, diff card, chat on/off toggle, History, Save box, Connect panel | Message | CHT-01, CHT-06, LIB-09, LIB-10, MCP-05 |
 
 The Python prototype (now `reference/` in the repository) implements the same split; each C++ component is a port of its Python module and must pass the same tests. The code modules each component lives in, and which may use which: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
@@ -250,6 +250,8 @@ Library/
 **Auto-tags** come from the measurements and the prompt: brightness (dark, bright), attack (punchy, soft), movement (static, moving, wobble), width (mono, wide), by the sound guide's own targets, plus nouns from the prompt such as bass, pad or lead, as its recipes list them (`tools::tagsFor`). Up to 8 tags. The name is the prompt's first words, with a number when it is taken.
 
 **Save button (LIB-09):** `ui::SavePanel` takes a name and tags, and `ChatWorker::saveSound` copies the patch as it is heard, on the message thread, and hands it to the I/O worker: no undo step, and a turn that waits for a decision still waits. While the sound is a result of the chat, the History entry is saved, with its prompt and taste; any other sound has no prompt, provider, model or taste in info.json. The tags are those typed. A name that is taken (upper and lower case alike) is refused and a free one offered: a preset is never replaced.
+
+**Deleting (LIB-10):** only the user deletes, from the Library menu, after a question; no tool does. `PresetLibrary::remove` reads the list again and refuses unless that folder still holds a preset of that name, then hands the whole folder to `ITrash`. On Windows that is `IFileOperation`, not JUCE's `moveToTrash`, which would delete for good on a drive without a Recycle Bin: a progress sink stops a delete that Windows does not mark as going to the bin. It is no edit, so the sound plays on. A History entry whose preset is gone, told by the `created` of its info.json, counts as unsaved again; `ChatWorker::checkSaved` looks after a delete and whenever History opens, so it also sees what another window or the user deleted.
 
 The folder layout leaves room for the product phase: search by words and by sound reads info.json (LIB-05), and continuing from a preset uses the parent field (LIB-06).
 

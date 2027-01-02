@@ -367,6 +367,71 @@ void ChatWorker::loadPreset (const storage::PresetLibrary::Entry& preset,
         });
 }
 
+void ChatWorker::deletePreset (const storage::PresetLibrary::Entry& preset,
+                               std::function<void (const std::string&)> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    disk->post (
+        [this, token = alive, from = library, preset, onDone = std::move (done)]
+        {
+            juce::MessageManager::callAsync (
+                [this, token, error = from.remove (preset), onDone]
+                {
+                    if (token->load())
+                        checkSaved (
+                            [error, onDone]
+                            {
+                                if (onDone)
+                                    onDone (error);
+                            });
+                });
+        });
+}
+
+void ChatWorker::checkSaved (std::function<void()> done)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    using Saving = History::Entry::Saving;
+    struct SavedEntry
+    {
+        std::uint64_t id;
+        juce::File folder;
+        std::string created;
+    };
+    std::vector<SavedEntry> saved;
+    for (const auto& entry : history.entries())
+        if (entry.saving == Saving::done)
+            saved.push_back ({ entry.id, entry.savedIn, createdOf (entry) });
+    if (saved.empty())
+    {
+        if (done)
+            done();
+        return;
+    }
+
+    disk->post (
+        [this, token = alive, from = library, toFind = std::move (saved), onDone = std::move (done)]
+        {
+            auto gone = toFind;
+            std::erase_if (gone, [&from] (const SavedEntry& one) { return from.holds (one.folder, one.created); });
+            juce::MessageManager::callAsync (
+                [this, token, gone, onDone]
+                {
+                    if (! token->load())
+                        return;
+                    for (const auto& one : gone)
+                        if (auto* entry = history.find (one.id); entry != nullptr && entry->savedIn == one.folder)
+                        {
+                            entry->saving = Saving::no;
+                            entry->savedAs.clear();
+                            entry->savedIn = juce::File();
+                        }
+                    if (onDone)
+                        onDone();
+                });
+        });
+}
+
 bool ChatWorker::saveResult (std::uint64_t id, std::function<void (const SavedResult&)> done)
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -492,8 +557,12 @@ void ChatWorker::noteTaste (History::Entry& entry, agent::TasteSignal::Kind kind
 void ChatWorker::updateSaved (const History::Entry& entry)
 {
     if (entry.saving == History::Entry::Saving::done)
-        disk->post ([to = library, folder = entry.savedIn, judged = tasteOf (entry)]
-                    { to.updateInfo (folder, "taste", judged); });
+        disk->post (
+            [to = library, folder = entry.savedIn, created = createdOf (entry), judged = tasteOf (entry)]
+            {
+                if (to.holds (folder, created)) // not deleted since, nor another sound in its place
+                    to.updateInfo (folder, "taste", judged);
+            });
 }
 
 void ChatWorker::noteTweaks()
