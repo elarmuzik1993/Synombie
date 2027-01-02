@@ -25,7 +25,7 @@ public:
     virtual tools::ToolResult call (const std::string& name, const std::string& arguments) = 0;
 
     /** A client has reached the server, and this is the name it goes by (MCP-05): for each session it begins and
-        each request that names its app (mcpAppHeader). Not sent when it gives none. */
+        each request that names its app (mcpAppHeader, or the address). Not sent when it gives none. */
     virtual void clientConnected (const std::string& /*clientName*/) {}
 };
 

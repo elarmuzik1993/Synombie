@@ -275,20 +275,24 @@ void McpServer::serve (juce::StreamingSocket& client)
     if (! originAllowed (request.header ("origin")))
         return respond (client, 403, "Requests from web pages are refused.\n");
 
-    const auto authorization = request.header ("authorization").value_or ("");
+    const auto target = readTarget (request.path);
     const std::string_view bearer = "Bearer ";
+    auto given = target.token; // for an app that can send no header
+    if (const auto authorization = request.header ("authorization"))
+        given = authorization->starts_with (bearer) ? authorization->substr (bearer.size()) : std::string();
     const auto expected = token();
-    if (expected.empty() || ! authorization.starts_with (bearer)
-        || ! sameSecret (std::string_view (authorization).substr (bearer.size()), expected))
+    if (expected.empty() || ! sameSecret (given, expected))
         return respond (client, 401, "Missing or wrong token.\n", "WWW-Authenticate: Bearer\r\n");
 
-    if (request.path != "/mcp")
+    if (target.path != "/mcp")
         return respond (client, 404, "The MCP endpoint is /mcp.\n");
     if (request.method != "POST") // no server push: GET has no stream to open (Streamable HTTP)
         return respond (client, 405, "POST JSON-RPC messages to /mcp.\n", "Allow: POST\r\n");
 
     if (const auto app = request.header (lower (std::string (mcpAppHeader))))
         tools.clientConnected (*app);
+    else if (! target.app.empty())
+        tools.clientConnected (target.app);
     const auto reply = handleMcpMessage (request.body, tools, version);
     respond (client, reply.status, reply.body);
 }

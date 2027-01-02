@@ -18,6 +18,16 @@ inline constexpr std::array<std::string_view, 3> mcpProtocolVersions { "2025-06-
     `initialize` is not enough: an app that was open before the DAW was restarted does not send that again. */
 inline constexpr std::string_view mcpAppHeader = "X-Synombie-App";
 
+/** The endpoint's address with the token and the app's name in it, for an app whose setup stores no header (Codex). */
+std::string addressWith (const std::string& url, std::string_view token, std::string_view app);
+
+/** What a request asks for: the path, and what addressWith() put behind it. What is not there is empty. */
+struct McpTarget
+{
+    std::string path, token, app;
+};
+McpTarget readTarget (std::string_view target);
+
 /** An HTTP answer to one POSTed message: 200 with a JSON-RPC reply, or 202 and no body for a
     notification or a client's response. */
 struct McpReply
