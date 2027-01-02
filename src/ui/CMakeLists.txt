@@ -10,6 +10,7 @@ target_sources(synombie_ui INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/AiAppsView.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ChatArea.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/ChatPanel.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ConnectQuestion.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/DiffCard.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/HistoryButton.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/KnobPage.cpp"
@@ -19,8 +20,8 @@ target_sources(synombie_ui INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/ModulationPanel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SavePanel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/SynthEditor.cpp")
-synombie_add_own_sources(AgentRow.cpp AgentRows.cpp AiAppsView.cpp ChatArea.cpp ChatPanel.cpp DiffCard.cpp HistoryButton.cpp
-    KnobPage.cpp LfoDrawingPanel.cpp LibraryButton.cpp McpPanel.cpp ModulationPanel.cpp SavePanel.cpp SynthEditor.cpp)
+synombie_add_own_sources(AgentRow.cpp AgentRows.cpp AiAppsView.cpp ChatArea.cpp ChatPanel.cpp ConnectQuestion.cpp DiffCard.cpp
+    HistoryButton.cpp KnobPage.cpp LfoDrawingPanel.cpp LibraryButton.cpp McpPanel.cpp ModulationPanel.cpp SavePanel.cpp SynthEditor.cpp)
 target_include_directories(synombie_ui INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(synombie_ui INTERFACE
     synombie::engine

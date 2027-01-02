@@ -373,7 +373,7 @@ TEST_CASE ("an app that is set up can be connected again, when asked twice (MCP-
     again.onClick();
     CHECK (p.text ("antigravityState") == "Connect Antigravity again?");
     CHECK (p.button ("antigravityFirst").getButtonText() == "Yes, connect");
-    CHECK_FALSE (again.isVisible()); // one answer to one question
+    CHECK (again.getButtonText() == "Cancel"); // in place of a second yes
     CHECK (p.runner->commands().size() == before);
     p.button ("antigravityFirst").onClick();
     p.settle();

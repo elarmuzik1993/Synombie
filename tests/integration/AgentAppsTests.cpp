@@ -10,6 +10,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -207,6 +208,20 @@ TEST_CASE ("without a runner no app is found and nothing is run (MCP-05)", "[age
     apps.connect (AgentApp::claudeCode, url, token);
     for (const auto app : agentApps)
         CHECK (settled (apps, app) == AgentApps::Status { State::notFound, {} });
+}
+
+TEST_CASE ("an app that is being looked for again can be connected (MCP-05)", "[agents]")
+{
+    Connecting c;
+    c.runner->hangs = true;
+    c.apps.look (url, false); // as when a second window opens
+    REQUIRE (c.apps.status (AgentApp::codex).state == State::looking);
+    c.apps.connect (AgentApp::codex, url, token);
+    CHECK (c.apps.status (AgentApp::codex).state == State::working);
+    c.runner->hangs = false;
+    CHECK (settled (c.apps, AgentApp::codex).state == State::setUp);
+    const auto ran = c.runner->commands();
+    CHECK (std::count (ran.begin(), ran.end(), addCommand (AgentApp::codex, "/fake/codex", url, token)) == 1);
 }
 
 TEST_CASE ("looking for the apps changes nothing in them (MCP-05)", "[agents]")

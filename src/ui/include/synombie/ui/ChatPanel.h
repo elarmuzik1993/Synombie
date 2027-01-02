@@ -42,6 +42,10 @@ public:
     /** Shows the chat as it is now; a timer calls it, so a caller seldom has to. */
     void refresh();
 
+    /** Whether the user is doing something here that should not be taken away: text or a key is typed, a turn runs, or
+        the keyboard is here. */
+    bool isInUse() const;
+
     void paint (juce::Graphics& g) override;
     void resized() override;
 

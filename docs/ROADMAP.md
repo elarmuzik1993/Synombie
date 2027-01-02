@@ -170,9 +170,9 @@ result here as a dated line.
         ([plan](plans/2027-01-02-first-question.md), tasks 1 to 4). Not yet seen by the user in a DAW
   - [x] Codex in the Connect panel, with the same row as the other two (MCP-05), ahead of R1
         ([plan](plans/2027-01-02-connect-codex.md)). Not yet tried from the panel with a real Codex; Windows untried
-  - [ ] The first time SYNOMBIE opens, one question connects every AI app it finds (MCP-05): "Connect" or "Not now", and
-        nothing changes before the answer. Next: task 5 of the same plan
-        ([design](plans/2027-01-02-first-question-design.md))
+  - [x] The first time SYNOMBIE opens, one question connects every AI app it finds (MCP-05): "Connect" or "Not now", and
+        nothing changes before the answer: `ui::ConnectQuestion` ([design](plans/2027-01-02-first-question-design.md)).
+        Not yet seen by the user in a DAW
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);
   now, ahead of the rest of M3, and unsigned: [plan](plans/2026-12-30-test-release.md))
   Gate: a tester installs it on a clean Mac, a clean Windows PC and Ubuntu without our help, plays it in a DAW, makes a
