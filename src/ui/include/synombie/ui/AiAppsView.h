@@ -31,6 +31,9 @@ public:
     /** What the header's buttons of these names do, and the way to the chat. */
     std::function<void()> onSave, onLibrary, onUseChat;
 
+    /** Called once a button of a row has done its work. */
+    std::function<void()> onPress;
+
     /** Takes the example; the clipboard, unless a test sets another. */
     std::function<void (const juce::String&)> onCopy;
 
@@ -41,7 +44,7 @@ private:
     AgentRows rows;
     juce::Label title, status, example;
     juce::TextButton copyButton { "Copy" }, saveButton { "Save this sound" }, libraryButton { "Library" },
-        chatButton { "Use the built-in chat (needs an API key)" };
+        chatButton { "Use the built-in chat (API key or local model)" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AiAppsView)
 };

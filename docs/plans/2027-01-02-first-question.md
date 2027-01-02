@@ -272,15 +272,20 @@ public:
 
 ## Left over from the review of tasks 1 to 4
 
-Not fixed, smallest harm last; decide on them with task 5, which touches the same files:
+Decided by the user and built with task 5: a `Cancel` beside an armed `Yes, add it`, in the Connect panel too; the link reads
+`Use the built-in chat (API key or local model)`.
 
-- An armed `Yes, add it` in the apps' view has no "no", and stays armed until another row is pressed.
+Not fixed, smallest harm last:
+
 - What the last press came to ("Works: ...", "Another DAW...") stays under the rows until the next press, though the connection has
   changed since.
-- `Use the built-in chat (needs an API key)` is untrue for a model on the user's own computer. The words are the user's to choose.
 - A key store that never answers leaves the place empty (Linux only, as far as is known).
 - `a key is pasted once...` in `ChatPanelTests.cpp` fails with `OPENROUTER_API_KEY` set; it did before. `ChatPanel` now takes its
   providers, so the test can bring its own.
 - Untested: an undecided turn in a real `ChatArea`, and the message when the choice cannot be saved.
 
-For task 5: `AiAppsView` uses `rows.onPress` itself, so the area needs a hook of its own to know that the user has begun.
+Decided while building task 5:
+
+- `AgentApps::connect` takes an app that is being looked for again: else a second window's look would swallow the one Connect.
+- The question goes, unanswered, once every app it offers was connected from the Connect panel.
+- Pressing the link to the chat or to the apps counts as having begun something: the question waits for the next opening.

@@ -25,6 +25,7 @@ enum class RowAction
     signIn,
     cancelSignIn,
     connect,
+    cancelConnect, // the "no" beside the second press
     test,
     turnOn
 };

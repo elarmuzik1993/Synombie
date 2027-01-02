@@ -59,7 +59,11 @@ AiAppsView::AiAppsView (engine::McpHub& hub)
     saveButton.onClick = [this, call] { call (onSave); };
     libraryButton.onClick = [this, call] { call (onLibrary); };
     chatButton.onClick = [this, call] { call (onUseChat); };
-    rows.onPress = [this] { refresh(); };
+    rows.onPress = [this, call]
+    {
+        refresh();
+        call (onPress);
+    };
     refresh();
 }
 

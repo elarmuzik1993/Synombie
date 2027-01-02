@@ -135,6 +135,8 @@ void AgentRows::press (engine::AgentApp app, RowAction action)
             else
                 asked = app;
             break;
+        case RowAction::cancelConnect:
+            break; // startAfresh() forgot the question
         case RowAction::test:
             showsTest = true;
             hub.testConnection();
@@ -199,7 +201,7 @@ void AgentRows::showRow (engine::AgentApp app)
         const bool again = now.expired || now.state == State::setUp || now.state == State::connected;
         view.line = again ? "Connect " + name + " again?" : "Add SYNOMBIE to " + name + "?";
         view.first = { RowAction::connect, again ? "Yes, connect" : "Yes, add it" };
-        view.second = {};
+        view.second = { RowAction::cancelConnect, "Cancel" };
     }
 
     if (r.shown.tone != view.tone)

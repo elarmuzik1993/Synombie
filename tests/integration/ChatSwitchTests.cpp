@@ -131,6 +131,26 @@ TEST_CASE ("the choice between the chat and the AI apps is remembered (CHT-07)",
     }
 }
 
+TEST_CASE ("that the user answered the first question is remembered (MCP-05)", "[storage][question]")
+{
+    const TemporaryFile temp;
+    const auto reopened = [&temp] { return storage::UserSettings (temp.file).wasAskedToConnect(); };
+    storage::UserSettings settings (temp.file);
+    CHECK_FALSE (settings.wasAskedToConnect());
+    REQUIRE (settings.setChatOn (false));
+
+    CHECK (settings.setAskedToConnect (true));
+    CHECK (settings.wasAskedToConnect());
+    CHECK (reopened());
+    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
+
+    for (const auto* other : { R"({"askedToConnect": false})", R"({"askedToConnect": "yes"})", "{}" })
+    {
+        REQUIRE (temp.file.replaceWithText (other));
+        CHECK_FALSE (reopened());
+    }
+}
+
 TEST_CASE ("every instance in the process shares one settings object", "[storage][chat]")
 {
     const auto a = storage::UserSettings::shared(), b = storage::UserSettings::shared(); // reads only
