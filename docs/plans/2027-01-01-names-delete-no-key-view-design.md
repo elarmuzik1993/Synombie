@@ -10,6 +10,9 @@ _Approved by the user in chat, 2027-01-01. Three parts, each its own branch and 
 
 ## Part 1: the AI names its sound (new: SND-06)
 
+_The header shows the sound's name only since [2027-01-02](2027-01-02-sound-name-header.md), which replaces the row below about
+a typed or track name._
+
 When the AI has finished a sound, its name appears in the header: `SYNOMBIE   Midnight Reese`. This works the same for the
 built-in chat, Claude Code and Antigravity.
 

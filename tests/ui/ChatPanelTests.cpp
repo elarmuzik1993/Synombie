@@ -412,6 +412,15 @@ TEST_CASE ("a sound is deleted from the Library menu once the user says so (LIB-
     CHECK (library.list().size() == 1);
 
     trash->answer = storage::ITrash::Moved::yes;
+    processor.renameSound ("Pad"); // the one that plays
+    chooseFirst();
+    answer (1);
+    settle();
+    CHECK (told == "\"Pad\" is in the " + bin + ". It still plays here.");
+    CHECK (processor.getSoundName() == "Pad");
+    CHECK (library.list().empty());
+
+    REQUIRE (library.save (processor.getPatchBinding().patch().state(), nlohmann::json::object()).error.empty());
     chooseFirst();
     button.reset(); // the window is closed while it asks
     answer (1);

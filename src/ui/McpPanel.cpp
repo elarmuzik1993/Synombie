@@ -10,6 +10,7 @@ constexpr int gap = 4;
 constexpr int padding = 6;
 constexpr int buttonWidth = 110;
 constexpr int copyWidth = 160;
+constexpr int calledWidth = 180;
 } // namespace
 
 McpPanel::McpPanel (engine::SynthProcessor& p)
@@ -37,6 +38,21 @@ McpPanel::McpPanel (engine::SynthProcessor& p)
     rows.onPress = [this]
     {
         asksForToken = false;
+        refresh();
+    };
+
+    add (instanceLabel, "instanceLabel");
+    add (instanceName, "instanceName");
+    instanceLabel.setText ("AI apps call this window:", juce::dontSendNotification);
+    instanceName.setMinimumHorizontalScale (1.0f);
+    instanceName.setColour (juce::Label::outlineColourId, findColour (juce::TextEditor::outlineColourId));
+    instanceName.setTitle ("What AI apps call this window");
+    instanceName.setTooltip ("Tells your SYNOMBIEs apart when several are open. Click to change it; empty gives it the "
+                             "track's or the sound's name again.");
+    instanceName.setEditable (true);
+    instanceName.onTextChange = [this]
+    {
+        processor.renameInstance (instanceName.getText());
         refresh();
     };
 
@@ -111,6 +127,8 @@ void McpPanel::refresh()
                         ? juce::String ("Every app connected so far is cut off until you connect it again. Go on?")
                         : rows.message(),
                     juce::dontSendNotification);
+    if (! instanceName.isBeingEdited())
+        instanceName.setText (juce::String::fromUTF8 (processor.getInstanceName().c_str()), juce::dontSendNotification);
 }
 
 void McpPanel::paint (juce::Graphics& g)
@@ -130,6 +148,11 @@ void McpPanel::resized()
     toggleButton.setBounds (area.removeFromTop (row).removeFromRight (buttonWidth)); // the title is left of it
     area.removeFromTop (gap);
     rows.setBounds (area.removeFromTop (AgentRows::heightFor (AgentRows::Layout::wide)));
+
+    area.removeFromTop (gap);
+    auto called = area.removeFromTop (row);
+    instanceLabel.setBounds (called.removeFromLeft (calledWidth));
+    instanceName.setBounds (called);
 
     auto bottom = area.removeFromBottom (row);
     for (auto& copyButton : copyButtons)

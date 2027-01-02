@@ -128,6 +128,9 @@ public:
     /** Takes back the newest accepted turn (PAT-05) or load; call again for the one before it. */
     void undo();
 
+    /** The name of the sound that plays, empty when it has none. */
+    std::string soundName() const { return patch::nameOf (binding.patch().state()); }
+
     /** Every sound the chat made, kept when a new chat starts (LIB-01). */
     const History& getHistory() const noexcept { return history; }
 

@@ -139,14 +139,16 @@ void LibraryButton::askToDelete (const storage::PresetLibrary::Entry& preset)
          {
              if (self == nullptr || button != 1)
                  return;
-             self->chat.deletePreset (preset,
-                                      [self, trash, name = toJuce (preset.name)] (const std::string& error)
-                                      {
-                                          if (self != nullptr && self->onMessage)
-                                              self->onMessage (error.empty()
-                                                                   ? "\"" + name + "\" is in the " + trash + "."
-                                                                   : "Not deleted. " + toJuce (error));
-                                      });
+             self->chat.deletePreset (
+                 preset,
+                 [self, trash, name = preset.name] (const std::string& error)
+                 {
+                     if (self == nullptr || ! self->onMessage)
+                         return;
+                     const auto* const plays = self->chat.soundName() == name ? " It still plays here." : "";
+                     self->onMessage (error.empty() ? "\"" + toJuce (name) + "\" is in the " + trash + "." + plays
+                                                    : "Not deleted. " + toJuce (error));
+                 });
          });
 }
 

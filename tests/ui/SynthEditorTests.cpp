@@ -90,24 +90,6 @@ TEST_CASE ("Connect opens the MCP panel over the knobs and closes it again (MCP-
     CHECK_FALSE (p.getMcpHub().getServer().isRunning()); // looking starts nothing
 }
 
-TEST_CASE ("the header shows the instance's name, and typing one keeps it (HST-04)", "[ui][mcp]")
-{
-    engine::SynthProcessor p;
-    SynthEditor editor (p);
-    auto* name = dynamic_cast<juce::Label*> (editor.getContent().findChildWithID ("instanceName"));
-    REQUIRE (name != nullptr);
-    CHECK (name->getText() == "name it"); // the title says SYNOMBIE already
-    CHECK (editor.getContent().getLocalBounds().contains (name->getBounds()));
-
-    name->setText ("Wobble", juce::sendNotificationSync);
-    CHECK (p.getInstanceName() == "Wobble");
-    CHECK (name->getText() == "Wobble");
-    CHECK (name->getAlpha() == Catch::Approx (1.0f)); // no longer dimmed, as "name it" is
-    name->setText ({}, juce::sendNotificationSync);
-    CHECK (p.getInstanceName() == "SYNOMBIE");
-    CHECK (name->getText() == "name it");
-}
-
 namespace
 {
 juce::Component& child (juce::Component& of, const char* id)
@@ -198,7 +180,7 @@ TEST_CASE ("Save is there with the chat off, and the header has room for it (LIB
     press (child (content, "saveSound"));
     CHECK (editor.getSavePanel().isVisible());
 
-    const std::array ids { "instanceName", "connect", "history", "saveSound", "library", "chatSwitch" };
+    const std::array ids { "soundName", "connect", "history", "saveSound", "library", "chatSwitch" };
     for (std::size_t i = 1; i < ids.size(); ++i)
     {
         INFO (ids[i]);
@@ -207,50 +189,88 @@ TEST_CASE ("Save is there with the chat off, and the header has room for it (LIB
     }
 }
 
-TEST_CASE ("the header shows the sound's name, beside the user's own (SND-06)", "[ui][mcp][name]")
+TEST_CASE ("the header shows the sound's name only, whatever the window is called (SND-06)", "[ui][mcp][name]")
 {
     engine::SynthProcessor p;
     engine::McpTools tools (p.getPatchBinding());
+    p.renameInstance ("Test");
     SynthEditor editor (p);
     auto& content = editor.getContent();
-    auto& own = dynamic_cast<juce::Label&> (child (content, "instanceName"));
     auto& sound = dynamic_cast<juce::Label&> (child (content, "soundName"));
-    CHECK_FALSE (sound.isVisible());
+    CHECK (content.findChildWithID ("instanceName") == nullptr);
+    CHECK (sound.getText() == "name this sound");
+    CHECK (sound.getAlpha() < 1.0f);
 
     REQUIRE_FALSE (tools.call ("name_sound", R"({"name":"Midnight Reese"})").isError);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (300); // the header's timer
-    CHECK (own.getText() == "Midnight Reese");
-    CHECK_FALSE (sound.isVisible());
+    CHECK (sound.getText() == "Midnight Reese");
+    CHECK (sound.getAlpha() == Catch::Approx (1.0f));
+    CHECK (p.getInstanceName() == "Test");
 
     juce::MemoryBlock project;
     p.getStateInformation (project);
     engine::SynthProcessor reopened;
     reopened.setStateInformation (project.getData(), static_cast<int> (project.getSize()));
-    CHECK (reopened.getInstanceName() == "Midnight Reese");
+    CHECK (reopened.getSoundName() == "Midnight Reese");
+    CHECK (reopened.getInstanceName() == "Test");
+}
 
-    own.setText ("Bass", juce::sendNotificationSync);
-    CHECK (own.getText() == "Bass");
-    CHECK (sound.isVisible());
-    CHECK (sound.getText().endsWith ("Midnight Reese"));
+TEST_CASE ("a name typed in the header is the sound's (SND-06)", "[ui][save][name]")
+{
+    engine::SynthProcessor p;
+    auto& binding = p.getPatchBinding();
+    REQUIRE (binding.loadPresetJson (R"({"format":"aisynth-preset","version":1,"meta":{"name":"Warm Pad"}})").ok());
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    auto& sound = dynamic_cast<juce::Label&> (child (content, "soundName"));
+    REQUIRE (sound.getText() == "Warm Pad");
+    const auto values = binding.patch().state().values;
 
-    CHECK (own.getAlpha() == Catch::Approx (1.0f));
-    own.setText ("Bass of the second verse", juce::sendNotificationSync); // typed: the label has it already
-    const auto wide = own.getWidth();
-    own.setText ("Bass", juce::sendNotificationSync);
-    CHECK (own.getWidth() < wide);
-    const auto narrow = own.getWidth();
-    own.showEditor(); // room to type a longer one
-    CHECK (own.getWidth() > narrow);
-    CHECK_FALSE (sound.isVisible());
-    own.hideEditor (true);
-    CHECK (own.getWidth() == narrow);
-    CHECK (sound.isVisible());
+    sound.setText ("  Cold\nPad ", juce::sendNotificationSync);
+    CHECK (sound.getText() == "Cold Pad"); // one line
+    CHECK (p.getSoundName() == "Cold Pad");
+    CHECK (patch::originOf (binding.patch().state()) == "Warm Pad"); // what a save writes as the parent
+    CHECK (binding.patch().state().values == values);
+    CHECK_FALSE (binding.patch().newestStep().has_value());
+    press (child (content, "saveSound"));
+    CHECK (dynamic_cast<juce::TextEditor&> (child (editor.getSavePanel(), "name")).getText() == "Cold Pad");
 
-    own.setText (juce::String::repeatedString ("W", 64), juce::sendNotificationSync);
-    CHECK (own.getRight() <= sound.getX());
-    CHECK (sound.getWidth() > 0);
+    sound.setText (juce::String::repeatedString ("W", 80), juce::sendNotificationSync);
+    CHECK (p.getSoundName() == std::string (64, 'W'));
     CHECK (sound.getRight() <= child (content, "connect").getX());
 
-    own.setText ("midnight reese", juce::sendNotificationSync);
-    CHECK_FALSE (sound.isVisible());
+    sound.showEditor();
+    sound.getCurrentTextEditor()->setText ("Half ty", false); // told, a label without a window's focus stops editing
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300); // the timer leaves it alone
+    REQUIRE (sound.isBeingEdited());
+    CHECK (sound.getCurrentTextEditor()->getText() == "Half ty");
+    sound.hideEditor (true);
+
+    sound.setText ({}, juce::sendNotificationSync);
+    CHECK (p.getSoundName().empty());
+    CHECK (sound.getText() == "name this sound");
+    sound.showEditor(); // not to be typed over
+    CHECK (sound.getCurrentTextEditor()->isEmpty());
+    sound.hideEditor (false);
+    CHECK (p.getSoundName().empty());
+}
+
+TEST_CASE ("Reject brings back the earlier name, also over a typed one (SND-06, PAT-05)", "[ui][name]")
+{
+    engine::SynthProcessor p;
+    p.renameSound ("Before");
+    const auto turn = [&p] (bool begins)
+    {
+        return p.getPatchBinding().edit (
+            [begins] (patch::Patch& now)
+            {
+                begins ? now.begin ("a turn") : now.reject();
+                return now.inTransaction();
+            });
+    };
+    REQUIRE (turn (true));
+    p.renameSound ("During");
+    CHECK (p.getSoundName() == "During");
+    REQUIRE_FALSE (turn (false));
+    CHECK (p.getSoundName() == "Before");
 }

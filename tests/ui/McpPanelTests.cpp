@@ -271,6 +271,38 @@ TEST_CASE ("the line to copy goes to the clipboard, and its token nowhere else (
     CHECK_FALSE (allText (p.editor).contains (token));
 }
 
+TEST_CASE ("the Connect panel says what AI apps call the window, and changes it (HST-04)", "[ui][mcp][connect]")
+{
+    Panel p;
+    auto& name = dynamic_cast<juce::Label&> (*p.panel.findChildWithID ("instanceName"));
+    CHECK (p.text ("instanceLabel") == "AI apps call this window:");
+    CHECK (name.getText() == "SYNOMBIE");
+
+    name.setText ("Test", juce::sendNotificationSync);
+    CHECK (p.synth.getInstanceName() == "Test");
+    CHECK (name.getText() == "Test");
+    CHECK (p.synth.getSoundName().empty());
+
+    name.showEditor();
+    name.getCurrentTextEditor()->setText ("Half ty");
+    p.panel.refresh(); // as the editor's timer does
+    REQUIRE (name.isBeingEdited());
+    CHECK (name.getCurrentTextEditor()->getText() == "Half ty");
+    name.hideEditor (true);
+
+    p.synth.renameSound ("Ice");
+    name.setText ({}, juce::sendNotificationSync); // the choice given back
+    CHECK (name.getText() == "Ice");
+
+    for (auto* other : p.panel.getChildren())
+        if (other != &name && other->isVisible())
+        {
+            INFO (other->getComponentID().toStdString());
+            CHECK_FALSE (other->getBounds().intersects (name.getBounds()));
+        }
+    CHECK (p.panel.getLocalBounds().contains (name.getBounds()));
+}
+
 TEST_CASE ("Test says whether the connection works (MCP-05)", "[ui][mcp][connect]")
 {
     Panel p;
