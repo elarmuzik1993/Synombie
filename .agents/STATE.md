@@ -5,7 +5,7 @@ _Updated 2027-01-02 (the view without a key is built; the first-open question is
 ## Now
 - Milestone progress: `docs/ROADMAP.md` (M0 nearly done; M1, M2 and M3 under way).
 - Sound: ENG-01 to ENG-07, ENG-10, ENG-11, ENG-13 and ENG-15 to ENG-23 play, and every knob is heard (env2, env3 and the LFOs through a mod route). Ten presets measure within 10% of the prototype (ENG-08).
-- Chat with Undo, History, Library, ratings and taste (SND-04, SND-05), and the AI naming its sound (SND-06), tested with a scripted model only: no real model, DAW or by-hand check of anything after Undo. With no API key its place shows the AI apps (CHT-07), tested with fakes only.
+- Chat with Undo, History, Library, ratings and taste (SND-04, SND-05), and the AI naming its sound (SND-06), tested with a scripted model only: no real model, DAW or by-hand check of anything after Undo. With no API key its place shows the AI apps (CHT-07): tested with fakes, and seen by the user, who had its instruction reworded.
 - MCP: one endpoint for all instances in a DAW, each with a name; its edits are in no log or History. The Connect panel sets up
   Claude Code, Antigravity and Codex (MCP-05). In FL Studio on the M1 Mac the user connected Antigravity and had it make a sound. Codex: tests with
   a fake, and its commands by hand, only. No sign-in begun from SYNOMBIE has been seen to end well (Google asked to verify the account).
@@ -13,8 +13,8 @@ _Updated 2027-01-02 (the view without a key is built; the first-open question is
 
 ## Next
 1. With the user in FL Studio on the Mac: task 4, step 4 of `docs/plans/2027-01-02-connect-codex.md` (Connect Codex, a sound, a new token).
-2. With the user in FL Studio on the Mac: the view without a key. Is it clear what to press, do both links work, does macOS ask for no password?
-   Then build the one question at the first opening, on `feat/first-question`: task 5 of `docs/plans/2027-01-02-first-question.md` (design approved).
+2. Build the one question at the first opening, on `feat/first-question`: task 5 of `docs/plans/2027-01-02-first-question.md` (design approved). Ask the user
+   first about the plan's last section: a "no" for an armed Connect, and the chat link's words for a local model. In FL Studio: do both links work, does macOS ask for no password?
 3. With the user in FL Studio, in a new chat of any of the three apps: ask for a dark reese bass. Does a name appear unasked, does "a bit brighter"
    keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions. Also: is a saved
    sound in Library after a restart and in a second project? Does an app left open while FL Studio restarts show Connected after a sound?
