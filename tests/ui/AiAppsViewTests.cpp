@@ -86,6 +86,34 @@ TEST_CASE ("the AI apps' view offers the next step and a first sound (CHT-07)", 
     CHECK (chats == 1);
 }
 
+TEST_CASE ("a Connect that was pressed once can be taken back (MCP-05)", "[ui][connect]")
+{
+    View v;
+    v.click ("codexFirst");
+    REQUIRE (v.text ("codexState") == "Add SYNOMBIE to Codex?");
+    auto* cancel = dynamic_cast<juce::Button*> (test::findIn (v.view, "codexSecond"));
+    REQUIRE (cancel != nullptr);
+    CHECK (cancel->isVisible());
+    CHECK (cancel->getButtonText() == "Cancel");
+    test::checkFits (v.view);
+
+    v.click ("codexSecond");
+    CHECK (v.text ("codexState") == "Ready. Press Connect");
+    CHECK_FALSE (cancel->isVisible());
+    v.click ("codexFirst"); // asks again
+    CHECK (v.text ("codexState") == "Add SYNOMBIE to Codex?");
+    v.settle();
+    CHECK (v.apps.changes().empty());
+}
+
+TEST_CASE ("the way to the chat says what the chat needs (CHT-07)", "[ui][connect]")
+{
+    View v;
+    auto* link = dynamic_cast<juce::Button*> (test::findIn (v.view, "useChat"));
+    REQUIRE (link != nullptr);
+    CHECK (link->getButtonText() == "Use the built-in chat (API key or local model)");
+}
+
 TEST_CASE ("the AI apps' view fits the chat's place, whatever it has to say (CHT-07)", "[ui][connect]")
 {
     View v;

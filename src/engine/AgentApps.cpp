@@ -154,8 +154,8 @@ void AgentApps::connect (AgentApp app, const std::string& url, const std::string
                 if (a.program.empty() && state == State::connected) // from where SYNOMBIE does not look
                     a.status.problem = "SYNOMBIE cannot find " + std::string (nameOf (app))
                         + "'s command. Copy its line from the Connect panel into a terminal instead.";
-                if (a.program.empty() || state == State::working || state == State::looking)
-                    return;
+                if (a.program.empty() || state == State::working)
+                    return; // one being looked for again is taken: that look leaves it alone from here on
                 program = a.program;
                 a.status.state = State::working;
                 a.status.problem.clear();

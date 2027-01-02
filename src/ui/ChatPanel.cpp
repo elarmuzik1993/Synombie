@@ -464,6 +464,11 @@ void ChatPanel::refresh()
     refreshKey(); // the card takes the hint's room; the buttons above the message come and go
 }
 
+bool ChatPanel::isInUse() const
+{
+    return ! prompt.isEmpty() || ! newKey.isEmpty() || chat.isBusy() || hasKeyboardFocus (true);
+}
+
 void ChatPanel::paint (juce::Graphics& g)
 {
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));

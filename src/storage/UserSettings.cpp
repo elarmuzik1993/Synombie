@@ -15,6 +15,7 @@ constexpr const char* chatKey = "chat";
 constexpr const char* chatViewKey = "chatView";
 constexpr const char* appsView = "apps";
 constexpr const char* chatPanelView = "chat";
+constexpr const char* askedToConnectKey = "askedToConnect";
 constexpr const char* mcpKey = "mcp";
 constexpr const char* windowScaleKey = "windowScale";
 
@@ -36,6 +37,8 @@ UserSettings::UserSettings (juce::File settingsFile)
         chatOn = chat->get<bool>();
     if (const auto view = content.find (chatViewKey); view != content.end())
         chatView = *view == appsView ? ChatView::apps : *view == chatPanelView ? ChatView::chat : ChatView::automatic;
+    if (const auto asked = content.find (askedToConnectKey); asked != content.end() && asked->is_boolean())
+        askedToConnect = asked->get<bool>();
     if (const auto mcp = content.find (mcpKey); mcp != content.end() && mcp->is_boolean())
         mcpOn = mcp->get<bool>();
     if (const auto scale = content.find (windowScaleKey); scale != content.end() && scale->is_number())
@@ -79,6 +82,12 @@ bool UserSettings::setChatView (ChatView view)
                   view == ChatView::apps       ? appsView
                       : view == ChatView::chat ? chatPanelView
                                                : "automatic");
+}
+
+bool UserSettings::setAskedToConnect (bool asked)
+{
+    askedToConnect = asked;
+    return write (askedToConnectKey, asked);
 }
 
 bool UserSettings::setMcpOn (bool on)

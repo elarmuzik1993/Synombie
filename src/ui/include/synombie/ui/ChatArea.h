@@ -5,6 +5,7 @@
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/ui/AiAppsView.h"
 #include "synombie/ui/ChatPanel.h"
+#include "synombie/ui/ConnectQuestion.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -17,6 +18,7 @@ namespace synombie::ui
 enum class Shows
 {
     nothingYet, // so that nothing flashes past
+    question,
     apps,
     chat
 };
@@ -36,17 +38,19 @@ struct AreaFacts
     bool askedForAppsHere = false; // in this window, and the chat has not been chosen since
     storage::ChatView chosen = storage::ChatView::automatic;
     KeyKnown key = KeyKnown::unknown;
+    bool asks = false; // the question of the first opening waits for its answer (MCP-05)
 };
 
-/** What belongs in the chat's place (CHT-07). */
+/** What belongs in the chat's place (CHT-07, MCP-05). */
 Shows whatToShow (const AreaFacts& facts);
 
 /** Looks at what is known already; KeyRing::check() finds out more. */
 KeyKnown anyKey (const std::vector<engine::ProviderChoice>& choices, const engine::KeyRing& keys);
 
 /** The chat's place in the editor: the built-in chat, or the user's AI apps while there is no API key, with a way from
-    each to the other that is remembered (CHT-07). While the chat is switched off (CHT-06) it shows and looks for
-    nothing. Message thread. */
+    each to the other that is remembered (CHT-07). Until it is answered once on this computer, it first asks whether
+    to connect the apps it finds, unless the user has begun something here by then (MCP-05). While the chat is switched
+   off (CHT-06) it shows and looks for nothing. Message thread. */
 class ChatArea : public juce::Component
 {
 public:
@@ -59,6 +63,8 @@ public:
     ChatPanel& getChatPanel() noexcept { return chatPanel; }
     AiAppsView& getAppsView() noexcept { return appsView; }
 
+    ConnectQuestion& getQuestion() noexcept { return question; }
+
     /** For the header's line. */
     std::function<void (const juce::String&)> onMessage;
 
@@ -66,13 +72,20 @@ public:
 
 private:
     void choose (storage::ChatView view);
+    bool isToAsk (bool hasConversation);
+    void connectApps();
+    void answered (const juce::String& message);
 
     engine::SynthProcessor& synth;
     const std::vector<engine::ProviderChoice> choices;
     ChatPanel chatPanel;
     AiAppsView appsView;
+    ConnectQuestion question;
     bool askedForApps = false;
     bool startedNewChat = false; // the chat is in use here, though its conversation is gone
+    bool hasLooked = false;      // for the apps, to know whether to ask
+    bool looksKnown = false;     // the apps were looked for just now: appsView need not do it again
+    bool hasBegun = false;       // the user did something here before the question came: not this time
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChatArea)
 };

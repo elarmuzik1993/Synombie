@@ -43,6 +43,13 @@ public:
     /** As setChatOn. */
     bool setChatView (ChatView view);
 
+    /** Whether the user has answered the question of the first opening, which offers to connect the AI apps (MCP-05).
+     */
+    bool wasAskedToConnect() const noexcept { return askedToConnect.load(); }
+
+    /** As setChatOn. */
+    bool setAskedToConnect (bool asked);
+
     /** Whether the user has switched the MCP endpoint on; it is off until then (MCP-06). */
     bool isMcpOn() const noexcept { return mcpOn.load(); }
 
@@ -62,6 +69,7 @@ private:
     juce::File file;
     std::atomic<bool> chatOn { true };
     std::atomic<ChatView> chatView { ChatView::automatic };
+    std::atomic<bool> askedToConnect { false };
     std::atomic<bool> mcpOn { false };
     std::atomic<double> windowScale { 1.0 };
 

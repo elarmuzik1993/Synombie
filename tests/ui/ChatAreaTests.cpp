@@ -1,10 +1,7 @@
 // The chat's place (CHT-07): the built-in chat, or the user's AI apps while there is no API key. Keys, apps and
 // settings are the tests' own.
-#include "fakes/FakeKeyStore.h"
-#include "synombie/engine/SynthProcessor.h"
-#include "synombie/ui/ChatArea.h"
 #include "synombie/ui/SynthEditor.h"
-#include "ui/ConnectFixture.h"
+#include "ui/ChatAreaFixture.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,48 +11,11 @@
 
 using namespace synombie;
 using storage::ChatView;
+using test::choicesWithoutKeys;
+using test::click;
+using test::Instance;
 using ui::KeyKnown;
 using ui::Shows;
-
-namespace
-{
-/** Every provider, as on a computer with no key in its environment. */
-std::vector<engine::ProviderChoice> choicesWithoutKeys()
-{
-    auto choices = engine::providerChoices();
-    for (auto& c : choices)
-        c.keyIsSet = false;
-    return choices;
-}
-
-void click (juce::Component& parent, const char* id)
-{
-    auto* button = dynamic_cast<juce::Button*> (test::findIn (parent, id));
-    REQUIRE (button != nullptr);
-    REQUIRE (button->onClick != nullptr);
-    button->onClick();
-}
-
-/** An instance with the test's own key store, settings and apps. */
-struct Instance : test::FakeApps
-{
-    bool settles (ui::ChatArea& area, const std::function<bool()>& isSo)
-    {
-        return test::waitUntil (
-            [&]
-            {
-                area.refresh();
-                return isSo();
-            });
-    }
-
-    std::shared_ptr<test::FakeKeyStore::State> store = std::make_shared<test::FakeKeyStore::State>();
-    std::shared_ptr<engine::KeyRing> keys = std::make_shared<engine::KeyRing> (
-        std::make_unique<test::FakeKeyStore> (store), [] (const std::string&) { return std::string(); });
-    std::shared_ptr<storage::UserSettings> settings = std::make_shared<storage::UserSettings>();
-    engine::SynthProcessor synth { settings, nullptr, nullptr, keys, hub };
-};
-} // namespace
 
 TEST_CASE ("what the chat's place shows (CHT-07)", "[ui][chat][connect]")
 {
