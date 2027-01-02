@@ -55,7 +55,8 @@ struct FirstTime : test::Instance
         switch (app)
         {
             case AgentApp::claudeCode:
-                return { true, false, 0, "synombie:\n  Scope: User config\n  Status: Failed to connect\n  URL: " + url };
+                return { true, false, 0,
+                         "synombie:\n  Scope: User config\n  Status: Failed to connect\n  URL: " + url };
             case AgentApp::antigravity:
                 return { true, false, 0, "synombie  http  enabled  " + url };
             case AgentApp::codex:
@@ -134,9 +135,9 @@ TEST_CASE ("one Connect adds SYNOMBIE to every app found (MCP-05)", "[ui][connec
     CHECK (i.settings->wasAskedToConnect());
     REQUIRE (i.settles (area, [&i] { return i.isSettled(); }));
     std::vector<engine::Command> adds;
-    for (const auto& [app, program] : { std::pair (AgentApp::claudeCode, "/fake/claude"),
-                                        std::pair (AgentApp::antigravity, "/fake/agy"),
-                                        std::pair (AgentApp::codex, "/fake/codex") })
+    for (const auto& [app, program] :
+         { std::pair (AgentApp::claudeCode, "/fake/claude"), std::pair (AgentApp::antigravity, "/fake/agy"),
+           std::pair (AgentApp::codex, "/fake/codex") })
     {
         adds.push_back (engine::addCommand (app, program, engine::endpointUrl (i.port), i.hub->getToken()));
         CHECK (i.isSetUp (app));
@@ -329,12 +330,9 @@ TEST_CASE ("the question does not interrupt (MCP-05)", "[ui][connect][question]"
         i.runner->hasClaude = false; // its row offers its page while the others are looked for
         ui::ChatArea area (i.synth, choicesWithoutKeys());
         area.getAppsView().getRows().onOpen = [] (const juce::URL&) {};
-        REQUIRE (i.settles (area,
-                            [&area]
-                            {
-                                return area.getAppsView().isVisible()
-                                    && text (area, "claudeCodeFirst") == "Get Claude Code";
-                            }));
+        REQUIRE (i.settles (
+            area,
+            [&area] { return area.getAppsView().isVisible() && text (area, "claudeCodeFirst") == "Get Claude Code"; }));
         click (area, "claudeCodeFirst");
         CHECK (lookEnds (area));
         CHECK (area.getAppsView().isVisible());

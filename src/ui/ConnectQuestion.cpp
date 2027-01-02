@@ -57,10 +57,9 @@ ConnectQuestion::ConnectQuestion()
         juce::Component& component;
         const char* id;
     };
-    for (auto [component, id] :
-         { Named { title, "questionTitle" }, Named { found, "found" }, Named { words, "questionWords" },
-           Named { connectButton, "connectAll" }, Named { notNowButton, "notNow" },
-           Named { status, "questionStatus" } })
+    for (auto [component, id] : { Named { title, "questionTitle" }, Named { found, "found" },
+                                  Named { words, "questionWords" }, Named { connectButton, "connectAll" },
+                                  Named { notNowButton, "notNow" }, Named { status, "questionStatus" } })
     {
         component.setComponentID (id);
         addAndMakeVisible (component);
