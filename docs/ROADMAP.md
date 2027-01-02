@@ -183,6 +183,8 @@ result here as a dated line.
         download
   - [ ] Install, update and uninstall tried on a clean machine of each kind, then a build to named testers
 - [ ] **M4 · Wavetables and evaluation**: expression wavetables, eval harness, go/no-go
+  - Evidence for WT-01 to WT-03, and engine and ears ideas to decide on: a recorded bass one patch could not match
+    ([test outcome](plans/2027-01-02-two-layer-sound-match.md))
 
 ## After a go
 
