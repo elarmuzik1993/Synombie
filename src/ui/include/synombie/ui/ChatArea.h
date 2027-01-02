@@ -65,7 +65,7 @@ public:
 
     ConnectQuestion& getQuestion() noexcept { return question; }
 
-    /** For the header's line. */
+    /** For the status line. */
     std::function<void (const juce::String&)> onMessage;
 
     void resized() override;
