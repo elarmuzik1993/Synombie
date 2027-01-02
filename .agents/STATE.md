@@ -15,8 +15,8 @@ _Updated 2027-01-02 (one name in the header)_
 - Save (LIB-09) works in FL Studio on the M1 Mac. Installed VST3: the M1 Mac has all of this; the Windows PC an older one (unverified).
 
 ## Next
-1. With the user in FL Studio: is the header clear now, with one name? In a new chat of Claude Code or Antigravity: ask for a dark reese bass. Does a name appear unasked, does "a bit
-   brighter" keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions first. Then part 3 of
+1. With the user in FL Studio: is the header clear now, with one name? In a new chat of Claude Code or Antigravity: ask for a dark
+   reese bass. Does a name appear unasked, does "a bit brighter" keep it, does Save have it filled in? If not, change the words of `name_sound` and the instructions first. Then part 3 of
    `docs/plans/2027-01-01-names-delete-no-key-view-design.md` (approved): it needs its plan first.
 2. With the user in FL Studio: is a saved sound in Library after a restart and in a second project? Does Antigravity's row say
    Connected after a sound when FL Studio was restarted and Antigravity left open?
