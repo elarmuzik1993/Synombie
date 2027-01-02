@@ -540,7 +540,6 @@ TEST_CASE ("its answer takes it away from the cards (MCP-05)", "[ui][connect][qu
     ui::SynthEditor editor (i.synth);
     auto& content = editor.getContent();
     REQUIRE (i.comes (editor));
-    const auto before = text (content, "status");
     SECTION ("Connect")
     {
         click (content, "connectAll");
@@ -555,7 +554,7 @@ TEST_CASE ("its answer takes it away from the cards (MCP-05)", "[ui][connect][qu
     SECTION ("Not now")
     {
         click (content, "notNow");
-        CHECK (text (content, "status") == before);
+        CHECK (text (content, "status") == "Press Connect when you want to add your AI apps.");
         CHECK (i.changes().empty());
     }
     editor.followChatSwitch();
@@ -612,6 +611,25 @@ TEST_CASE ("the question does not come up under a mouse that is turning a knob (
     CHECK (i.staysAway (editor));
     juce::ModifierKeys::currentModifiers = {};
     CHECK (i.comes (editor)); // once it is let go
+}
+
+TEST_CASE ("the question does not come up over a value that is being typed (MCP-05)", "[ui][connect][question]")
+{
+    HiddenChat i;
+    ui::SynthEditor editor (i.synth);
+    auto* cutoff = editor.getKnobPage().findControl ("filter.cutoff_hz");
+    REQUIRE (cutoff != nullptr);
+    juce::Label* value = nullptr;
+    for (auto* child : cutoff->getChildren())
+        if (auto* label = dynamic_cast<juce::Label*> (child))
+            value = label;
+    REQUIRE (value != nullptr);
+    value->showEditor();
+    REQUIRE (value->isBeingEdited());
+    CHECK (i.staysAway (editor));
+    CHECK (value->isBeingEdited());
+    value->hideEditor (true);
+    CHECK (i.comes (editor)); // once it is typed
 }
 
 TEST_CASE ("switching the chat on moves the question into its column (MCP-05)", "[ui][connect][question]")

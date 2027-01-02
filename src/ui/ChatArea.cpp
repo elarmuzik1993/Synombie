@@ -70,7 +70,8 @@ ChatArea::ChatArea (engine::SynthProcessor& processor, std::vector<engine::Provi
     chatPanel.onNewChat = [this] { startedNewChat = true; };
     appsView.onPress = [this] { hasBegun = true; };
     question.onConnect = [this] { connectApps(); };
-    question.onNotNow = [this] { answered ({}); };
+    question.onNotNow = [this]
+    { answered (synth.getChat().isOn() ? "" : "Press Connect when you want to add your AI apps."); };
     appsView.onUseChat = [this] { choose (storage::ChatView::chat); };
     for (const auto& c : choices)
         if (c.keyVariable.isNotEmpty())
@@ -101,7 +102,8 @@ bool ChatArea::isToAsk (bool hasConversation)
         return std::any_of (question.getApps().begin(), question.getApps().end(),
                             [&hub] (auto app) { return ! isConnected (hub, app); });
     hasBegun = hasBegun || chatPanel.isInUse();
-    if (hasBegun || juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown())
+    if (hasBegun || juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()
+        || juce::Component::getNumCurrentlyModalComponents() > 0) // a menu is open, or a value is being typed
         return false;
     auto apps = appsToOffer (hub);
     if (apps.empty())

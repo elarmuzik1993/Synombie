@@ -27,7 +27,8 @@ constexpr int smallestRoutes = 188; // the mod routes under the knobs: four in s
 constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
 const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound to the AI.";
-const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
+const char* const hintWithoutChat =
+    "Play MIDI notes. Turn the knobs, or press Connect or Chat to have an AI make the sound.";
 const char* const noName = "name this sound";
 } // namespace
 
@@ -85,8 +86,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     };
 
     connectButton.setComponentID ("connect");
-    connectButton.setTooltip (
-        "Let Claude Code or Antigravity turn the knobs of every open SYNOMBIE. Lit while it is on.");
+    connectButton.setTooltip ("Let your AI apps turn the knobs of every open SYNOMBIE. Lit while it is on.");
     connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
 
     saveButton.setComponentID ("saveSound");

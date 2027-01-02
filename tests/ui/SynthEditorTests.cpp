@@ -35,7 +35,9 @@ TEST_CASE ("a new editor shows no chat until its switch is pressed (CHT-06)", "[
     REQUIRE (chatSwitch != nullptr);
     CHECK_FALSE (editor.getChatArea().isVisible());
     CHECK_FALSE (chatSwitch->getToggleState());
-    CHECK (status->getText() == "Play MIDI notes. Turn the knobs.");
+    CHECK (status->getText().contains ("Connect")); // a new user finds out that an AI can make the sounds
+    CHECK (status->getText().contains ("Chat"));
+    CHECK (status->getText().contains ("AI"));
 
     chatSwitch->setToggleState (true, juce::sendNotificationSync);
     CHECK (editor.getChatArea().isVisible());
