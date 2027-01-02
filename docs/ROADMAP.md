@@ -53,7 +53,7 @@ result here as a dated line.
         chunk of at most 32 samples and moving in a line between; a voice with a modulated cutoff
         or resonance filters on its own coefficients. Routes reach the audio thread through
         `engine::LockFreeHandOver` (R21) and glide over 20 ms (R26); the mod wheel is CC 1
-  - [x] Modulation panel (ENG-05): `ui::ModulationPanel`, a row per route beside the knobs, to add,
+  - [x] Modulation panel (ENG-05): `ui::ModulationPanel`, a row per route under the knobs, to add,
         change and remove them by hand; agents' and presets' routes show up too
         ([plan](plans/2026-12-21-modulation-panel.md))
   - [x] Drive and delay (ENG-06): the prototype's, once on the sum of the voices
@@ -132,7 +132,7 @@ result here as a dated line.
         off cancels a running turn, puts the patch back and contacts no provider
   - [ ] The Monolit Beatz look ([design](plans/2027-01-02-monolit-look-design.md), [plan](plans/2027-01-02-monolit-look.md)), before R1
     - [x] Colours, typeface, knobs and logo: `ui::Look`
-    - [ ] Cards, the routes below them, the chat as a column that is hidden until asked for
+    - [x] Cards, the routes below them, the chat as a column that is hidden until asked for
     - [ ] Red on what an AI changed
 - [ ] **M3 · MCP for agents**: all the chat's tools over Streamable HTTP, preset loading, undo, Connect panel
   - [x] Ahead of M2: get_patch, set_params, add_modulation and remove_modulation, over MCP

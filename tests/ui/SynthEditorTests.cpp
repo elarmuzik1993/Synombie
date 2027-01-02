@@ -15,13 +15,33 @@
 using namespace synombie;
 using ui::SynthEditor;
 
-TEST_CASE ("the window is at most 720 px tall, with the chat on or off", "[ui][window]")
+TEST_CASE ("the window is 1268 x 780 with the chat on or off", "[ui][window]")
 {
     engine::SynthProcessor p;
     REQUIRE (p.getChat().setOn (GENERATE (true, false)));
     SynthEditor editor (p);
-    CHECK (editor.getContent().getHeight() <= 720);
-    CHECK (editor.getContent().getWidth() <= 1360);
+    CHECK (editor.getContent().getHeight() == 780);
+    CHECK (editor.getContent().getWidth() == 1268);
+}
+
+TEST_CASE ("a new editor shows no chat until its switch is pressed (CHT-06)", "[ui][chat][window]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    const auto* status = dynamic_cast<juce::Label*> (content.findChildWithID ("status"));
+    auto* chatSwitch = dynamic_cast<juce::ToggleButton*> (content.findChildWithID ("chatSwitch"));
+    REQUIRE (status != nullptr);
+    REQUIRE (chatSwitch != nullptr);
+    CHECK_FALSE (editor.getChatArea().isVisible());
+    CHECK_FALSE (chatSwitch->getToggleState());
+    CHECK (status->getText().contains ("Connect")); // a new user finds out that an AI can make the sounds
+    CHECK (status->getText().contains ("Chat"));
+    CHECK (status->getText().contains ("AI"));
+
+    chatSwitch->setToggleState (true, juce::sendNotificationSync);
+    CHECK (editor.getChatArea().isVisible());
+    CHECK (status->getText().contains ("describe a sound"));
 }
 
 TEST_CASE ("the foot of the window has the status line and the logo", "[ui][window]")

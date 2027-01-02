@@ -18,7 +18,8 @@ namespace synombie::ui
 
 /** Every parameter of the schema as a control, generated from the table (RDD SCH-06): a knob for
     float and int, a toggle for bool, a menu for enum, each attached to its host parameter and
-    laid out in one box per group (osc1, filter, master...) or effect, whose on/off switch is beside its name.
+    laid out in one card per group (osc1, filter, master...) or effect, whose on/off switch is beside its name and whose
+    main menu (wavetable, type, shape) is at the right of its header. The cards of a row fill the page's width.
     What does nothing as the patch is (patch::isIdle) is dimmed, and still turns. The envelopes share a box, and so do
     the LFOs, with a tab each, so more of them need no more room; an LFO's has an Edit button (edit.lfo1...) for its
    drawn shape. A new schema row shows up here with no change to this code. Message thread. */
@@ -30,7 +31,7 @@ public:
     KnobPage (juce::AudioProcessorValueTreeState& state, engine::PatchBinding& binding);
     ~KnobPage() override;
 
-    /** The height the page needs at this width: the groups flow left to right and wrap. */
+    /** The height the page needs at this width: the cards flow left to right and wrap. */
     int getHeightForWidth (int width);
 
     /** The control for a schema id (a Slider, ToggleButton or ComboBox), or nullptr. */
@@ -81,8 +82,16 @@ private:
     void timerCallback() override { refresh(); }
     void addTab (Group& group);
 
-    /** Places every group at this width; returns the height used. With apply false, only measures. */
-    int layout (int width, bool apply);
+    /** A card: the groups first to end - 1, which are one, or a family with a tab each. */
+    struct Box
+    {
+        size_t first = 0, end = 0;
+        int width = 0;
+    };
+
+    int leastWidthOf (const Box& box) const;
+    std::vector<std::vector<Box>> rowsFor (int width) const; // each as wide as the page
+    void place (Group& group, int tabIndex, juce::Rectangle<int> box);
 
     engine::PatchBinding& binding;
     std::optional<patch::PatchState> shown; // the patch the dimming is for

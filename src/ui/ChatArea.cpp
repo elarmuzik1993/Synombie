@@ -70,7 +70,8 @@ ChatArea::ChatArea (engine::SynthProcessor& processor, std::vector<engine::Provi
     chatPanel.onNewChat = [this] { startedNewChat = true; };
     appsView.onPress = [this] { hasBegun = true; };
     question.onConnect = [this] { connectApps(); };
-    question.onNotNow = [this] { answered ({}); };
+    question.onNotNow = [this]
+    { answered (synth.getChat().isOn() ? "" : "Press Connect when you want to add your AI apps."); };
     appsView.onUseChat = [this] { choose (storage::ChatView::chat); };
     for (const auto& c : choices)
         if (c.keyVariable.isNotEmpty())
@@ -101,7 +102,8 @@ bool ChatArea::isToAsk (bool hasConversation)
         return std::any_of (question.getApps().begin(), question.getApps().end(),
                             [&hub] (auto app) { return ! isConnected (hub, app); });
     hasBegun = hasBegun || chatPanel.isInUse();
-    if (hasBegun)
+    if (hasBegun || juce::ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown()
+        || juce::Component::getNumCurrentlyModalComponents() > 0) // a menu is open, or a value is being typed
         return false;
     auto apps = appsToOffer (hub);
     if (apps.empty())
@@ -139,10 +141,11 @@ void ChatArea::refresh()
     if (chosen == storage::ChatView::chat)
         askedForApps = false;
     const bool hasConversation = startedNewChat || ! chat.turns().empty();
-    const auto shows = ! chat.isOn()
-        ? Shows::nothingYet
-        : whatToShow ({ chat.isBusy() || chat.isUndecided(), hasConversation, askedForApps, chosen,
-                        anyKey (choices, chat.getKeys()), isToAsk (hasConversation) });
+    const auto asks = isToAsk (hasConversation);
+    const auto shows = chat.isOn() ? whatToShow ({ chat.isBusy() || chat.isUndecided(), hasConversation, askedForApps,
+                                                   chosen, anyKey (choices, chat.getKeys()), asks })
+        : asks                     ? Shows::question
+                                   : Shows::nothingYet;
     looksKnown = looksKnown || question.isVisible(); // it came after a look
     question.setVisible (shows == Shows::question);
     const bool appear = shows == Shows::apps && ! appsView.isVisible();
@@ -152,8 +155,8 @@ void ChatArea::refresh()
         appsView.reopen();
     else if (shows == Shows::apps)
         appsView.refresh();
-    if (shows == Shows::apps || shows == Shows::chat)
-        looksKnown = false;
+    if (shows == Shows::apps || shows == Shows::chat || (! chat.isOn() && ! asks))
+        looksKnown = false; // old by the time the apps appear
 }
 
 void ChatArea::resized()

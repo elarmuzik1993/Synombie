@@ -2,6 +2,7 @@
 
 // What the tests of the chat's place share (CHT-07, MCP-05): an instance whose keys, apps and settings are its own.
 #include "fakes/FakeKeyStore.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/ui/ChatArea.h"
 #include "ui/ConnectFixture.h"
@@ -52,7 +53,7 @@ struct Instance : FakeApps
     std::shared_ptr<FakeKeyStore::State> store = std::make_shared<FakeKeyStore::State>();
     std::shared_ptr<engine::KeyRing> keys = std::make_shared<engine::KeyRing> (
         std::make_unique<FakeKeyStore> (store), [] (const std::string&) { return std::string(); });
-    std::shared_ptr<storage::UserSettings> settings = std::make_shared<storage::UserSettings>();
+    std::shared_ptr<storage::UserSettings> settings = settingsWithChat();
     engine::SynthProcessor synth { settings, nullptr, nullptr, keys, hub };
 };
 

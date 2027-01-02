@@ -2,6 +2,7 @@
 // temporary folder, never the user's.
 #include "fakes/FakeHttpClient.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
@@ -85,7 +86,7 @@ struct Fixture
         return out;
     }
 
-    std::shared_ptr<storage::UserSettings> settings = std::make_shared<storage::UserSettings>();
+    std::shared_ptr<storage::UserSettings> settings = test::settingsWithChat();
     std::shared_ptr<FakeTurnLog> log = std::make_shared<FakeTurnLog>();
     engine::SynthProcessor processor;
     std::unique_ptr<engine::ChatWorker> chat;
@@ -291,7 +292,7 @@ TEST_CASE ("rate, tweak, save: the preset holds it all, and what comes later (SN
     auto log = std::make_shared<storage::TurnLog> (temp.logs, worker);
     auto chat = std::make_unique<engine::ChatWorker> (processor.getPatchBinding(),
                                                       std::make_unique<test::ScriptedModel> (closesTheFilter), library,
-                                                      std::make_shared<storage::UserSettings>(), log, worker);
+                                                      test::settingsWithChat(), log, worker);
     const auto waitUntil = [] (const std::function<bool()>& done)
     {
         const auto until = std::chrono::steady_clock::now() + 20s;
@@ -365,8 +366,7 @@ TEST_CASE ("a request goes with the closest liked and disliked sounds, until the
     const auto worker = std::make_shared<storage::IoWorker>();
     auto model = std::make_unique<test::ScriptedModel> (closesTheFilter);
     const auto* sent = model.get();
-    engine::ChatWorker chat (processor.getPatchBinding(), std::move (model), library,
-                             std::make_shared<storage::UserSettings>(),
+    engine::ChatWorker chat (processor.getPatchBinding(), std::move (model), library, test::settingsWithChat(),
                              std::make_shared<storage::TurnLog> (temp.logs, worker), worker,
                              std::make_shared<const storage::TasteMemory> (folder, temp.logs));
     const auto ask = [&] (const juce::String& prompt) -> const engine::ChatWorker::Reply&

@@ -102,6 +102,19 @@ juce::Typeface::Ptr Look::getTypefaceForFont (const juce::Font& font)
     return LookAndFeel_V4::getTypefaceForFont (font);
 }
 
+juce::Font Look::getComboBoxFont (juce::ComboBox&)
+{
+    return juce::FontOptions (13.0f);
+}
+
+juce::Label* Look::createSliderTextBox (juce::Slider& slider)
+{
+    auto* box = LookAndFeel_V4::createSliderTextBox (slider);
+    box->setFont (juce::FontOptions (12.0f));
+    box->setBorderSize ({}); // a knob is hardly wider than its value
+    return box;
+}
+
 juce::Font Look::getTextButtonFont (juce::TextButton& button, int height)
 {
     const auto size = juce::jlimit (12.0f, 14.0f, static_cast<float> (height) * 0.55f);

@@ -45,7 +45,7 @@ not connected yet are named.
 
 Either answer is remembered on this computer, for every window and DAW.
 
-**It does not ask** when no app is found, when all are connected, when the chat is switched off, when the project already has a
+**It does not ask** when no app is found, when all are connected, when the chat is switched off (replaced: it then comes over the knobs, see [the look](2027-01-02-monolit-look-design.md)), when the project already has a
 conversation, or when SYNOMBIE knows that another DAW has its address. None of these is an answer, so it can still ask at a
 later opening.
 

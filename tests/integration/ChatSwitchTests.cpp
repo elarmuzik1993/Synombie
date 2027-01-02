@@ -2,6 +2,7 @@
 // of a turn. Settings files are temporary ones, never the user's.
 #include "fakes/FakeHttpClient.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/SynthProcessor.h"
 #include "synombie/storage/UserSettings.h"
@@ -71,25 +72,27 @@ bool waitUntil (Condition condition)
 }
 } // namespace
 
-TEST_CASE ("the chat is on until switched off, and the choice is remembered", "[storage][chat]")
+TEST_CASE ("the chat is hidden until the user asks for it (CHT-06)", "[storage][chat]")
 {
     const TemporaryFile temp;
     {
         storage::UserSettings settings (temp.file);
-        CHECK (settings.isChatOn());
+        CHECK_FALSE (settings.isChatOn());
         CHECK_FALSE (temp.file.exists()); // looking makes nothing
-        CHECK (settings.setChatOn (false));
+        CHECK (settings.setChatOn (true));
     }
-    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
+    CHECK (storage::UserSettings (temp.file).isChatOn());
 
-    REQUIRE (temp.file.replaceWithText (R"({"chat": false, "later": 3})"));
-    CHECK (storage::UserSettings (temp.file).setChatOn (true));
+    REQUIRE (temp.file.replaceWithText (R"({"chat": true, "later": 3})"));
+    CHECK (storage::UserSettings (temp.file).isChatOn());
+    CHECK (storage::UserSettings (temp.file).setChatOn (false));
+    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
     CHECK (temp.file.loadFileAsString().contains ("later")); // a newer version's setting stays
 
-    for (const auto* broken : { "", "not json", "[1]", R"({"chat": "no"})" })
+    for (const auto* without : { "", "not json", "[1]", R"({"chat": "yes"})", R"({"windowScale": 1.25})" })
     {
-        REQUIRE (temp.file.replaceWithText (broken));
-        CHECK (storage::UserSettings (temp.file).isChatOn());
+        REQUIRE (temp.file.replaceWithText (without));
+        CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
     }
 }
 
@@ -99,11 +102,11 @@ TEST_CASE ("the window's size is remembered beside the chat's switch", "[storage
     {
         storage::UserSettings settings (temp.file);
         CHECK (settings.getWindowScale() == Catch::Approx (1.0));
-        CHECK (settings.setChatOn (false));
+        CHECK (settings.setChatOn (true));
         CHECK (settings.setWindowScale (1.25));
     }
     CHECK (storage::UserSettings (temp.file).getWindowScale() == Catch::Approx (1.25));
-    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn());
+    CHECK (storage::UserSettings (temp.file).isChatOn());
     REQUIRE (temp.file.replaceWithText (R"({"windowScale": "large"})"));
     CHECK (storage::UserSettings (temp.file).getWindowScale() == Catch::Approx (1.0));
 }
@@ -115,14 +118,14 @@ TEST_CASE ("the choice between the chat and the AI apps is remembered (CHT-07)",
     const auto reopened = [&temp] { return storage::UserSettings (temp.file).getChatView(); };
     storage::UserSettings settings (temp.file);
     CHECK (settings.getChatView() == ChatView::automatic);
-    REQUIRE (settings.setChatOn (false));
+    REQUIRE (settings.setChatOn (true));
 
     CHECK (settings.setChatView (ChatView::apps));
     CHECK (settings.getChatView() == ChatView::apps);
     CHECK (reopened() == ChatView::apps);
     CHECK (settings.setChatView (ChatView::chat));
     CHECK (reopened() == ChatView::chat);
-    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
+    CHECK (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
 
     for (const auto* other : { R"({"chatView": 7})", R"({"chatView": "x"})" })
     {
@@ -137,12 +140,12 @@ TEST_CASE ("that the user answered the first question is remembered (MCP-05)", "
     const auto reopened = [&temp] { return storage::UserSettings (temp.file).wasAskedToConnect(); };
     storage::UserSettings settings (temp.file);
     CHECK_FALSE (settings.wasAskedToConnect());
-    REQUIRE (settings.setChatOn (false));
+    REQUIRE (settings.setChatOn (true));
 
     CHECK (settings.setAskedToConnect (true));
     CHECK (settings.wasAskedToConnect());
     CHECK (reopened());
-    CHECK_FALSE (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
+    CHECK (storage::UserSettings (temp.file).isChatOn()); // the rest of the file stays
 
     for (const auto* other : { R"({"askedToConnect": false})", R"({"askedToConnect": "yes"})", "{}" })
     {
@@ -162,15 +165,15 @@ TEST_CASE ("a choice that cannot be written still holds, and says so", "[storage
     const TemporaryFile temp;
     REQUIRE (temp.folder.replaceWithText ("a file where the folder should be"));
     storage::UserSettings settings (temp.file);
-    CHECK_FALSE (settings.setChatOn (false));
-    CHECK_FALSE (settings.isChatOn());
+    CHECK_FALSE (settings.setChatOn (true));
+    CHECK (settings.isChatOn());
 }
 
 TEST_CASE ("a chat that is off sends nothing", "[engine][chat]")
 {
     auto client = std::make_unique<test::FakeHttpClient>();
     const auto* http = client.get();
-    Instance a (std::move (client), std::make_shared<storage::UserSettings>());
+    Instance a (std::move (client), test::settingsWithChat());
 
     a.chat.setOn (false);
     CHECK_FALSE (a.chat.isOn());
@@ -181,7 +184,7 @@ TEST_CASE ("a chat that is off sends nothing", "[engine][chat]")
 
 TEST_CASE ("switching off in the middle of a turn puts the patch back, in every instance", "[engine][chat]")
 {
-    const auto settings = std::make_shared<storage::UserSettings>();
+    const auto settings = test::settingsWithChat();
     auto client = std::make_unique<HangsSecond>();
     const auto* http = client.get();
     Instance a (std::move (client), settings);
@@ -217,7 +220,7 @@ TEST_CASE ("switching off in the middle of a turn puts the patch back, in every 
 
 TEST_CASE ("switching off keeps changes that were waiting, as a new chat does", "[engine][chat]")
 {
-    const auto settings = std::make_shared<storage::UserSettings>();
+    const auto settings = test::settingsWithChat();
     Instance a (
         std::make_unique<test::ScriptedModel> ([] (const Results& results, int)
                                                { return results.empty() ? closesTheFilter() : Says { "Done." }; }),

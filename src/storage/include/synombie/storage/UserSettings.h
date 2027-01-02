@@ -30,7 +30,7 @@ public:
     /** The one every instance in this process shares, on defaultFile(). */
     static std::shared_ptr<UserSettings> shared();
 
-    /** Whether the built-in chat is on (CHT-06); it is until the user switches it off. */
+    /** Whether the built-in chat is on (CHT-06); it is not until the user switches it on. */
     bool isChatOn() const noexcept { return chatOn.load(); }
 
     /** Message thread, which writes the few bytes itself until there is an I/O worker. Takes effect at
@@ -67,7 +67,7 @@ private:
     bool write (const char* key, Value value) const;
 
     juce::File file;
-    std::atomic<bool> chatOn { true };
+    std::atomic<bool> chatOn { false };
     std::atomic<ChatView> chatView { ChatView::automatic };
     std::atomic<bool> askedToConnect { false };
     std::atomic<bool> mcpOn { false };

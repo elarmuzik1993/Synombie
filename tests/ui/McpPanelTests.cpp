@@ -646,7 +646,7 @@ TEST_CASE ("the apps' rows fit the chat's column (CHT-07)", "[ui][connect]")
 
     using Layout = ui::AgentRows::Layout;
     ui::AgentRows rows (*p.hub, Layout::narrow);
-    rows.setSize (ui::ModulationPanel::preferredWidth - 12, ui::AgentRows::heightFor (Layout::narrow));
+    rows.setSize (ui::ChatPanel::preferredWidth - 12, ui::AgentRows::heightFor (Layout::narrow));
     rows.refresh();
     if (shows == Shown::asked)
         dynamic_cast<juce::TextButton&> (*rows.findChildWithID ("antigravityFirst")).onClick();

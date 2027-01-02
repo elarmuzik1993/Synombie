@@ -18,12 +18,12 @@ namespace synombie::ui
 {
 
 /** The editor: a title, the sound's name beside it (SND-06, component id soundName; a click edits it), the knob page
-    generated from the schema (RDD SCH-06), the mod routes beside it (ENG-05) and the chat (CHT-01) under those. The
-   switch in the header (CHT-06, component id chatSwitch) hides the chat, whose room the routes take; History (LIB-02,
-   component id history), Save (LIB-09, saveSound), Library (LIB-04, library) and Connect (MCP-05, connect) beside it
-   stay. Save and Connect each open a panel over the knobs, one at a time; a click elsewhere closes it. An LFO's Edit
-   shape opens the drawing panel over the knobs above the LFOs, whose own stay in reach; it follows the LFO tabs and
-   stays until it is closed.
+    generated from the schema (RDD SCH-06), the mod routes under it (ENG-05) and the chat (CHT-01) as a column beside
+   both. The switch in the header (CHT-06, component id chatSwitch) hides the chat, whose room the knobs and the routes
+   take, with the first opening's question (MCP-05) over them; History (LIB-02, component id history), Save (LIB-09,
+   saveSound), Library (LIB-04, library) and Connect (MCP-05, connect) beside it stay. Save and Connect each open a
+   panel over the knobs, one at a time; a click elsewhere closes it. An LFO's Edit shape opens the drawing panel over
+   what lies under the LFOs, whose knobs stay in reach; it follows the LFO tabs and stays until it is closed.
 
     At the foot are the status line (component id status) and the Monolit Beatz logo (logo).
 
@@ -96,6 +96,7 @@ private:
     SavePanel savePanel;
     juce::TooltipWindow tooltips { &content };
     double rememberedScale = 1.0;
+    bool chatIsOn = false; // as the editor is laid out
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SynthEditor)
 };

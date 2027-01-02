@@ -1,6 +1,7 @@
 // Saving the sound that is heard now, whoever made it (RDD LIB-09): by hand, by an agent or by the chat.
 #include "fakes/FakeTrash.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
@@ -112,7 +113,7 @@ struct Synth
                 const Json change { { "id", "filter.cutoff_hz" }, { "value", 400.0 } };
                 return Says { "", { { "set_params", { { "changes", Json::array ({ change }) } } } } };
             }),
-        library, std::make_shared<storage::UserSettings>(), nullptr, disk);
+        library, test::settingsWithChat(), nullptr, disk);
 };
 } // namespace
 

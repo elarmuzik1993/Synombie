@@ -17,7 +17,9 @@ namespace
 constexpr int line = 24;
 constexpr int gap = 4;
 constexpr int padding = 6;
-constexpr int rowHeight = 50;
+constexpr int rowHeight = 26;
+constexpr int nameWidth = 230;
+constexpr int titleWidth = 90;
 constexpr int refreshHz = 15;
 
 juce::String toJuce (const std::string& text)
@@ -37,6 +39,8 @@ public:
     {
         setComponentID (juce::String (route.source) + "->" + juce::String (route.target));
 
+        name.setComponentID ("name");
+        name.setFont (juce::FontOptions (13.0f));
         amount.setComponentID ("amount");
         amount.setTitle (name.getText() + " amount");
         amount.setRange (-1.0, 1.0, 0.01);
@@ -67,10 +71,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        auto top = area.removeFromTop (line);
-        remove.setBounds (top.removeFromRight (line).reduced (2));
-        name.setBounds (top);
-        amount.setBounds (area.removeFromTop (line));
+        remove.setBounds (area.removeFromRight (rowHeight).reduced (2));
+        name.setBounds (area.removeFromLeft (nameWidth));
+        amount.setBounds (area.withTrimmedRight (gap));
     }
 
 private:
@@ -108,7 +111,7 @@ ModulationPanel::ModulationPanel (engine::PatchBinding& patchBinding)
 
     count.setJustificationType (juce::Justification::centredRight);
     status.setFont (juce::FontOptions (13.0f));
-    status.setJustificationType (juce::Justification::topLeft);
+    status.setJustificationType (juce::Justification::centredLeft);
 
     struct Named
     {
@@ -127,7 +130,7 @@ ModulationPanel::ModulationPanel (engine::PatchBinding& patchBinding)
     addAndMakeVisible (viewport);
 
     count.setText ("0/" + juce::String (schema::maxModRoutes), juce::dontSendNotification);
-    status.setText (emptyHint, juce::dontSendNotification);
+    say (emptyHint);
     refresh();
     startTimerHz (refreshHz);
 }
@@ -152,14 +155,14 @@ void ModulationPanel::add()
     const auto& to = targetIds[static_cast<std::size_t> (target.getSelectedItemIndex())];
     if (hasRoute (from, to)) // adding it again would reset its amount
     {
-        status.setText ("That route is already there: change its amount below.", juce::dontSendNotification);
+        say ("That route is already there: change its amount below.");
         return;
     }
 
     const auto result = binding.addModulation (from, to, newRouteAmount);
     refresh();
     if (! result.ok())
-        status.setText (juce::String (result.error), juce::dontSendNotification);
+        say (juce::String (result.error));
 }
 
 void ModulationPanel::refresh()
@@ -195,7 +198,7 @@ void ModulationPanel::refresh()
         list.addAndMakeVisible (*rows.back());
     }
     count.setText (juce::String (getNumRows()) + "/" + juce::String (schema::maxModRoutes), juce::dontSendNotification);
-    status.setText (rows.empty() ? emptyHint : "", juce::dontSendNotification);
+    say (rows.empty() ? emptyHint : "");
     layoutRows();
 }
 
@@ -225,21 +228,26 @@ void ModulationPanel::paint (juce::Graphics& g)
                 juce::Justification::centredLeft);
 }
 
+void ModulationPanel::say (const juce::String& message)
+{
+    status.setText (message, juce::dontSendNotification);
+    status.setTooltip (message); // the line cuts off a long one
+}
+
 void ModulationPanel::resized()
 {
     auto area = getLocalBounds().reduced (padding);
-    count.setBounds (area.removeFromTop (line).removeFromRight (60)); // the title is left of it
+    auto top = area.removeFromTop (line);
+    top.removeFromLeft (titleWidth);
+    for (auto [component, width] :
+         { std::pair<juce::Component*, int> { &source, 110 }, { &target, 190 }, { &addButton, 50 } })
+    {
+        component->setBounds (top.removeFromLeft (width));
+        top.removeFromLeft (gap);
+    }
+    count.setBounds (top.removeFromRight (50));
+    status.setBounds (top);
 
-    area.removeFromTop (gap);
-    auto pick = area.removeFromTop (line);
-    addButton.setBounds (pick.removeFromRight (46));
-    pick.removeFromRight (gap);
-    source.setBounds (pick.removeFromLeft (110));
-    pick.removeFromLeft (gap);
-    target.setBounds (pick);
-
-    area.removeFromTop (gap);
-    status.setBounds (area.removeFromTop (36));
     area.removeFromTop (gap);
     viewport.setBounds (area);
     layoutRows();

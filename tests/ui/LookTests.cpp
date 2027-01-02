@@ -3,6 +3,7 @@
 #include "synombie/ui/Look.h"
 #include "synombie/ui/Palette.h"
 #include "synombie/ui/SynthEditor.h"
+#include "ui/Pictures.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -178,11 +179,6 @@ TEST_CASE ("no panel names a colour of its own", "[ui][look]")
 // SYNOMBIE_LOOK_DIR=<folder> synombie_engine_tests "[.pictures]" writes what the editor looks like.
 TEST_CASE ("pictures of the editor", "[.pictures]")
 {
-    const auto folder = juce::SystemStats::getEnvironmentVariable ("SYNOMBIE_LOOK_DIR", {});
-    if (folder.isEmpty())
-        SKIP ("SYNOMBIE_LOOK_DIR is not set");
-    REQUIRE (juce::File (folder).createDirectory());
-
     for (const bool chatOn : { true, false })
     {
         const auto settings = std::make_shared<storage::UserSettings>();
@@ -193,17 +189,6 @@ TEST_CASE ("pictures of the editor", "[.pictures]")
         REQUIRE (p.getPatchBinding().addModulation ("lfo1", "filter.cutoff_hz", 0.35).ok());
         REQUIRE (p.getPatchBinding().addModulation ("env2", "osc1.wt_pos", -0.5).ok());
         ui::SynthEditor editor (p);
-        const auto& content = editor.getContent();
-        editor.setSize (content.getWidth(), content.getHeight());
-        for (const auto scale : { 1.0f, 1.5f })
-        {
-            const auto name = juce::String (chatOn ? "chat-on" : "chat-off") + (scale > 1.0f ? "-150" : "-100");
-            auto stream = juce::File (folder).getChildFile (name + ".png").createOutputStream();
-            REQUIRE (stream != nullptr);
-            REQUIRE (stream->setPosition (0));
-            REQUIRE (stream->truncate().wasOk());
-            CHECK (juce::PNGImageFormat().writeImageToStream (
-                editor.createComponentSnapshot (editor.getLocalBounds(), true, scale), *stream));
-        }
+        test::writePictures (editor, chatOn ? "chat-on" : "chat-off");
     }
 }

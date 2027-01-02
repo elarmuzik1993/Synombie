@@ -11,7 +11,7 @@ namespace synombie::ui
 
 namespace
 {
-constexpr int mainWidth = 868; // the knobs: the LFOs and the drive fill it
+constexpr int mainWidth = 868; // the knobs and the routes, with the chat beside them
 constexpr int margin = 16;
 constexpr int top = 12, bottom = 4; // the sides have `margin`
 constexpr int headerHeight = 48;
@@ -23,11 +23,12 @@ constexpr int switchWidth = 70;
 constexpr int buttonWidth = 80;
 constexpr int titleWidth = 130;
 constexpr int refreshHz = 10;
-constexpr int smallestRoutes = 212; // the mod routes above the chat
+constexpr int smallestRoutes = 188; // the mod routes under the knobs: four in sight
 constexpr int hostBars = 80;        // of a DAW's plugin window and the screen's own
 
 const char* const hintWithChat = "Play MIDI notes. Turn the knobs, or describe a sound to the AI.";
-const char* const hintWithoutChat = "Play MIDI notes. Turn the knobs.";
+const char* const hintWithoutChat =
+    "Play MIDI notes. Turn the knobs, or press Connect or Chat to have an AI make the sound.";
 const char* const noName = "name this sound";
 } // namespace
 
@@ -85,8 +86,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     };
 
     connectButton.setComponentID ("connect");
-    connectButton.setTooltip (
-        "Let Claude Code or Antigravity turn the knobs of every open SYNOMBIE. Lit while it is on.");
+    connectButton.setTooltip ("Let your AI apps turn the knobs of every open SYNOMBIE. Lit while it is on.");
     connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
 
     saveButton.setComponentID ("saveSound");
@@ -118,6 +118,7 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
 
     knobs.onEditShape = [this] (const juce::String& lfo)
     {
+        chatArea.noteBegun();
         drawing.open (lfo);
         drawing.setVisible (true);
     };
@@ -131,14 +132,15 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     chatArea.onMessage = [this] (const juce::String& message) { tell (message); };
     chatArea.getAppsView().onSave = [this] { showSave (true); };
     chatArea.getAppsView().onLibrary = [this] { libraryButton.onClick(); };
-    chatArea.setVisible (chat.isOn());
+    chatArea.setVisible (chat.isOn() || chatArea.isAsking());
+    chatIsOn = chat.isOn();
     chatSwitch.setToggleState (chat.isOn(), juce::dontSendNotification);
     tell (chat.isOn() ? hintWithChat : hintWithoutChat);
 
     // The page decides the height: a new schema row that wraps to a new row grows the editor.
     const auto body =
-        juce::jmax (knobs.getHeightForWidth (mainWidth), smallestRoutes + gap + ChatPanel::preferredHeight);
-    content.setSize (mainWidth + gap + ModulationPanel::preferredWidth + 2 * margin,
+        juce::jmax (knobs.getHeightForWidth (mainWidth) + gap + smallestRoutes, ChatPanel::preferredHeight);
+    content.setSize (mainWidth + gap + ChatPanel::preferredWidth + 2 * margin,
                      top + headerHeight + body + footerHeight + bottom);
     layOut();
 
@@ -215,6 +217,7 @@ void SynthEditor::showConnect (bool open)
     if (open)
     {
         showSave (false);
+        chatArea.noteBegun();
         mcpPanel.reopen();
     }
     mcpPanel.setVisible (open);
@@ -223,7 +226,10 @@ void SynthEditor::showConnect (bool open)
 void SynthEditor::showSave (bool open)
 {
     if (open)
+    {
         showConnect (false);
+        chatArea.noteBegun();
+    }
     savePanel.setVisible (open);
     if (open)
         savePanel.open();
@@ -245,12 +251,17 @@ void SynthEditor::followChatSwitch()
 {
     chatArea.refresh(); // another window may have changed what belongs there too
     const auto on = chat.isOn();
-    if (on == chatArea.isVisible())
+    const auto shows = on || chatArea.isAsking();
+    if (on == chatIsOn && shows == chatArea.isVisible())
         return;
 
-    chatArea.setVisible (on);
-    chatSwitch.setToggleState (on, juce::dontSendNotification);
-    tell (on ? hintWithChat : hintWithoutChat);
+    if (on != chatIsOn)
+    {
+        chatIsOn = on;
+        chatSwitch.setToggleState (on, juce::dontSendNotification);
+        tell (on ? hintWithChat : hintWithoutChat);
+    }
+    chatArea.setVisible (shows);
     layOut();
 }
 
@@ -293,16 +304,19 @@ void SynthEditor::layOut()
     savePanel.setBounds (saveButton.getRight() - SavePanel::preferredWidth, saveButton.getBottom() + 4,
                          SavePanel::preferredWidth, SavePanel::preferredHeight);
 
-    auto column = area.removeFromRight (ModulationPanel::preferredWidth);
-    area.removeFromRight (gap);
-    if (chatArea.isVisible())
+    auto column = area.removeFromRight (ChatPanel::preferredWidth);
+    if (chatIsOn)
+        area.removeFromRight (gap);
+    else
     {
-        chatArea.setBounds (column.removeFromBottom (ChatPanel::preferredHeight));
-        column.removeFromBottom (gap);
+        area = area.getUnion (column);
+        column.setHeight (ConnectQuestion::preferredHeight); // over the cards
     }
-    modulation.setBounds (column);
-    knobs.setBounds (area);
-    drawing.setBounds (area.withHeight (knobs.getGroupBounds ("lfo1").getY() - gap));
+    chatArea.setBounds (column);
+    const auto all = area;
+    knobs.setBounds (area.removeFromTop (knobs.getHeightForWidth (area.getWidth())));
+    modulation.setBounds (area.withTrimmedTop (gap));
+    drawing.setBounds (all.withTrimmedTop (knobs.getGroupBounds ("lfo1").getBottom() + gap));
 }
 
 } // namespace synombie::ui
