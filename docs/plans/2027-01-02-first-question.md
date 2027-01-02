@@ -132,7 +132,7 @@ public:
 ```
 
 - Ids and exact words: title `Make sounds with your AI app`; `appsStatus` (the rows' `message()`, two lines); `example`:
-  `Then ask it for a sound: "Make a dark reese bass in SYNOMBIE"`; `copyExample`: `Copy`; `appsSave`: `Save this sound`; `appsLibrary`:
+  `Open your AI app and describe your sound there.`, a new line, `Example: "Make a dark reese bass in SYNOMBIE"`; `copyExample`: `Copy`; `appsSave`: `Save this sound`; `appsLibrary`:
   `Library`; `useChat`: `Use the built-in chat (needs an API key)`.
 
 - [ ] **Step 1: Write the failing tests**

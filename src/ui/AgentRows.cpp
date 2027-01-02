@@ -263,8 +263,11 @@ juce::String AgentRows::message() const
         if (const auto now = hub.getApps().status (app); now.state == State::setUp)
         {
             if (now.signIn != engine::SignIn::no)
-                return "Try asking: \"Make a dark reese bass in SYNOMBIE.\" If the app does not know SYNOMBIE, restart "
-                       "it.";
+            {
+                const juce::String restart ("If the app does not know SYNOMBIE, restart it.");
+                return layout == Layout::narrow ? restart // the view says what to ask itself
+                                                : "Try asking: \"Make a dark reese bass in SYNOMBIE.\" " + restart;
+            }
             signedOut = nameFor (app);
         }
     if (signedOut.isNotEmpty())

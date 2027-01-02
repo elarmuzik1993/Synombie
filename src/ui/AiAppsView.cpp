@@ -11,7 +11,7 @@ constexpr int padding = 6;
 constexpr int gap = 6;
 constexpr int titleHeight = 20;
 constexpr int statusHeight = 50;  // three lines
-constexpr int exampleHeight = 36; // two
+constexpr int exampleHeight = 50; // three too
 constexpr int row = 26;
 constexpr int copyWidth = 60;
 
@@ -38,7 +38,8 @@ AiAppsView::AiAppsView (engine::McpHub& hub)
     title.setText ("Make sounds with your AI app", juce::dontSendNotification);
     title.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, getLookAndFeel().findColour (juce::GroupComponent::textColourId));
-    example.setText ("Then ask it for a sound: \"" + juce::String (firstSound) + "\"", juce::dontSendNotification);
+    example.setText ("Open your AI app and describe your sound there.\nExample: \"" + juce::String (firstSound) + "\"",
+                     juce::dontSendNotification);
     for (auto* label : { &status, &example })
     {
         label->setFont (juce::FontOptions (13.0f));

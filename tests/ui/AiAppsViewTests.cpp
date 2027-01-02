@@ -57,6 +57,9 @@ TEST_CASE ("the AI apps' view offers the next step and a first sound (CHT-07)", 
     View v;
     CHECK (v.text ("claudeCodeState") == "Ready. Press Connect");
     CHECK (v.text ("appsStatus") == "Off. It turns on when you connect an app.");
+    CHECK (v.text ("example")
+           == "Open your AI app and describe your sound there.\n"
+              "Example: \"Make a dark reese bass in SYNOMBIE\"");
     CHECK (v.apps.changes().empty());
     v.click ("claudeCodeFirst");
     CHECK (v.text ("claudeCodeState") == "Add SYNOMBIE to Claude Code?");
@@ -66,7 +69,7 @@ TEST_CASE ("the AI apps' view offers the next step and a first sound (CHT-07)", 
     if (! v.apps.hub->hasUsualPort())
         SKIP ("the port was taken meanwhile");
     CHECK (v.apps.changes().size() == 1);
-    CHECK (v.text ("appsStatus").startsWith ("Try asking"));
+    CHECK (v.text ("appsStatus") == "If the app does not know SYNOMBIE, restart it."); // what to ask is below it
 
     v.click ("copyExample");
     CHECK (v.copied == "Make a dark reese bass in SYNOMBIE");
