@@ -14,10 +14,10 @@ namespace synombie::ui
 {
 
 /** Connects the user's AI apps, Claude Code, Antigravity and Codex (RDD MCP-05): each has a row that says how it stands
-   and offers the next step (AgentRow.h): get it, sign in, or have the app's own command add SYNOMBIE, once the user has
-    said yes. The switch for the local endpoint
-    (MCP-06) is here too, a line to copy for when the button does not do, and a new token, which cuts off every app
-    connected before (NFR-07) and so is asked for twice. The token is never shown: it goes to the clipboard only.
+    and offers the next step (AgentRow.h): get it, sign in, or have the app's own command add SYNOMBIE, once the user
+    has said yes. The switch for the local endpoint (MCP-06) is here too, a line to copy for when the button does not
+    do, and a new token, which cuts off every app connected before (NFR-07) and so is asked for twice. The token is
+    never shown: it goes to the clipboard only.
 
     The editor's Connect button opens it over the knobs. Children carry component ids (toggle, newToken, status and,
     with claudeCode, antigravity or codex in front, State, First, Second and Copy) for tests and accessibility. Message

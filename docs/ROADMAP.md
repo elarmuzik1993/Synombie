@@ -166,8 +166,8 @@ result here as a dated line.
         ([plan](plans/2027-01-01-delete-sounds.md)). Windows untried
   - [ ] With no API key the chat's area shows the AI apps instead (CHT-07): part 3 of the
         [design](plans/2027-01-01-names-delete-no-key-view-design.md)
-  - [ ] Codex in the Connect panel, with the same row as the other two (MCP-05), ahead of R1:
-        [plan](plans/2027-01-02-connect-codex.md)
+  - [x] Codex in the Connect panel, with the same row as the other two (MCP-05), ahead of R1
+        ([plan](plans/2027-01-02-connect-codex.md)). Not yet tried from the panel with a real Codex; Windows untried
   - [ ] The first time SYNOMBIE opens, one question connects every AI app it finds (MCP-05): "Connect" or "Not now", and
         nothing changes before the answer. After Codex; needs its design
 - [ ] **R1 · Installers and test release** (REL-04 to REL-06; how: [runbook](design/RUNBOOK.md#installers-and-releases);

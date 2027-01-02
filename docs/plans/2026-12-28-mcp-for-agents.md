@@ -137,9 +137,8 @@ Left for the user: the window in Protyv, turning knobs by hand, and listening.
 
 ## The Connect panel (MCP-05)
 
-- One line each for Claude Code and Antigravity, as today. Codex's own command takes its token only from an environment
-  variable, so its entry is a block for `~/.codex/config.toml` with the address and an `http_headers` line (in its
-  documentation; to be tried with a real Codex).
+- One line each for Claude Code and Antigravity, as today. Codex was to get a block to paste into its settings file; since
+  2027-01-02 it has a button and a line like the others ([design](2027-01-02-connect-codex-design.md)).
 - Copy per entry. The token shows as dots in the panel, so that a screen recording does not give it away; Copy has it.
 - **Test** calls `list_instances` over the real address, as an agent would, and says "Works: Bass, Lead,
   Pad" or what failed.
