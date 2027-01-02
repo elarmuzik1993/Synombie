@@ -29,6 +29,40 @@ double contrast (juce::Colour a, juce::Colour b)
     return (light + 0.05) / (dark + 0.05);
 }
 
+/** How many pixels of the slider's knob, not of its value, are as asked. */
+template<typename IsSo>
+int pixelsOfKnob (juce::Slider& slider, IsSo&& isSo)
+{
+    const auto picture = slider.createComponentSnapshot (slider.getLocalBounds().withTrimmedBottom (16), true, 1.0f);
+    int found = 0;
+    for (int y = 0; y < picture.getHeight(); ++y)
+        for (int x = 0; x < picture.getWidth(); ++x)
+            found += isSo (picture.getPixelAt (x, y)) ? 1 : 0;
+    return found;
+}
+
+bool isRed (juce::Colour c)
+{
+    return c.getAlpha() > 128 && c.getRed() > 180 && c.getGreen() < 90 && c.getBlue() < 130;
+}
+
+bool isLit (juce::Colour c)
+{
+    return c.getAlpha() > 128 && c.getBrightness() > 0.55f;
+}
+
+struct Knob : juce::Slider
+{
+    Knob()
+        : Slider (RotaryHorizontalVerticalDrag, TextBoxBelow)
+    {
+        setTextBoxStyle (TextBoxBelow, false, 55, 16);
+        setRange (0.0, 1.0);
+        setValue (1.0, juce::dontSendNotification);
+        setSize (59, 66);
+    }
+};
+
 bool isOurs (const juce::LookAndFeel& look)
 {
     return dynamic_cast<const ui::Look*> (&look) != nullptr;
@@ -37,14 +71,14 @@ bool isOurs (const juce::LookAndFeel& look)
 
 TEST_CASE ("text on its background can be read", "[ui][look]")
 {
-    for (const auto colour : { palette::text, palette::silver, palette::muted, palette::amber, palette::green,
-                               palette::redText })
+    for (const auto colour :
+         { palette::text, palette::silver, palette::muted, palette::amber, palette::green, palette::redText })
     {
         INFO (colour.toDisplayString (false).toStdString());
         CHECK (contrast (colour, palette::card) >= 4.5);
         CHECK (contrast (colour, palette::window) >= 4.5);
     }
-    CHECK (contrast (palette::window, palette::red) >= 4.5); // a main button's words
+    CHECK (contrast (palette::window, palette::red) >= 4.5);    // a main button's words
     CHECK (contrast (palette::window, palette::silver) >= 4.5); // those of a button that is on
 }
 
@@ -84,6 +118,48 @@ TEST_CASE ("the logo is there", "[ui][look]")
 {
     CHECK (ui::Look::logo().isValid());
     CHECK (ui::Look::logo().getWidth() == 960);
+}
+
+TEST_CASE ("a knob at rest has no red in it, a changed one does", "[ui][look]")
+{
+    const juce::SharedResourcePointer<ui::SharedLook> look;
+    Knob knob;
+    CHECK_FALSE (ui::isChanged (knob));
+    CHECK (pixelsOfKnob (knob, isRed) == 0);
+    CHECK (pixelsOfKnob (knob, isLit) > 40);
+
+    ui::setChanged (knob, true);
+    CHECK (ui::isChanged (knob));
+    CHECK (pixelsOfKnob (knob, isRed) > 40);
+
+    ui::setChanged (knob, false);
+    CHECK_FALSE (ui::isChanged (knob));
+    CHECK (pixelsOfKnob (knob, isRed) == 0);
+}
+
+TEST_CASE ("a changed knob differs in shape too", "[ui][look]")
+{
+    const juce::SharedResourcePointer<ui::SharedLook> look;
+    Knob knob;
+    const auto atRest = pixelsOfKnob (knob, isLit);
+    ui::setChanged (knob, true);
+    CHECK (pixelsOfKnob (knob, isLit) > atRest * 5 / 4);
+}
+
+TEST_CASE ("no panel names a colour of its own", "[ui][look]")
+{
+    const auto files = juce::File (SYNOMBIE_UI_SOURCE_DIR).findChildFiles (juce::File::findFiles, true, "*.cpp;*.h");
+    REQUIRE (files.size() > 20);
+    for (const auto& file : files)
+    {
+        if (file.getFileName() == "Palette.h")
+            continue;
+        INFO (file.getFileName().toStdString());
+        const auto source = file.loadFileAsString();
+        CHECK_FALSE (source.contains ("juce::Colour (0x"));
+        CHECK_FALSE (source.contains ("juce::Colour { 0x"));
+        CHECK_FALSE (source.replace ("juce::Colours::transparentBlack", "").contains ("juce::Colours::"));
+    }
 }
 
 // SYNOMBIE_LOOK_DIR=<folder> synombie_engine_tests "[.pictures]" writes what the editor looks like.

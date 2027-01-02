@@ -1,5 +1,8 @@
 #include "synombie/ui/AiAppsView.h"
 
+#include "synombie/ui/Look.h"
+#include "synombie/ui/Palette.h"
+
 #include <initializer_list>
 
 namespace synombie::ui
@@ -37,7 +40,7 @@ AiAppsView::AiAppsView (engine::McpHub& hub)
     }
     title.setText ("Make sounds with your AI app", juce::dontSendNotification);
     title.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    title.setColour (juce::Label::textColourId, getLookAndFeel().findColour (juce::GroupComponent::textColourId));
+    title.setColour (juce::Label::textColourId, palette::text);
     example.setText ("Open your AI app and describe your sound there.\nExample: \"" + juce::String (firstSound) + "\"",
                      juce::dontSendNotification);
     for (auto* label : { &status, &example })
@@ -81,8 +84,7 @@ void AiAppsView::reopen()
 
 void AiAppsView::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
 }
 
 void AiAppsView::resized()

@@ -4,6 +4,7 @@
 #include "synombie/patch/LfoPoints.h"
 #include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/ui/Look.h"
 
 #include <algorithm>
 #include <array>
@@ -377,9 +378,7 @@ void LfoDrawingPanel::undo()
 
 void LfoDrawingPanel::paint (juce::Graphics& g)
 {
-    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId)); // it lies over the knobs
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
 }
 
 void LfoDrawingPanel::paintCanvas (juce::Graphics& g)

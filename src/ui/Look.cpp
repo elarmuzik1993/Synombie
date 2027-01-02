@@ -5,12 +5,21 @@
 #include <SynombieUiAssets.h>
 
 #include <cstddef>
+#include <initializer_list>
 
 namespace synombie::ui
 {
 
 namespace
 {
+const juce::Identifier changedControl ("changed"), mainButton ("main");
+
+/** Whether nothing is in the middle: a tuning, a route's amount. Its bar starts there. */
+bool isTwoSided (const juce::Slider& slider)
+{
+    return slider.getMinimum() < 0.0 && juce::approximatelyEqual (slider.getMinimum(), -slider.getMaximum());
+}
+
 juce::LookAndFeel_V4::ColourScheme scheme()
 {
     using namespace palette;
@@ -38,7 +47,7 @@ Look::Look()
              Setting { juce::GroupComponent::outlineColourId, line },
              Setting { juce::GroupComponent::textColourId, text },
              Setting { juce::Label::textColourId, silver },
-             Setting { juce::TextButton::buttonColourId, card },
+             Setting { juce::TextButton::buttonColourId, line },
              Setting { juce::TextButton::buttonOnColourId, silver },
              Setting { juce::TextButton::textColourOffId, silver },
              Setting { juce::TextButton::textColourOnId, window },
@@ -91,6 +100,139 @@ juce::Typeface::Ptr Look::getTypefaceForFont (const juce::Font& font)
     if (font.getTypefaceName() == juce::Font::getDefaultSansSerifFontName())
         return font.isBold() ? bold : regular;
     return LookAndFeel_V4::getTypefaceForFont (font);
+}
+
+juce::Font Look::getTextButtonFont (juce::TextButton& button, int height)
+{
+    const auto size = juce::jlimit (12.0f, 14.0f, static_cast<float> (height) * 0.55f);
+    return juce::FontOptions (size,
+                              button.getProperties().contains (mainButton) ? juce::Font::bold : juce::Font::plain);
+}
+
+void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float position, float startAngle,
+                             float endAngle, juce::Slider& slider)
+{
+    const auto area = juce::Rectangle<int> (x, y, width, height).toFloat();
+    const auto centre = area.getCentre();
+    const auto radius = juce::jmin (area.getWidth(), area.getHeight()) * 0.5f - 3.0f;
+    const auto angleAt = [=] (float proportion) { return startAngle + proportion * (endAngle - startAngle); };
+    const auto arc = [&] (float from, float to, float thickness)
+    {
+        juce::Path path;
+        path.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, from, to, true);
+        g.strokePath (path, { thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded });
+    };
+
+    g.setColour (palette::window);
+    g.fillEllipse (juce::Rectangle<float> (2.0f * radius, 2.0f * radius).withCentre (centre));
+    g.setColour (palette::muted.withAlpha (0.35f));
+    arc (startAngle, endAngle, 2.0f);
+
+    const auto now = angleAt (position);
+    g.setColour (slider.findColour (juce::Slider::rotarySliderFillColourId));
+    arc (isTwoSided (slider) ? angleAt (0.5f) : startAngle, now, isChanged (slider) ? 4.0f : 2.0f);
+    g.drawLine (
+        { centre.getPointOnCircumference (radius * 0.35f, now), centre.getPointOnCircumference (radius * 0.75f, now) },
+        isChanged (slider) ? 3.0f : 2.0f);
+}
+
+void Look::drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float position, float smallest,
+                             float largest, juce::Slider::SliderStyle style, juce::Slider& slider)
+{
+    if (style != juce::Slider::LinearHorizontal)
+    {
+        LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, position, smallest, largest, style, slider);
+        return;
+    }
+    const auto area = juce::Rectangle<int> (x, y, width, height).toFloat();
+    const auto thickness = isChanged (slider) ? 6.0f : 4.0f;
+    const auto bar = area.withSizeKeepingCentre (area.getWidth(), thickness);
+    g.setColour (slider.findColour (juce::Slider::backgroundColourId));
+    g.fillRoundedRectangle (bar, thickness * 0.5f);
+
+    const auto from = isTwoSided (slider) ? bar.getCentreX() : bar.getX();
+    g.setColour (slider.findColour (juce::Slider::trackColourId));
+    g.fillRoundedRectangle (bar.withLeft (juce::jmin (from, position)).withRight (juce::jmax (from, position)),
+                            thickness * 0.5f);
+    g.setColour (slider.findColour (juce::Slider::thumbColourId));
+    g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ position, area.getCentreY() }));
+}
+
+void Look::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button, bool isOver, bool)
+{
+    const auto isOn = button.getToggleState();
+    auto area = button.getLocalBounds().toFloat();
+    const auto pill = area.removeFromLeft (26.0f).withSizeKeepingCentre (24.0f, 14.0f);
+    g.setColour (isOn ? button.findColour (juce::ToggleButton::tickColourId) : palette::line);
+    g.fillRoundedRectangle (pill, 7.0f);
+    g.setColour (isOver || button.hasKeyboardFocus (true) ? palette::text : palette::muted);
+    g.drawRoundedRectangle (pill.reduced (0.5f), 6.5f, 1.0f);
+    g.setColour (isOn ? palette::window : palette::silver);
+    g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f)
+                       .withCentre ({ isOn ? pill.getRight() - 7.0f : pill.getX() + 7.0f, pill.getCentreY() }));
+
+    g.setColour (
+        button.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+    g.setFont (juce::FontOptions (13.0f));
+    g.drawText (button.getButtonText(), area.withTrimmedLeft (4.0f), juce::Justification::centredLeft);
+}
+
+void setChanged (juce::Component& control, bool changed)
+{
+    if (changed == isChanged (control))
+        return;
+    struct Setting
+    {
+        int id;
+        juce::Colour colour;
+    };
+    const auto colour = [&control, changed] (std::initializer_list<Setting> settings)
+    {
+        for (const auto& s : settings)
+            if (changed)
+                control.setColour (s.id, s.colour);
+            else
+                control.removeColour (s.id);
+    };
+    if (changed)
+        control.getProperties().set (changedControl, true);
+    else
+        control.getProperties().remove (changedControl);
+
+    using namespace palette;
+    if (dynamic_cast<juce::Slider*> (&control) != nullptr)
+        colour ({ { juce::Slider::rotarySliderFillColourId, red },
+                  { juce::Slider::trackColourId, red },
+                  { juce::Slider::thumbColourId, red },
+                  { juce::Slider::textBoxTextColourId, redText } });
+    else if (dynamic_cast<juce::ComboBox*> (&control) != nullptr)
+        colour ({ { juce::ComboBox::outlineColourId, red }, { juce::ComboBox::textColourId, redText } });
+    else if (dynamic_cast<juce::ToggleButton*> (&control) != nullptr)
+        colour ({ { juce::ToggleButton::tickColourId, red }, { juce::ToggleButton::textColourId, redText } });
+    else if (dynamic_cast<juce::TextButton*> (&control) != nullptr)
+        colour ({ { juce::ComboBox::outlineColourId, red }, { juce::TextButton::textColourOffId, redText } });
+    control.repaint();
+}
+
+bool isChanged (const juce::Component& control)
+{
+    return control.getProperties().contains (changedControl);
+}
+
+void setMain (juce::Button& button)
+{
+    button.getProperties().set (mainButton, true);
+    button.setColour (juce::TextButton::buttonColourId, palette::red);
+    button.setColour (juce::TextButton::textColourOffId, palette::window);
+}
+
+void drawCard (juce::Graphics& g, juce::Rectangle<float> bounds)
+{
+    constexpr auto corner = 6.0f;
+    g.setColour (palette::card);
+    g.fillRoundedRectangle (bounds, corner);
+    g.setColour (palette::line);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), corner, 1.0f);
 }
 
 SharedLook::SharedLook()

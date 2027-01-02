@@ -1,6 +1,8 @@
 #include "synombie/ui/SavePanel.h"
 
 #include "synombie/patch/PatchState.h"
+#include "synombie/ui/Look.h"
+#include "synombie/ui/Palette.h"
 
 #include <initializer_list>
 #include <string>
@@ -42,7 +44,7 @@ SavePanel::SavePanel (engine::ChatWorker& chatWorker, engine::PatchBinding& patc
 
     name.setTitle ("Name of the sound");
     tags.setTitle ("Tags, separated by commas");
-    tags.setTextToShowWhenEmpty ("Optional: bass, dark", juce::Colours::grey);
+    tags.setTextToShowWhenEmpty ("Optional: bass, dark", palette::muted);
     status.setJustificationType (juce::Justification::topLeft);
     status.setMinimumHorizontalScale (1.0f);
     for (auto* field : { &name, &tags })
@@ -182,9 +184,7 @@ void SavePanel::say (const juce::String& what)
 
 void SavePanel::paint (juce::Graphics& g)
 {
-    g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId)); // it lies over the knobs
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
     g.setColour (getLookAndFeel().findColour (juce::GroupComponent::textColourId));
     g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
     g.drawText ("Save this sound", getLocalBounds().reduced (padding).removeFromTop (row),

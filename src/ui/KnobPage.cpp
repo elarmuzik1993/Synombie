@@ -4,6 +4,8 @@
 #include "synombie/patch/Idle.h"
 #include "synombie/schema/DisplayNames.h"
 #include "synombie/schema/Schema.h"
+#include "synombie/ui/Look.h"
+#include "synombie/ui/Palette.h"
 
 namespace synombie::ui
 {
@@ -157,7 +159,6 @@ void KnobPage::addTab (Group& group)
 {
     group.tab = std::make_unique<juce::TextButton> (group.title);
     group.tab->setComponentID ("tab." + group.name);
-    group.tab->setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     group.tab->onClick = [this, name = group.name] { showGroup (name); };
     addAndMakeVisible (*group.tab);
     if (group.family != "lfo")
@@ -296,21 +297,16 @@ juce::Component* KnobPage::findControl (std::string_view schemaId) const
 
 void KnobPage::paint (juce::Graphics& g)
 {
-    const auto outline = getLookAndFeel().findColour (juce::GroupComponent::outlineColourId);
-    const auto text = getLookAndFeel().findColour (juce::GroupComponent::textColourId);
-
     for (const auto& group : groups)
     {
         if (! group.shown)
             continue;
 
-        const auto box = group.bounds.toFloat().reduced (0.5f);
-        g.setColour (outline.withMultipliedAlpha (0.5f));
-        g.drawRoundedRectangle (box, 4.0f, 1.0f);
+        drawCard (g, group.bounds.toFloat());
         if (group.tab != nullptr)
             continue; // its tab has its name
 
-        g.setColour (text);
+        g.setColour (palette::text);
         g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
         g.drawText (group.title, group.bounds.withHeight (groupHeader).reduced (groupPadding, 0),
                     juce::Justification::centredLeft);

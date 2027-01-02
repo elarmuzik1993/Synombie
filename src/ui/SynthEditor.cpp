@@ -74,7 +74,6 @@ SynthEditor::SynthEditor (engine::SynthProcessor& p)
     connectButton.setComponentID ("connect");
     connectButton.setTooltip (
         "Let Claude Code or Antigravity turn the knobs of every open SYNOMBIE. Lit while it is on.");
-    connectButton.setColour (juce::TextButton::buttonOnColourId, juce::Colours::steelblue);
     connectButton.onClick = [this] { showConnect (! mcpPanel.isVisible()); };
 
     saveButton.setComponentID ("saveSound");

@@ -1,6 +1,8 @@
 #include "synombie/ui/ConnectQuestion.h"
 
 #include "synombie/ui/AgentRows.h"
+#include "synombie/ui/Look.h"
+#include "synombie/ui/Palette.h"
 
 #include <cstddef>
 #include <utility>
@@ -66,13 +68,14 @@ ConnectQuestion::ConnectQuestion()
     }
     title.setText ("Make sounds with your AI app", juce::dontSendNotification);
     title.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-    title.setColour (juce::Label::textColourId, getLookAndFeel().findColour (juce::GroupComponent::textColourId));
+    title.setColour (juce::Label::textColourId, palette::text);
     for (auto* label : { &found, &words, &status })
     {
         label->setFont (juce::FontOptions (13.0f));
         label->setJustificationType (juce::Justification::topLeft);
         label->setMinimumHorizontalScale (1.0f);
     }
+    setMain (connectButton);
     connectButton.onClick = [this]
     {
         if (onConnect != nullptr)
@@ -104,8 +107,7 @@ void ConnectQuestion::say (const juce::String& why)
 
 void ConnectQuestion::paint (juce::Graphics& g)
 {
-    g.setColour (getLookAndFeel().findColour (juce::GroupComponent::outlineColourId).withMultipliedAlpha (0.5f));
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 4.0f, 1.0f);
+    drawCard (g, getLocalBounds().toFloat());
 }
 
 void ConnectQuestion::resized()

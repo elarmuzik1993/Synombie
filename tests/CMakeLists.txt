@@ -112,6 +112,7 @@ if(TARGET synombie::ui)
     target_sources(synombie_engine_tests PRIVATE ui/AgentRowTests.cpp ui/AiAppsViewTests.cpp ui/ChatAreaTests.cpp ui/ChatPanelTests.cpp ui/ConnectQuestionTests.cpp ui/KnobPageTests.cpp ui/SynthEditorTests.cpp
                                                          ui/LfoDrawingPanelTests.cpp ui/LookTests.cpp ui/McpPanelTests.cpp ui/ModulationPanelTests.cpp ui/SavePanelTests.cpp)
     target_link_libraries(synombie_engine_tests PRIVATE synombie::ui)
+    target_compile_definitions(synombie_engine_tests PRIVATE SYNOMBIE_UI_SOURCE_DIR="${PROJECT_SOURCE_DIR}/src/ui")
 endif()
 synombie_set_juce_warnings(synombie_engine_tests)
 catch_discover_tests(synombie_engine_tests DISCOVERY_MODE PRE_TEST TEST_PREFIX "engine: " TEST_SPEC "~[timing]")

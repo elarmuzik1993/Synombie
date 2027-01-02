@@ -1,5 +1,7 @@
 #include "synombie/ui/AgentRows.h"
 
+#include "synombie/ui/Palette.h"
+
 #include <algorithm>
 #include <initializer_list>
 #include <string_view>
@@ -34,15 +36,15 @@ juce::Colour colourOf (Tone tone)
         case Tone::idle:
             break;
         case Tone::next:
-            return juce::Colour (0xff5aa9e6);
+            return palette::silver;
         case Tone::attention:
-            return juce::Colour (0xffe6c35a);
+            return palette::amber;
         case Tone::good:
-            return juce::Colour (0xff5fc98a);
+            return palette::green;
         case Tone::bad:
-            return juce::Colour (0xffe66a6a);
+            return palette::amber;
     }
-    return juce::Colour (0xff8a9099);
+    return palette::muted;
 }
 } // namespace
 
