@@ -24,6 +24,24 @@ TEST_CASE ("the window is 1268 x 780 with the chat on or off", "[ui][window]")
     CHECK (editor.getContent().getWidth() == 1268);
 }
 
+TEST_CASE ("a new editor shows no chat until its switch is pressed (CHT-06)", "[ui][chat][window]")
+{
+    engine::SynthProcessor p;
+    SynthEditor editor (p);
+    auto& content = editor.getContent();
+    const auto* status = dynamic_cast<juce::Label*> (content.findChildWithID ("status"));
+    auto* chatSwitch = dynamic_cast<juce::ToggleButton*> (content.findChildWithID ("chatSwitch"));
+    REQUIRE (status != nullptr);
+    REQUIRE (chatSwitch != nullptr);
+    CHECK_FALSE (editor.getChatArea().isVisible());
+    CHECK_FALSE (chatSwitch->getToggleState());
+    CHECK (status->getText() == "Play MIDI notes. Turn the knobs.");
+
+    chatSwitch->setToggleState (true, juce::sendNotificationSync);
+    CHECK (editor.getChatArea().isVisible());
+    CHECK (status->getText().contains ("describe a sound"));
+}
+
 TEST_CASE ("the foot of the window has the status line and the logo", "[ui][window]")
 {
     engine::SynthProcessor p;

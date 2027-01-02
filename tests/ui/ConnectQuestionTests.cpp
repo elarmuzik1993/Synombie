@@ -444,6 +444,7 @@ TEST_CASE ("an answer that cannot be saved still holds, and says so (MCP-05)", "
     const auto blocked = juce::File::createTempFile ("synombie-settings");
     REQUIRE (blocked.replaceWithText ("a file where the folder should be"));
     const auto settings = std::make_shared<storage::UserSettings> (blocked.getChildFile ("settings.json"));
+    settings->setChatOn (true);
     engine::SynthProcessor synth { settings, nullptr, nullptr, i.keys, i.hub };
     ui::ChatArea area (synth, choicesWithoutKeys());
     juce::String said;

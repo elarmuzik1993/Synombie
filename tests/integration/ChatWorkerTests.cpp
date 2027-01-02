@@ -2,6 +2,7 @@
 // changes a real instance off the message thread, and the user accepts, rejects, cancels or closes.
 #include "fakes/FakeHttpClient.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/Parameters.h"
@@ -55,7 +56,9 @@ Says darkerWithWobble (const Results& results, int)
 struct Fixture
 {
     explicit Fixture (std::unique_ptr<agent::IHttpClient> client)
-        : chat (std::make_unique<engine::ChatWorker> (processor.getPatchBinding(), std::move (client)))
+        : chat (std::make_unique<engine::ChatWorker> (processor.getPatchBinding(), std::move (client),
+                                                      storage::PresetLibrary (storage::PresetLibrary::defaultFolder()),
+                                                      test::settingsWithChat()))
     {
     }
 
@@ -329,19 +332,19 @@ TEST_CASE ("a result is saved with its prompt, model, measurements, tags, parent
     auto disk = std::make_shared<storage::IoWorker>();
     auto& binding = processor.getPatchBinding();
     std::string soundName; // what the model calls its sound; empty: it does not name it
-    auto chat = std::make_unique<engine::ChatWorker> (
-        binding,
-        std::make_unique<test::ScriptedModel> (
-            [&soundName] (const Results& results, int turn)
-            {
-                if (! results.empty())
-                    return Says { "Done." };
-                auto says = setsCutoff (400.0 + turn);
-                if (! soundName.empty())
-                    says.calls.push_back ({ "name_sound", { { "name", soundName } } });
-                return says;
-            }),
-        library, std::make_shared<storage::UserSettings>(), nullptr, disk);
+    auto chat = std::make_unique<engine::ChatWorker> (binding,
+                                                      std::make_unique<test::ScriptedModel> (
+                                                          [&soundName] (const Results& results, int turn)
+                                                          {
+                                                              if (! results.empty())
+                                                                  return Says { "Done." };
+                                                              auto says = setsCutoff (400.0 + turn);
+                                                              if (! soundName.empty())
+                                                                  says.calls.push_back (
+                                                                      { "name_sound", { { "name", soundName } } });
+                                                              return says;
+                                                          }),
+                                                      library, test::settingsWithChat(), nullptr, disk);
     const auto turn = [&chat] (const juce::String& prompt)
     {
         REQUIRE (chat->send ("ollama", "http://localhost:11434/v1", "test-model", prompt, {}));

@@ -30,8 +30,9 @@ free one. **Delete a sound** in the Library menu moves one to your system's tras
 
 ## What the chat keeps and sends
 
-Without an API key, SYNOMBIE shows your AI apps where the chat would be. **Use the built-in chat** there opens the chat,
-and **Use an AI app instead** in the chat's provider settings goes back; your choice is remembered.
+The chat is hidden until you turn on its switch at the top right. Without an API key, SYNOMBIE shows your AI apps there
+instead. **Use the built-in chat** opens the chat, and **Use an AI app instead** in the chat's provider settings goes back.
+SYNOMBIE remembers both choices.
 
 Paste your provider's API key once in the chat's provider settings and press Save. It is kept in your Mac's keychain,
 Windows Credential Manager or your Linux keyring (through libsecret), never in a project, preset or log. macOS may ask

@@ -1,6 +1,7 @@
 // The box that saves the sound heard now under the user's own name for it (RDD LIB-09). No window is opened, and the
 // library is a temporary folder, never the user's.
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/McpTools.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -39,7 +40,7 @@ struct Box
             processor.getPatchBinding(),
             std::make_unique<test::ScriptedModel> ([] (const std::vector<test::ScriptedModel::Result>&, int)
                                                    { return test::ScriptedModel::Says { "Done." }; }),
-            storage::PresetLibrary (libraryFolder));
+            storage::PresetLibrary (libraryFolder), test::settingsWithChat());
         panel = std::make_unique<ui::SavePanel> (*chat, processor.getPatchBinding());
         panel->setSize (ui::SavePanel::preferredWidth, ui::SavePanel::preferredHeight);
         panel->onClose = [this]

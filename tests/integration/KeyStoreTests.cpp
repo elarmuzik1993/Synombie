@@ -3,6 +3,7 @@
 #include "fakes/FakeHttpClient.h"
 #include "fakes/FakeKeyStore.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/ChatWorker.h"
 #include "synombie/engine/KeyRing.h"
 #include "synombie/engine/SynthProcessor.h"
@@ -180,8 +181,8 @@ TEST_CASE ("a turn sends the saved key, and a refusal is the turn's one sentence
         agent::HttpResponse { 200, R"({"choices": [{"message": {"role": "assistant", "content": "Hello."}}]})" });
     const auto& http = *client;
     engine::ChatWorker chat (processor.getPatchBinding(), std::move (client), storage::PresetLibrary (temp.folder),
-                             std::make_shared<storage::UserSettings>(), nullptr, std::make_shared<storage::IoWorker>(),
-                             nullptr, keys.ring);
+                             test::settingsWithChat(), nullptr, std::make_shared<storage::IoWorker>(), nullptr,
+                             keys.ring);
     std::optional<engine::ChatWorker::Reply> reply;
     const auto turn = [&]
     {
@@ -221,8 +222,8 @@ TEST_CASE ("cancel and closing do not wait for the system's question about a key
     auto client = std::make_unique<test::FakeHttpClient>();
     const auto& http = *client;
     auto chat = std::make_unique<engine::ChatWorker> (
-        processor.getPatchBinding(), std::move (client), storage::PresetLibrary (temp.folder),
-        std::make_shared<storage::UserSettings>(), nullptr, std::make_shared<storage::IoWorker>(), nullptr, keys.ring);
+        processor.getPatchBinding(), std::move (client), storage::PresetLibrary (temp.folder), test::settingsWithChat(),
+        nullptr, std::make_shared<storage::IoWorker>(), nullptr, keys.ring);
     std::optional<engine::ChatWorker::Reply> reply;
     const auto send = [&]
     {
@@ -287,7 +288,7 @@ TEST_CASE ("no project, preset or log holds the key after a turn (NFR-06)", "[en
             };
         };
         engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
-                                 library, std::make_shared<storage::UserSettings>(), log, worker, nullptr, keys.ring);
+                                 library, test::settingsWithChat(), log, worker, nullptr, keys.ring);
         turn (chat);
         REQUIRE (reply->ok);
         chat.accept();
@@ -301,7 +302,7 @@ TEST_CASE ("no project, preset or log holds the key after a turn (NFR-06)", "[en
         engine::ChatWorker chat (processor.getPatchBinding(),
                                  std::make_unique<test::FakeHttpClient> (agent::HttpResponse {
                                      401, R"({"error":{"message":"Bad key )" + savedKey + R"("}})" }),
-                                 library, std::make_shared<storage::UserSettings>(), log, worker, nullptr, keys.ring);
+                                 library, test::settingsWithChat(), log, worker, nullptr, keys.ring);
         turn (chat);
         CHECK (reply->note.contains ("refused the API key you saved"));
         CHECK (reply->note.contains ("Bad key ***"));

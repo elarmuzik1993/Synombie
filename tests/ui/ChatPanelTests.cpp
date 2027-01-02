@@ -4,6 +4,7 @@
 #include "fakes/FakeKeyStore.h"
 #include "fakes/FakeTrash.h"
 #include "fakes/ScriptedModel.h"
+#include "support/ChatOn.h"
 #include "synombie/engine/Parameters.h"
 #include "synombie/ui/ChatPanel.h"
 #include "synombie/ui/HistoryButton.h"
@@ -48,7 +49,8 @@ T& child (juce::Component& parent, const char* id)
 struct Fixture
 {
     explicit Fixture (std::unique_ptr<agent::IHttpClient> client)
-        : chat (processor.getPatchBinding(), std::move (client))
+        : chat (processor.getPatchBinding(), std::move (client),
+                storage::PresetLibrary (storage::PresetLibrary::defaultFolder()), test::settingsWithChat())
     {
         open();
         child<juce::ComboBox> (*panel, "provider").setSelectedItemIndex (1, juce::sendNotificationSync);
@@ -353,7 +355,7 @@ TEST_CASE ("a sound is deleted from the Library menu once the user says so (LIB-
     engine::SynthProcessor processor;
     const auto disk = std::make_shared<storage::IoWorker>();
     engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
-                             library, std::make_shared<storage::UserSettings>(), nullptr, disk);
+                             library, test::settingsWithChat(), nullptr, disk);
     auto button = std::make_unique<ui::LibraryButton> (chat);
     juce::String told;
     button->onMessage = [&told] (const juce::String& message) { told = message; };
@@ -443,8 +445,7 @@ TEST_CASE ("the chat says which sounds the AI was told of, and the Library butto
 
     engine::SynthProcessor processor;
     engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
-                             library, std::make_shared<storage::UserSettings>(), nullptr,
-                             std::make_shared<storage::IoWorker>(),
+                             library, test::settingsWithChat(), nullptr, std::make_shared<storage::IoWorker>(),
                              std::make_shared<const storage::TasteMemory> (folder, folder.getChildFile ("Logs")));
     REQUIRE (chat.send ("ollama", "http://localhost:11434/v1", "test-model", "a bass", {}));
     const auto until = std::chrono::steady_clock::now() + 20s;
@@ -481,8 +482,7 @@ TEST_CASE ("an empty message is not sent, and a failure is told in the conversat
 
 TEST_CASE ("the chat is a column beside the knobs and the routes", "[ui][chat]")
 {
-    const auto settings = std::make_shared<storage::UserSettings>();
-    REQUIRE (settings->setChatOn (true));
+    const auto settings = test::settingsWithChat();
     engine::SynthProcessor p (settings);
     ui::SynthEditor editor (p);
     const auto& panel = editor.getChatArea(); // the chat fills it
@@ -533,8 +533,7 @@ TEST_CASE ("a key is pasted once, then replaced or removed, and never shown agai
     engine::SynthProcessor processor;
     engine::ChatWorker chat (processor.getPatchBinding(), std::make_unique<test::ScriptedModel> (closesTheFilter),
                              storage::PresetLibrary (juce::File::createTempFile ("never-written")),
-                             std::make_shared<storage::UserSettings>(), nullptr, std::make_shared<storage::IoWorker>(),
-                             nullptr, ring);
+                             test::settingsWithChat(), nullptr, std::make_shared<storage::IoWorker>(), nullptr, ring);
     ui::ChatPanel panel (chat), other (chat); // as in two windows
     for (auto* p : { &panel, &other })
         p->setSize (ui::ChatPanel::preferredWidth, ui::ChatPanel::preferredHeight);
@@ -708,7 +707,7 @@ TEST_CASE ("an example fills in the message and sends nothing (UX-02)", "[ui][ch
 
 TEST_CASE ("the switch in the header hides the chat in every editor, and brings it back (CHT-06)", "[ui][chat]")
 {
-    const auto settings = std::make_shared<storage::UserSettings>();
+    const auto settings = test::settingsWithChat();
     settings->setChatView (storage::ChatView::chat); // there is no key
     engine::SynthProcessor p (settings), q (settings);
     ui::SynthEditor editor (p), other (q);
