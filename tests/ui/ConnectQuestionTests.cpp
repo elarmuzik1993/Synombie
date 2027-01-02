@@ -510,11 +510,13 @@ TEST_CASE ("closing the window while the apps are connected is safe (MCP-05)", "
 TEST_CASE ("with the chat hidden the question comes up over the cards (MCP-05)", "[ui][connect][question]")
 {
     HiddenChat i;
+    i.runner->hangs = true; // or the apps may be found before the window is open
     ui::SynthEditor editor (i.synth);
     auto& content = editor.getContent();
     auto& area = editor.getChatArea();
     const auto& knobs = editor.getKnobPage();
     CHECK_FALSE (area.isVisible());
+    i.runner->hangs = false;
     REQUIRE (i.comes (editor));
 
     CHECK (area.isVisible());
